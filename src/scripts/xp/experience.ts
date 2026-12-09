@@ -322,16 +322,18 @@ export async function start(root: HTMLElement) {
 
   // weaker GPUs: measure a couple of seconds once the intro is done, then step quality down
   let frames = 0, spent = 0, level = 0;
+  // says whether it stepped down, so a frame that was going to be skipped draws instead (a resize clears the canvas)
   function adapt(dt: number, time: number) {
-    if (level > 1 || time < 3.2) return;
+    if (level > 1 || time < 3.2) return false;
     frames++; spent += dt;
-    if (frames < 90) return;
+    if (frames < 90) return false;
     const avg = spent / frames;
     frames = 0; spent = 0;
-    if (avg < 1 / 45) return;
+    if (avg < 1 / 45) return false;
     level++;
     if (level === 1) { renderer.setPixelRatio(1); composer.setPixelRatio(1); resize(); }
     else bloom.enabled = false;
+    return true;
   }
 
   let last = performance.now(), skip = false, introBusy = false;
@@ -350,8 +352,8 @@ export async function start(root: HTMLElement) {
     let sampled = false;
     if (idle && !introBusy) {
       skip = !skip;
-      if (skip) { adapt(dt, (now - t0) / 1000); return; }
-      sampled = true;
+      if (skip && !adapt(dt, (now - t0) / 1000)) return;
+      skip = false; sampled = true;
     } else if (skip) { skip = false; sampled = true; }
     last = now;
     const time = (now - t0) / 1000;
