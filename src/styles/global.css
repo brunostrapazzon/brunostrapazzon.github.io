@@ -180,10 +180,9 @@ body { text-underline-offset: 0.18em; }
 @media (hover: hover) and (pointer: fine) { .icon-btn:hover { border-color: var(--ink); } }
 .icon-btn:active { transform: scale(0.94); }
 .icon-btn svg { width: 18px; height: 18px; }
-/* reduce motion: pressed, the wave lies flat */
-.icon-btn[aria-pressed="true"] { background: var(--invert); color: var(--invert-ink); border-color: var(--invert); }
-.motion-btn path { transition: d 0.3s var(--ease); }
-.motion-btn[aria-pressed="true"] path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5"); }
+/* reduce motion on: the button is inverted and the wave lies flat (read from <html> so it is right on the first paint) */
+html[data-motion="reduce"] .motion-btn { background: var(--invert); color: var(--invert-ink); border-color: var(--invert); }
+html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5"); }
 .theme-btn .moon { display: none; }
 :root[data-theme="dark"] .theme-btn .sun { display: none; }
 :root[data-theme="dark"] .theme-btn .moon { display: block; }
@@ -488,6 +487,10 @@ body { text-underline-offset: 0.18em; }
 
 /* ---------- motion preferences ---------- */
 /* the visitor's choice or the system's setting, decided in the head script (see src/scripts/motion.ts) */
+/* without JavaScript nothing sets data-motion, so the system's setting still applies */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-motion]), html:not([data-motion]) *, html:not([data-motion]) *::before, html:not([data-motion]) *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
 html[data-motion="reduce"], html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 html[data-motion="reduce"]::view-transition-group(*), html[data-motion="reduce"]::view-transition-old(*), html[data-motion="reduce"]::view-transition-new(*) { animation: none !important; }
 

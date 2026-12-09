@@ -22,7 +22,8 @@ export async function start(root: HTMLElement) {
   const canvas = root.querySelector<HTMLCanvasElement>("canvas")!;
   const renderer = new WebGLRenderer({ canvas, antialias: !small, powerPreference: "high-performance" });
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); root.classList.remove("live"); });
-  canvas.addEventListener("webglcontextrestored", () => root.classList.add("live"));
+  let wakeUntil = 0; // reduced motion: the still view draws only until this time
+  canvas.addEventListener("webglcontextrestored", () => { root.classList.add("live"); wakeUntil = performance.now() + 1000; });
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -121,7 +122,7 @@ export async function start(root: HTMLElement) {
   await pause();
   composer.render();
   await pause();
-  let wakeUntil = performance.now() + 3000;
+  wakeUntil = performance.now() + 3000;
   if (reduce) addEventListener("resize", () => { wakeUntil = performance.now() + 1000; });
   requestAnimationFrame(frame);
   root.classList.add("live");

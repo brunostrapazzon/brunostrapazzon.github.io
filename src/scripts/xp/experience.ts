@@ -33,7 +33,9 @@ export async function start(root: HTMLElement) {
   const renderer = new WebGLRenderer({ canvas, antialias: !small, powerPreference: "high-performance" });
   // if the browser drops the GPU mid-visit, fall back to the still picture instead of a black screen
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); document.documentElement.classList.add("gl-lost"); });
-  canvas.addEventListener("webglcontextrestored", () => document.documentElement.classList.remove("gl-lost"));
+  // reduced motion: the scene draws only until this time (set when the loop starts and on every input)
+  let wakeUntil = 0;
+  canvas.addEventListener("webglcontextrestored", () => { document.documentElement.classList.remove("gl-lost"); wakeUntil = performance.now() + 3000; });
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -214,10 +216,12 @@ export async function start(root: HTMLElement) {
     return { el, a, b };
   });
   const panels = [...root.querySelectorAll<HTMLElement>("[data-district]")].map((el, i) => ({ el, key: panelKeys[i] }));
-  const setVis = (el: HTMLElement, o: number, y: number) => {
+  // `stay`: see-through but still in the page (the hero during the intro keeps its h1 for screen readers;
+  // site.ts makes its links inert meanwhile)
+  const setVis = (el: HTMLElement, o: number, y: number, stay = false) => {
     el.style.opacity = String(o);
     el.style.transform = `translateY(${y}px)`;
-    const hidden = o < 0.02;
+    const hidden = o < 0.02 && !stay;
     if (el.inert !== hidden) el.inert = hidden;
     el.style.visibility = hidden ? "hidden" : "visible";
   };
@@ -340,7 +344,6 @@ export async function start(root: HTMLElement) {
   let last = performance.now(), skip = false, introBusy = false;
   // reduced motion: nothing moves by itself, so the scene draws only for a few seconds after the visitor does
   // something (the camera and the highlights still ease into place) and then stops using the GPU
-  let wakeUntil = last + 3000;
   if (reduce) for (const ev of ["scroll", "pointermove", "pointerdown", "keydown", "focusin", "resize"]) addEventListener(ev, () => { wakeUntil = performance.now() + 3000; }, { passive: true });
   const heroEl = root.querySelector(".xp-hero"), hintEl = root.querySelector(".xp-hint");
   const t0 = last;
@@ -512,8 +515,9 @@ export async function start(root: HTMLElement) {
       const inn = s.a <= 0 ? 1 : MathUtils.smoothstep(xp, s.a - fade, s.a);
       const out = 1 - MathUtils.smoothstep(xp, s.b, s.b + fade);
       // the hero and its hint wait for the intro
-      const o = Math.min(inn, out) * (iv && (s.el === heroEl || s.el === hintEl) ? iv.hero : 1);
-      setVis(s.el, o, (1 - o) * 14);
+      const waits = !!iv && (s.el === heroEl || s.el === hintEl);
+      const o = Math.min(inn, out) * (iv && waits ? iv.hero : 1);
+      setVis(s.el, o, (1 - o) * 14, waits && s.el === heroEl && inn * out > 0.02);
     }
     for (const p of panels) {
       const o = 1 - MathUtils.smoothstep(Math.abs(xp - p.key), 0.03, 0.06);
@@ -540,5 +544,6 @@ export async function start(root: HTMLElement) {
   document.documentElement.classList.add("story-live");
   resize();
   y = targetY = scrollY;
+  wakeUntil = performance.now() + 3000;
   requestAnimationFrame(frame);
 }

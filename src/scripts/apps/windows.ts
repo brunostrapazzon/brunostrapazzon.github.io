@@ -31,7 +31,12 @@ function syncSheet() {
   wins.forEach((w) => w.setAttribute("aria-modal", String(w === top)));
   wall(top);
 }
-smallQ.addEventListener("change", syncSheet);
+smallQ.addEventListener("change", () => {
+  syncSheet();
+  // turning into a phone with a window open: the focus may now sit behind the modal
+  const modal = [...wins.values()].find((o) => o.getAttribute("aria-modal") === "true");
+  if (modal && !modal.contains(document.activeElement)) modal.querySelector<HTMLElement>("[data-close]")?.focus({ preventScroll: true });
+});
 
 const loaders: Record<string, () => Promise<{ init(root: HTMLElement): void }>> = {
   citizen: () => import("./citizen"),
@@ -76,8 +81,11 @@ function closeApp(w: HTMLElement) {
   w.hidden = true;
   mark(w.dataset.app!, false);
   syncSheet();
+  // back to what opened it, unless another window is still a modal on top (a phone): then into that one
   const back = openers.get(w.dataset.app!);
-  back?.focus({ preventScroll: true });
+  const modal = [...wins.values()].find((o) => o.getAttribute("aria-modal") === "true");
+  const target = modal && !(back && modal.contains(back)) ? modal.querySelector<HTMLElement>("[data-close]") : back;
+  target?.focus({ preventScroll: true });
 }
 
 document.addEventListener("click", (e) => {
