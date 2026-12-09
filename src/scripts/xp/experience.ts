@@ -283,7 +283,7 @@ export async function start(root: HTMLElement) {
   let targetY = scrollY, y = scrollY, lastScroll = performance.now();
   const look = new Vector2(), lookTo = new Vector2();
   addEventListener("scroll", () => { targetY = scrollY; lastScroll = performance.now(); }, { passive: true });
-  addEventListener("pointermove", (e) => { if (Number.isFinite(e.clientX)) lookTo.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, { passive: true });
+  if (!reduce) addEventListener("pointermove", (e) => { if (Number.isFinite(e.clientX)) lookTo.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, { passive: true });
 
   let offX = 0, offY = 0, listOffX = 0;
   function resize() {
@@ -344,10 +344,13 @@ export async function start(root: HTMLElement) {
     if (document.hidden) { last = now; return; }
     // reading, not scrolling: half the frame rate is plenty and saves the battery
     const idle = now - lastScroll > 1500 && Math.abs(targetY - y) < 1;
-    if (idle && !introBusy) { skip = !skip; if (skip) return; }
+    const halfRate = idle && !introBusy;
+    if (halfRate) { skip = !skip; if (skip) return; }
     last = now;
     const time = (now - t0) / 1000;
-    adapt(dt, time);
+    // a reading frame stands for two vsyncs (the one between was skipped): measured whole, it would look like
+    // a slow GPU and step quality down on a healthy one
+    adapt(halfRate ? dt / 2 : dt, time);
     y += (targetY - y) * (reduce ? 1 : 1 - Math.exp(-dt * 5));
     look.lerp(lookTo, 1 - Math.exp(-dt * 3));
 

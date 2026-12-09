@@ -61,7 +61,7 @@ export async function start(root: HTMLElement) {
   composer.addPass(new OutputPass());
 
   const look = new Vector2(), lookTo = new Vector2();
-  addEventListener("pointermove", (e) => { if (Number.isFinite(e.clientX)) lookTo.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, { passive: true });
+  if (!reduce) addEventListener("pointermove", (e) => { if (Number.isFinite(e.clientX)) lookTo.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, { passive: true });
   let target = 0, prog = 0, lastScroll = performance.now();
   const readScroll = () => { target = MathUtils.clamp(scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight), 0, 1); lastScroll = performance.now(); };
   addEventListener("scroll", readScroll, { passive: true });
