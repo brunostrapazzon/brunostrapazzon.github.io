@@ -344,13 +344,18 @@ export async function start(root: HTMLElement) {
     if (document.hidden) { last = now; return; }
     // reading, not scrolling: half the frame rate is plenty and saves the battery
     const idle = now - lastScroll > 1500 && Math.abs(targetY - y) < 1;
-    const halfRate = idle && !introBusy;
-    if (halfRate) { skip = !skip; if (skip) return; }
+    // the quality check samples each drawn frame once: a skipped frame's dt is how long the frame drawn before it
+    // took, at any refresh rate; a frame drawn after a skipped one spans two and is left out, or a healthy GPU
+    // would look slow and lose its resolution and bloom
+    let sampled = false;
+    if (idle && !introBusy) {
+      skip = !skip;
+      if (skip) { adapt(dt, (now - t0) / 1000); return; }
+      sampled = true;
+    } else if (skip) { skip = false; sampled = true; }
     last = now;
     const time = (now - t0) / 1000;
-    // a reading frame stands for two vsyncs (the one between was skipped): measured whole, it would look like
-    // a slow GPU and step quality down on a healthy one
-    adapt(halfRate ? dt / 2 : dt, time);
+    if (!sampled) adapt(dt, time);
     y += (targetY - y) * (reduce ? 1 : 1 - Math.exp(-dt * 5));
     look.lerp(lookTo, 1 - Math.exp(-dt * 3));
 
