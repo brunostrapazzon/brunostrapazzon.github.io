@@ -473,8 +473,8 @@ export async function start(root: HTMLElement) {
         const title = el?.querySelector<HTMLElement>(".sec-title");
         const f = el && title ? sampleFormation(title, el.querySelector<HTMLElement>(":scope > .wrap"), morph.n, camera) : onBoardFormation;
         morph.to(f, time, camera.matrixWorld);
-        // never leave the content hidden if frames stall: it shows by itself after a few seconds
-        if (el) setTimeout(() => el.classList.add("formed"), 3200);
+        // the content does not wait for the points: it shows a moment after the section comes in
+        if (el) setTimeout(() => el.classList.add("formed"), 250);
         // sections above the one being read count as read: their content stays shown
         // at the contact, every section is above: even one scrolled past too fast to form
         const idx = atContact ? order.length : order.indexOf(want as (typeof order)[number]);

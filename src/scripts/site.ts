@@ -88,31 +88,6 @@ if (navLinks.length && "IntersectionObserver" in window) {
   byId.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
 }
 
-// ---------- project filters ----------
-const chips = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")];
-const rows = [...document.querySelectorAll<HTMLElement>(".row[data-themes]")];
-const filterStatus = document.querySelector<HTMLElement>("[data-filter-status]");
-const PARAM = EN ? "theme" : "tema";
-function filterBy(chip: HTMLButtonElement, animate: boolean) {
-  const f = chip.dataset.filter!;
-  chips.forEach((c) => c.setAttribute("aria-pressed", String(c === chip)));
-  const apply = () => {
-    let n = 0;
-    rows.forEach((r) => { const on = f === "*" || (r.dataset.themes || "").split(" ").includes(f); r.hidden = !on; if (on) n++; });
-    if (filterStatus) filterStatus.textContent = EN ? `${n} ${n === 1 ? "project" : "projects"} listed` : `${n} ${n === 1 ? "projeto" : "projetos"} na lista`;
-  };
-  // The filter lives in the URL, so a filtered list can be shared or bookmarked.
-  const url = new URL(location.href);
-  if (f === "*") url.searchParams.delete(PARAM); else url.searchParams.set(PARAM, f);
-  history.replaceState(history.state, "", url);
-  const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-  if (animate && doc.startViewTransition && !reduced()) doc.startViewTransition(apply); else apply();
-}
-chips.forEach((chip) => chip.addEventListener("click", () => filterBy(chip, true)));
-const initial = new URLSearchParams(location.search).get(PARAM);
-const initialChip = initial ? chips.find((c) => c.dataset.filter === initial) : undefined;
-if (initialChip) filterBy(initialChip, false);
-
 // ---------- copy contact details ----------
 const copyStatus = document.querySelector<HTMLElement>("[data-copy-status]");
 document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((btn) => {
@@ -128,10 +103,17 @@ document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((btn) => {
       try { ok = document.execCommand("copy"); } catch {}
       ta.remove();
     }
-    if (!ok) return;
-    btn.textContent = btn.dataset.doneLabel || "";
-    btn.setAttribute("data-done", "");
-    if (copyStatus) copyStatus.textContent = EN ? `${value} copied` : `${value} copiado`;
+    // the clipboard can be refused (an old browser, a locked-down page): say so, and select the text to copy by hand
+    if (!ok) {
+      const shown = btn.parentElement?.querySelector("a");
+      if (shown) getSelection()?.selectAllChildren(shown);
+      btn.textContent = btn.dataset.failLabel || label;
+      if (copyStatus) copyStatus.textContent = (btn.dataset.failMsg || "%s").replace("%s", value);
+    } else {
+      btn.textContent = btn.dataset.doneLabel || "";
+      btn.setAttribute("data-done", "");
+      if (copyStatus) copyStatus.textContent = EN ? `${value} copied` : `${value} copiado`;
+    }
     clearTimeout(t);
     t = window.setTimeout(() => { btn.textContent = label; btn.removeAttribute("data-done"); }, 2000);
   });

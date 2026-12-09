@@ -14,8 +14,8 @@ const s = lang === "pt"
   : { skip: "Skip the intro", hint: "Scroll down", caption: "Everything I build turns into data. And data can be checked.", open: "See the project", app: "Open the app", end: "Every new project becomes a district on this board.", all: "See all projects" };
 ---
 <section class="xp" aria-labelledby="nome" data-districts={JSON.stringify(districts)} data-marks={JSON.stringify(landmarks(lang))}>
-  <a class="xp-skip" href={`#${ids.projects}`}>{s.skip}</a>
   <div class="xp-stage">
+    <a class="xp-skip" href={`#${ids.projects}`}>{s.skip}<Icon name="arrow" /></a>
     <canvas class="xp-poster" width="420" height="450" aria-hidden="true"></canvas>
     <canvas class="xp-gl" aria-hidden="true"></canvas>
     <div class="xp-ui">

@@ -56,8 +56,6 @@ export const ui = {
     projects: {
       title: "Projetos",
       count: (n: number) => `${n} projetos`,
-      filter: "Filtrar por tema",
-      all: "Todos",
       caseStudy: "Ler o estudo de caso",
       repo: "Abrir o repositório",
       themesLabel: "Temas",
@@ -116,6 +114,8 @@ export const ui = {
       copyEmail: "Copiar o e-mail",
       copyPhone: "Copiar o telefone",
       copiedMsg: (v: string) => `${v} copiado`,
+      copyFail: "Selecione e copie",
+      copyFailMsg: (v: string) => `Não deu para copiar. Selecione o texto: ${v}`,
     },
     footer: {
       updated: "Atualizado em novembro de 2026.",
@@ -179,8 +179,6 @@ export const ui = {
     projects: {
       title: "Projects",
       count: (n: number) => `${n} projects`,
-      filter: "Filter by theme",
-      all: "All",
       caseStudy: "Read the case study",
       repo: "Open the repository",
       themesLabel: "Themes",
@@ -239,6 +237,8 @@ export const ui = {
       copyEmail: "Copy the e-mail address",
       copyPhone: "Copy the phone number",
       copiedMsg: (v: string) => `${v} copied`,
+      copyFail: "Select and copy",
+      copyFailMsg: (v: string) => `Couldn’t copy. Select the text: ${v}`,
     },
     footer: {
       updated: "Updated in November 2026.",

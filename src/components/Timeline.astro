@@ -1,5 +1,5 @@
 ---
-// "So far": the path as a lit trace on the board. Only facts already stated elsewhere on the site.
+// "So far": the path as a lit trace on the board, in one colour; only the next step stands apart. Only facts already stated elsewhere on the site.
 import type { Lang } from "../data/i18n";
 interface Props { lang: Lang }
 const { lang } = Astro.props;
@@ -7,20 +7,20 @@ const pt = lang === "pt";
 const base = pt ? "/projetos/" : "/en/projects/";
 const items = pt
   ? [
-      { when: "out. 2023", what: "Suporte de TI", text: "Começo como assistente de TI na AC Informática, atendendo quem tem o problema.", c: "var(--orange)" },
-      { when: "2024", what: "Inglês B2", text: "TOEFL ITP, nível B2.", c: "var(--pink)" },
-      { when: "2026", what: "FIAP", text: "Entro em Ciência da Computação, como bolsista pelo ENEM. Formatura prevista para 2029.", c: "var(--blue)" },
-      { when: "2026", what: "Citizen Assist AI", text: "Global Solution, em equipe de 3: um assistente que diz “não sei” quando não sabe.", c: "var(--green)", href: `${base}citizen-assist-ai/` },
-      { when: "2026", what: "EV ChargeOps", text: "Enterprise Challenge com a GoodWe, em equipe de 3: medição e divisão da conta de recarga.", c: "var(--yellow)", href: `${base}ev-chargeops/` },
-      { when: "Próximo passo", what: "Estágio ou júnior", text: "Procuro uma vaga remota em automação ou IA aplicada.", c: "var(--ink)", next: true },
+      { when: "out. 2023", what: "Suporte de TI", text: "Começo como assistente de TI na AC Informática, atendendo quem tem o problema." },
+      { when: "2024", what: "Inglês B2", text: "TOEFL ITP, nível B2." },
+      { when: "2026", what: "FIAP", text: "Entro em Ciência da Computação, como bolsista pelo ENEM. Formatura prevista para 2029." },
+      { when: "2026", what: "Citizen Assist AI", text: "Global Solution, em equipe de 3: um assistente que diz “não sei” quando não sabe.", href: `${base}citizen-assist-ai/` },
+      { when: "2026", what: "EV ChargeOps", text: "Enterprise Challenge com a GoodWe, em equipe de 3: medição e divisão da conta de recarga.", href: `${base}ev-chargeops/` },
+      { when: "Próximo passo", what: "Estágio ou júnior", text: "Procuro uma vaga remota em automação ou IA aplicada.", next: true },
     ]
   : [
-      { when: "Oct 2023", what: "IT support", text: "I start as an IT assistant at AC Informática, helping the people who have the problem.", c: "var(--orange)" },
-      { when: "2024", what: "English B2", text: "TOEFL ITP, B2 level.", c: "var(--pink)" },
-      { when: "2026", what: "FIAP", text: "I start Computer Science on an ENEM scholarship. Expected to graduate in 2029.", c: "var(--blue)" },
-      { when: "2026", what: "Citizen Assist AI", text: "Global Solution, team of 3: an assistant that says “I don’t know” when it doesn’t.", c: "var(--green)", href: `${base}citizen-assist-ai/` },
-      { when: "2026", what: "EV ChargeOps", text: "Enterprise Challenge with GoodWe, team of 3: metering and splitting the charging bill.", c: "var(--yellow)", href: `${base}ev-chargeops/` },
-      { when: "Next step", what: "Internship or junior role", text: "I’m looking for a remote role in automation or applied AI.", c: "var(--ink)", next: true },
+      { when: "Oct 2023", what: "IT support", text: "I start as an IT assistant at AC Informática, helping the people who have the problem." },
+      { when: "2024", what: "English B2", text: "TOEFL ITP, B2 level." },
+      { when: "2026", what: "FIAP", text: "I start Computer Science on an ENEM scholarship. Expected to graduate in 2029." },
+      { when: "2026", what: "Citizen Assist AI", text: "Global Solution, team of 3: an assistant that says “I don’t know” when it doesn’t.", href: `${base}citizen-assist-ai/` },
+      { when: "2026", what: "EV ChargeOps", text: "Enterprise Challenge with GoodWe, team of 3: metering and splitting the charging bill.", href: `${base}ev-chargeops/` },
+      { when: "Next step", what: "Internship or junior role", text: "I’m looking for a remote role in automation or applied AI.", next: true },
     ];
 ---
 <section class="section path" data-story="path" aria-labelledby="path-title">
@@ -28,7 +28,7 @@ const items = pt
     <div class="sec-head"><h2 class="sec-title" id="path-title">{pt ? "Até aqui" : "So far"}</h2></div>
     <ol class="path-list" data-path>
       {items.map((it, i) => (
-        <li class={it.next ? "path-item is-next" : "path-item"} style={`--c:${it.c};--i:${i}`}>
+        <li class={it.next ? "path-item is-next" : "path-item"} style={`--i:${i}`}>
           <span class="path-node" aria-hidden="true"></span>
           <p class="path-when">{it.when}</p>
           <h3 class="path-what">{it.href ? <a href={it.href}>{it.what}</a> : it.what}</h3>
