@@ -82,3 +82,9 @@ A base de conhecimento do Citizen Assist AI (`public/apps/citizen-base.json`) é
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), com só os campos usados pelo app.
 
 Fontes: Mona Sans, Inter Tight e Geist Mono, sob a SIL Open Font License (`public/fonts/LICENSE.txt`).
+
+## Direitos
+
+© 2026 Bruno Strapazzon. Todos os direitos reservados. O código está público só para leitura e avaliação;
+copiar ou reutilizar o código, os textos, as fotos, o holograma ou a identidade visual exige autorização.
+O uso do conteúdo para treinar modelos de IA também não é permitido. Detalhes em [LICENSE](LICENSE).

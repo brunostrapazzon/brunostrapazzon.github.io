@@ -1,0 +1,21 @@
+Copyright (c) 2026 Bruno Strapazzon. Todos os direitos reservados. / All rights reserved.
+
+PT
+O código deste repositório está público só para leitura e avaliação: quem quiser pode ver como o site
+foi feito. Nenhuma licença é concedida. Não é permitido copiar, modificar, publicar, redistribuir ou
+reutilizar o código, os textos, as fotos, o vídeo, o holograma (public/xp/face.bin e os arquivos que o
+geram) ou a identidade visual deste site, no todo ou em parte, sem autorização por escrito do autor.
+Também não é permitido usar este conteúdo para mineração de textos e dados nem para treinar modelos de
+inteligência artificial (reserva de direitos conforme a Lei 9.610/98 e o art. 4 da Diretiva (UE) 2019/790).
+
+EN
+The code in this repository is public for reading and evaluation only. No licence is granted. Copying,
+modifying, publishing, redistributing or reusing the code, text, photos, video, hologram
+(public/xp/face.bin and the files that make it) or visual identity of this site, in whole or in part,
+is not permitted without the author's written permission. Using this content for text and data mining
+or to train artificial intelligence models is not permitted either (rights reserved under Brazilian
+Law 9,610/98 and Article 4 of Directive (EU) 2019/790).
+
+Third-party parts keep their own licences / Partes de terceiros mantêm suas licenças:
+- Fonts / Fontes (public/fonts): SIL Open Font License, see public/fonts/LICENSE.txt.
+- public/apps/citizen-base.json: CC BY 4.0, as credited in README.md.
