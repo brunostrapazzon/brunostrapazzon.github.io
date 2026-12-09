@@ -136,7 +136,7 @@ export const ui = {
     },
     notFound: {
       title: "Página não encontrada · Bruno Strapazzon",
-      heading: "Este endereço não está no índice.",
+      heading: "Esta trilha não chega a lugar nenhum.",
       text: "A página não existe ou mudou de lugar. Todos os projetos continuam na página inicial.",
       back: "Ver todos os projetos",
     },
@@ -255,7 +255,7 @@ export const ui = {
     },
     notFound: {
       title: "Page not found · Bruno Strapazzon",
-      heading: "This address isn’t in the index.",
+      heading: "This trace doesn’t lead anywhere.",
       text: "The page doesn’t exist or has moved. All the projects are still on the home page.",
       back: "See all projects",
     },

@@ -1,0 +1,84 @@
+# brunostrapazzon.github.io
+
+Portfólio de Bruno Strapazzon: automação e IA aplicada, em português e inglês.
+Site: <https://brunostrapazzon.github.io>
+
+## Como o site funciona
+
+A página inicial é uma cena 3D contínua, guiada pela rolagem. O conteúdo é HTML comum por cima dela,
+então o site se lê completo sem WebGL, com leitor de tela ou com movimento reduzido.
+
+1. **Introdução.** Antes de tudo, só o rosto, grande no meio da tela, e o nome embaixo, os dois formados por
+   pontos que chegam de todas as direções. Enquanto espera, o rosto vira para olhar o mouse, e os pontos por
+   onde o mouse passa acendem e giram de leve em volta dele. A página espera ali até a primeira rolagem (ou tecla); então os
+   pontos saem do rosto grande e do nome e voam até o lugar do holograma, à direita, e a abertura aparece.
+   Não há introdução com movimento reduzido, ao voltar pelo navegador ou ao abrir um link para uma seção.
+2. **Abertura.** O rosto em holograma, feito de cerca de 19 mil pontos, acompanha o ponteiro.
+   Na rolagem, os pontos caem como chuva e a placa-mãe nasce deles: antes não há nada, e cada parte se forma
+   onde os pontos pousam, primeiro como pontinhos azuis, depois sólida, subindo da placa. Os primeiros pontos
+   pousam no centro e os últimos na borda, então a placa cresce do centro para fora, quarteirão por quarteirão.
+3. **A placa-mãe, de cima.** A câmera sobe enquanto a borda termina de se formar e mostra a placa inteira, sobre o fundo do gabinete:
+   o soquete do processador com a fase de energia em volta (dissipadores aletados e indutores), quatro slots
+   de memória com dois pentes, o painel de I/O com as portas para fora da borda, slots PCIe e a bateria,
+   o dissipador do chipset, dois slots M.2, o conector de energia de 24 pinos e as portas SATA.
+4. **A placa como cidade.** Ao descer, a placa vira uma cidade discreta: as trilhas largas são avenidas numa
+   grade que contorna as peças grandes (bordas acesas como cobre só de perto, pontos de luz correndo como dados,
+   cruzamentos de cantos arredondados com uma via no centro), e os chips são prédios baixos com algumas janelas
+   acesas. Capacitores, cristais, furos de fixação e centenas de componentes SMD completam os quarteirões.
+5. **Os projetos.** Cada projeto é um bairro da placa. A câmera para em cada um que tem página; dá para clicar
+   no bairro e a câmera mergulha nele antes de abrir a página do projeto.
+6. **O resto da página.** A câmera segue uma curva Catmull-Rom pelas seções: a placa vista do alto (na lista
+   de projetos, apontar para um projeto deixa o vidro fosco e leva a câmera devagar até o bairro dele),
+   três processadores ("Como eu trabalho"), um barramento que acende a cada marco ("Até aqui")
+   e o processador no soquete, onde os pontos sobem e reconstroem o rosto para o contato.
+7. **Apps no navegador.** O Citizen Assist AI roda a busca original do projeto portada para TypeScript
+   (os mesmos resultados do código Python em 35 perguntas de teste); o EV ChargeOps tem um simulador com
+   dados inventados; o NetDoctor mostra as regras passo a passo; e há um terminal.
+
+## Tecnologia
+
+- [Astro](https://astro.build) gera um site estático; o GitHub Actions publica no GitHub Pages.
+- [three.js](https://threejs.org) para a cena, com shaders próprios (holograma, placa, ruas, céu)
+  e pós-processamento de brilho.
+- O 3D carrega logo depois da primeira pintura, porque a introdução é feita nele; sem introdução (movimento
+  reduzido, link para uma seção) ele só carrega no primeiro movimento do visitante ou alguns segundos depois.
+  Em celulares a placa é mais leve, e em placas de vídeo fracas a qualidade baixa sozinha.
+- Imagens de capa e de compartilhamento são geradas no build (`scripts/generate.mjs`).
+
+## Comandos
+
+```sh
+npm ci            # instala as dependências
+npm run dev       # servidor de desenvolvimento
+npm run build     # gera as imagens e o site em dist/
+npm run preview   # serve o dist/ localmente
+```
+
+Os pontos do holograma vêm de `public/xp/face.bin`, feito a partir de uma foto de frente (cabeça e ombros
+contra uma parede lisa):
+
+```sh
+npm i --no-save @huggingface/transformers@3.7.5             # só para o passo seguinte
+node scripts/depth-from-photo.mjs foto.jpg profundidade.bin  # profundidade da foto (Depth Anything V2)
+node scripts/face-from-photo.mjs foto.jpg --grid 5 --depth profundidade.bin
+```
+
+Os pontos ficam numa grade regular, como a retícula de uma foto impressa: cada um tão claro (e tão grande) quanto
+a foto é clara ali. A profundidade estimada da foto dá o volume e o contorno. Também dá para usar um
+escaneamento 3D no lugar dela (`--scan`, veja o comentário no início do script).
+
+## Estrutura
+
+- `src/data/` textos em PT e EN e um arquivo por projeto (`src/data/projects/`). Um projeto novo vira um
+  bairro novo na placa sozinho; se tiver página, a abertura também para nele.
+- `src/components/` página inicial, abertura, linha do tempo, apps e páginas de projeto.
+- `src/scripts/xp/` a cena: introdução, placa, peças, ruas, céu, holograma, a formação da placa a partir dos pontos e câmera.
+- `src/scripts/apps/` os apps em janelas.
+
+## Créditos
+
+A base de conhecimento do Citizen Assist AI (`public/apps/citizen-base.json`) é da equipe Rota Cidadã
+(Bruno Trevizan Strapazzon, Lucas Matheus Laitart e André Luiz Hlatchuk), sob a licença
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), com só os campos usados pelo app.
+
+Fontes: Mona Sans, Inter Tight e Geist Mono, sob a SIL Open Font License (`public/fonts/LICENSE.txt`).

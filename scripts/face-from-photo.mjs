@@ -1,0 +1,265 @@
+// Turns a frontal photo (head and shoulders against a plain wall) into the hologram's points:
+// public/xp/face.bin (int16 x, y, z, brightness per point; x, y, z * 8000, brightness * 32767).
+//
+// The person is cut from the wall and covered with a regular grid of points, like a halftone print: each point
+// as bright (and in the hologram as large) as the photo is light there, so the grid reads as a picture (the photo's light evened out between
+// the left and the right of the face first). Their depth comes from a 3D scan of the head when one is given
+// (OBJ, as KIRI Engine or Polycam export it), set over the photo; else from the outline, rounded like a cushion.
+//
+//   node scripts/face-from-photo.mjs photo.jpg [--grid 5] [--depth depth.bin | --scan head.obj --rotate-y deg --align cx,cy,sx,sy]
+//        [--face x,y,rx,ry] [--nose x,y] [--chin row] [--crop top,bottom]
+//
+// --grid      the spacing of the points, in photo pixels (default 5)
+// --depth     a depth map of the photo (scripts/depth-from-photo.mjs) that gives the depth and the outline;
+//             --depth-scale turns its 0..1 into photo pixels (default 500)
+// --scan      or a 3D scan that gives the depth
+// --rotate-y  turns the scan (degrees, about the middle of its bounds) until the face looks straight ahead
+// --align     where the turned scan sits on the photo: photo pixel = (cx + sx * x, cy - sy * y) for a scan point
+//             (x, y); find it from landmarks (the pupils and the cheeks for sx, the eyes, mouth and chin for cy, sy)
+
+// --face   the face on the photo, an ellipse in pixels (centre, half width, half height) (default 679,1278,182,210)
+// --nose   the tip of the nose, in pixels (default 679,1235)
+// --chin   the photo row of the chin: above it the head is rounded deeply, below it the shirt only a little,
+//          and below it fewer points go (default 1460)
+// --crop   the photo rows kept: from above the hair to the chest (default 800,1960)
+import { readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const args = process.argv.slice(2);
+const photo = args.find((a, i) => !a.startsWith("--") && !(i > 0 && args[i - 1].startsWith("--")));
+const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1].split(",").map(Number) : d; };
+if (!photo) { console.error("usage: node scripts/face-from-photo.mjs photo.jpg [--grid 5]"); process.exit(1); }
+const [GRID] = opt("grid", [5]);
+const [TOP, BOTTOM] = opt("crop", [800, 1960]);
+const [FX, FY, FRX, FRY] = opt("face", [679, 1278, 182, 210]);
+const [NX, NY] = opt("nose", [679, 1235]);
+const [CHIN] = opt("chin", [1460]);
+const scanAt = args.indexOf("--scan"), SCAN = scanAt >= 0 ? args[scanAt + 1] : null;
+const [ROT] = opt("rotate-y", [0]);
+const ALIGN = opt("align", null);
+if (SCAN && !ALIGN) { console.error("--scan needs --align cx,cy,sx,sy"); process.exit(1); }
+// a depth map of the photo itself (from a depth-estimation model, as written by scripts/depth-from-photo.mjs):
+// uint32 width, height, left, top, cropWidth, cropHeight, then float32 per pixel, 0 far .. 1 near
+const depthAt = args.indexOf("--depth"), DMAP = depthAt >= 0 ? (() => {
+  const b = readFileSync(args[depthAt + 1]);
+  const [w, h, left, top, cw, ch] = new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + 24));
+  return { w, h, left, top, cw, ch, d: new Float32Array(b.buffer.slice(b.byteOffset + 24, b.byteOffset + 24 + w * h * 4)) };
+})() : null;
+const [DSCALE] = opt("depth-scale", [500]);
+const near = (x, y) => {
+  if (!DMAP) return 0;
+  const u = Math.round(((x - DMAP.left) / DMAP.cw) * (DMAP.w - 1)), v = Math.round(((y - DMAP.top) / DMAP.ch) * (DMAP.h - 1));
+  return u < 0 || v < 0 || u >= DMAP.w || v >= DMAP.h ? 0 : DMAP.d[v * DMAP.w + u];
+};
+const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// ---------- the person, apart from the wall: the wall is smooth and grey, so it is flooded from the top and the
+// sides until an edge stops it (the bottom edge is the shirt, so no flood starts there) ----------
+const meta = await sharp(photo).metadata();
+const W = meta.width, H = meta.height;
+const { data: px, info } = await sharp(photo).removeAlpha().blur(1.6).raw().toBuffer({ resolveWithObject: true });
+const C = info.channels;
+const L = (k) => (px[k * C] + px[k * C + 1] + px[k * C + 2]) / 3;
+const sat = (k) => Math.max(px[k * C], px[k * C + 1], px[k * C + 2]) - Math.min(px[k * C], px[k * C + 1], px[k * C + 2]);
+const grad = (k) => Math.hypot(L(k + 1) - L(k - 1), L(k + W) - L(k - W)) / 2;
+const collar = CHIN + 30;
+const bg = new Uint8Array(W * H), q = [];
+for (let x = 1; x < W - 1; x++) q.push(W + x);
+for (let y = 1; y < H - 1; y++) q.push(y * W + 1, y * W + W - 2);
+while (q.length) {
+  const k = q.pop(); if (bg[k]) continue;
+  const x = k % W, y = (k / W) | 0;
+  if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
+  // above the collar any light grey is wall (shadows on it included); below it the shirt is the same grey, so
+  // only smoothness tells the wall apart there
+  if (sat(k) > 22 || (y < collar ? L(k) < 110 : grad(k) > 1.1)) continue;
+  bg[k] = 1; q.push(k - 1, k + 1, k - W, k + W);
+}
+let fg = new Uint8Array(W * H);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; fg[k] = bg[k] || x < 4 || x >= W - 4 || y < 4 ? 0 : 1; }
+// with a depth map, the person is simply what stands well in front of the wall (cleaner than the flood, which
+// cannot tell the white shirt from the wall)
+if (DMAP) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; fg[k] = x < 4 || x >= W - 4 || y < DMAP.top || y >= DMAP.top + DMAP.ch ? 0 : near(x, y) > 0.42 ? 1 : 0; }
+// opened: pulled in by 9 px (thin bridges to bits of wall break), the one big piece kept, then let out by 6
+const grow = (val, times) => { for (let it = 0; it < times; it++) { const n = fg.slice(); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x; if (fg[k] !== val && (fg[k - 1] === val || fg[k + 1] === val || fg[k - W] === val || fg[k + W] === val)) n[k] = val; } fg = n; } };
+grow(0, 9);
+{
+  const lab = new Int32Array(W * H).fill(-1); let best = -1, bestN = 0;
+  for (let s = 0; s < W * H; s++) if (fg[s] && lab[s] < 0) {
+    let n = 0; const st = [s]; lab[s] = s;
+    while (st.length) { const k = st.pop(); n++; for (const j of [k - 1, k + 1, k - W, k + W]) if (j >= 0 && j < W * H && fg[j] && lab[j] < 0) { lab[j] = s; st.push(j); } }
+    if (n > bestN) { bestN = n; best = s; }
+  }
+  for (let k = 0; k < W * H; k++) fg[k] = lab[k] === best ? 1 : 0;
+}
+grow(1, 6);
+
+// ---------- depth: the outline rounded like a cushion, the face forward, the nose more ----------
+const D = new Float32Array(W * H);
+for (let k = 0; k < W * H; k++) D[k] = fg[k] ? 1e6 : 0;
+for (let y = 1; y < H; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x; if (D[k]) D[k] = Math.min(D[k], D[k - 1] + 1, D[k - W] + 1, D[k - W - 1] + 1.414, D[k - W + 1] + 1.414); }
+for (let y = H - 2; y >= 0; y--) for (let x = W - 2; x >= 1; x--) { const k = y * W + x; if (D[k]) D[k] = Math.min(D[k], D[k + 1] + 1, D[k + W] + 1, D[k + W + 1] + 1.414, D[k + W - 1] + 1.414); }
+const cushion = (x, y) => {
+  const cap = 260 - 140 * ss(CHIN - 30, CHIN + 90, y);           // the head is round, the shirt much flatter
+  const t = Math.min(D[y * W + x], cap) / cap;
+  return cap * Math.sqrt(1 - (1 - t) * (1 - t)) * 0.9;            // a quarter circle from the edge to the cap
+};
+// without a scan: the face a little further forward than the cheeks and the hair, the nose more
+const shaped = (x, y) => {
+  const e2 = ((x - FX) / FRX) ** 2 + ((y - FY) / FRY) ** 2;
+  const dome = 70 * Math.max(0, 1 - e2) ** 1.5;
+  const n = ss(NY - 140, NY, y) * (1 - ss(NY, NY + 25, y));
+  const nose = 75 * n * Math.exp(-(((x - NX) / (22 + 14 * n)) ** 2));
+  return cushion(x, y) + dome + nose;
+};
+// with a scan: its surface drawn into the photo's pixels (the nearest wins), trusted over the head and the
+// neck; the cushion takes over towards the outline and on the shoulders, where scan and photo part
+const Z = new Float32Array(W * H).fill(-1e9);
+if (SCAN) {
+  const [cx, cy, sx, sy] = ALIGN;
+  const V = [], F = [];
+  for (const l of readFileSync(SCAN, "utf8").split("\n")) {
+    const p = l.trim().split(/\s+/);
+    if (p[0] === "v") V.push(p.slice(1, 4).map(Number));
+    else if (p[0] === "f") { const f = p.slice(1).map((t) => +t.split("/")[0] - 1); for (let i = 1; i < f.length - 1; i++) F.push([f[0], f[i], f[i + 1]]); }
+  }
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const p of V) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, c = Math.cos((ROT * Math.PI) / 180), sn = Math.sin((ROT * Math.PI) / 180);
+  for (const p of V) { const X = p[0] - mx, Zz = p[2] - mz; p[0] = X * c + Zz * sn; p[2] = -X * sn + Zz * c; }
+  for (const f of F) {
+    const [A, B, Cc] = f.map((i) => [cx + sx * V[i][0], cy - sy * V[i][1], V[i][2] * sx]);
+    const d = (B[1] - Cc[1]) * (A[0] - Cc[0]) + (Cc[0] - B[0]) * (A[1] - Cc[1]); if (!d) continue;
+    const xa = Math.max(0, Math.floor(Math.min(A[0], B[0], Cc[0]))), xb = Math.min(W - 1, Math.ceil(Math.max(A[0], B[0], Cc[0])));
+    const ya = Math.max(0, Math.floor(Math.min(A[1], B[1], Cc[1]))), yb = Math.min(H - 1, Math.ceil(Math.max(A[1], B[1], Cc[1])));
+    for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+      const l1 = ((B[1] - Cc[1]) * (x - Cc[0]) + (Cc[0] - B[0]) * (y - Cc[1])) / d, l2 = ((Cc[1] - A[1]) * (x - Cc[0]) + (A[0] - Cc[0]) * (y - Cc[1])) / d, l3 = 1 - l1 - l2;
+      if (l1 < 0 || l2 < 0 || l3 < 0) continue;
+      const z = l1 * A[2] + l2 * B[2] + l3 * Cc[2], k = y * W + x;
+      if (z > Z[k]) Z[k] = z;
+    }
+  }
+}
+// how much the scan is trusted: the head and neck, fading towards the outline
+const trust = (x, y) => {
+  const e = Math.hypot((x - FX) / (FRX * 1.3), (y - (FY - 40)) / (FRY * 1.45));
+  return (1 - ss(0.75, 1.15, e)) * ss(4, 40, D[y * W + x]);
+};
+let off = 0;
+if (SCAN) {
+  // the scan's depth matched to the cushion's where the two meet, so there is no step between them
+  let so = 0, sw = 0;
+  for (let y = 0; y < H; y += 3) for (let x = 0; x < W; x += 3) {
+    const k = y * W + x; if (!fg[k] || Z[k] < -1e8) continue;
+    const w = trust(x, y); if (w <= 0.2 || w >= 0.7) continue;
+    so += cushion(x, y) - Z[k]; sw++;
+  }
+  off = sw ? so / sw : 0;
+}
+const depth = (x, y) => {
+  if (DMAP) return near(x, y) * DSCALE;
+  const k = y * W + x;
+  if (!SCAN || Z[k] < -1e8) return SCAN ? cushion(x, y) : shaped(x, y);
+  const w = trust(x, y);
+  return cushion(x, y) * (1 - w) + (Z[k] + off) * w;
+};
+
+// ---------- tone and edges ----------
+// grey, with the local contrast raised; then the light evened out: the side of the face nearer the window is lit
+// more than the other, so each pixel is scaled towards the light halfway between its own side and the same place
+// on the other side (both measured broadly, over the person only)
+// (a one-channel raw image comes back from sharp in three channels unless only the first is taken)
+const { data: grey } = await sharp(photo).removeAlpha().greyscale().clahe({ width: 48, height: 48, maxSlope: 3 }).extractChannel(0).raw().toBuffer({ resolveWithObject: true });
+const masked = Buffer.alloc(W * H), cover = Buffer.alloc(W * H);
+for (let k = 0; k < W * H; k++) { masked[k] = fg[k] ? grey[k] : 0; cover[k] = fg[k] ? 255 : 0; }
+const wide = async (b) => (await sharp(b, { raw: { width: W, height: H, channels: 1 } }).blur(45).extractChannel(0).raw().toBuffer());
+const [mBlur, cBlur] = await Promise.all([wide(masked), wide(cover)]);
+const light = (x, y) => { const k = y * W + Math.min(W - 1, Math.max(0, x)); return cBlur[k] > 8 ? (255 * mBlur[k]) / cBlur[k] : 0; };
+const tone = new Uint8Array(W * H);
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const k = y * W + x; if (!fg[k]) continue;
+  const here = light(x, y), there = light(Math.round(2 * FX - x), y);
+  const f = here > 1 && there > 1 ? Math.min(2, Math.max(0.5, (here + there) / (2 * here))) : 1;
+  tone[k] = Math.min(255, Math.round(grey[k] * f));
+}
+const { data: soft } = await sharp(photo).removeAlpha().greyscale().blur(1.2).raw().toBuffer({ resolveWithObject: true });
+const edge = new Float32Array(W * H);
+let eMax = 0;
+for (let y = TOP; y < BOTTOM; y++) for (let x = 1; x < W - 1; x++) {
+  const k = y * W + x; if (!fg[k]) continue;
+  const gx = soft[k + 1 - W] + 2 * soft[k + 1] + soft[k + 1 + W] - soft[k - 1 - W] - 2 * soft[k - 1] - soft[k - 1 + W];
+  const gy = soft[k + W - 1] + 2 * soft[k + W] + soft[k + W + 1] - soft[k - W - 1] - 2 * soft[k - W] - soft[k - W + 1];
+  edge[k] = Math.hypot(gx, gy); if (edge[k] > eMax) eMax = edge[k];
+}
+// edges count from a quarter of the strongest up (skin texture and hair strands stay out)
+for (let k = 0; k < W * H; k++) edge[k] = ss(0.12, 0.45, edge[k] / eMax);
+
+// the depth as a field over the person, smoothed (no step where the scan and the cushion meet, no sharp drop at
+// the sides of the face) and eased a little towards its middle, so the head turns without tearing
+const DEP = new Float32Array(W * H), HAS = new Float32Array(W * H);
+for (let y = TOP; y < BOTTOM; y++) for (let x = 0; x < W; x++) { const k = y * W + x; if (fg[k]) { DEP[k] = depth(x, y); HAS[k] = 1; } }
+const boxBlur = (a, r) => {
+  const t = new Float32Array(W * H), o = new Float32Array(W * H);
+  for (let y = TOP; y < BOTTOM; y++) { let acc = 0; const row = y * W;
+    for (let x = -r; x < W; x++) { if (x + r < W) acc += a[row + x + r]; if (x - r - 1 >= 0) acc -= a[row + x - r - 1]; if (x >= 0) t[row + x] = acc; } }
+  for (let x = 0; x < W; x++) { let acc = 0;
+    for (let y = TOP - r; y < BOTTOM; y++) { if (y + r < BOTTOM && y + r >= TOP) acc += t[(y + r) * W + x]; if (y - r - 1 >= TOP) acc -= t[(y - r - 1) * W + x]; if (y >= TOP) o[y * W + x] = acc; } }
+  return o;
+};
+let dz = DEP, dh = HAS;
+for (let it = 0; it < 2; it++) { dz = boxBlur(dz, 7); dh = boxBlur(dh, 7); }
+let dMean = 0, dN = 0;
+for (let y = TOP; y < CHIN; y += 4) for (let x = 0; x < W; x += 4) { const k = y * W + x; if (fg[k]) { dMean += dz[k] / dh[k]; dN++; } }
+dMean /= Math.max(1, dN);
+const smooth = (x, y) => { const k = y * W + x; const z = dh[k] > 0 ? dz[k] / dh[k] : DEP[k]; return dMean + 0.75 * (z - dMean); };
+
+// ---------- the points: a regular grid, like a halftone print ----------
+// Rows of points, every other row shifted by half a step; each point as bright (and, in the hologram, as large)
+// as the photo is light around it, so the eye reads the grid as a picture. The shirt keeps one point in four.
+const SY = GRID * Math.sqrt(3) / 2;
+const pts = [];
+const toneAt = (x, y) => {
+  // the photo's tone averaged over the point's own cell
+  let a = 0, n = 0; const r = Math.max(1, Math.round(GRID / 2));
+  for (let dy = -r; dy <= r; dy += Math.max(1, r >> 1)) for (let dx = -r; dx <= r; dx += Math.max(1, r >> 1)) {
+    const xx = Math.min(W - 1, Math.max(0, Math.round(x + dx))), yy = Math.min(H - 1, Math.max(0, Math.round(y + dy))), k = yy * W + xx;
+    if (fg[k]) { a += tone[k]; n++; }
+  }
+  return n ? a / n / 255 : 0;
+};
+for (let row = 0; TOP + row * SY < BOTTOM; row++) {
+  const y = Math.round(TOP + row * SY);
+  for (let col = 0; ; col++) {
+    const xf = col * GRID + (row % 2 ? GRID / 2 : 0), x = Math.round(xf);
+    if (x >= W) break;
+    const k = y * W + x;
+    if (!fg[k]) continue;
+    const body = ss(CHIN + 20, CHIN + 160, y);                   // 0 on the head and neck, 1 on the shirt
+    if (body > 0.5 && (row % 2 || col % 2)) continue;
+    const t = toneAt(x, y), e = edge[k];
+    // how squarely the surface faces the viewer: where it turns away (the sides of the face and head) the
+    // points would bunch into a bright line as the head turns, so they are dimmer there
+    const xa = Math.max(0, x - 4), xb = Math.min(W - 1, x + 4), ya = Math.max(TOP, y - 4), yb = Math.min(BOTTOM - 1, y + 4);
+    const gx = (smooth(xb, y) - smooth(xa, y)) / (xb - xa), gy = (smooth(x, yb) - smooth(x, ya)) / Math.max(1, yb - ya);
+    const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
+    const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.5 * body) * (0.45 + 0.55 * facing);
+    pts.push([x, y, smooth(x, y), lum]);
+  }
+}
+// placed as the hologram expects: the head's top at 1.23, the crop 3.12 tall, centred on the face, depth about
+// the head's middle (the hologram takes 0.45 off z)
+let yTop = Infinity; for (const p of pts) yTop = Math.min(yTop, p[1]);
+const sc = 3.12 / (BOTTOM - yTop);
+let zc = 0, zn = 0; for (const p of pts) if (p[1] < CHIN) { zc += p[2]; zn++; } zc /= Math.max(1, zn);
+const qv = new Int16Array(pts.length * 4);
+pts.forEach(([x, y, z, l], i) => {
+  qv[i * 4] = Math.round((x - FX) * sc * 8000);
+  qv[i * 4 + 1] = Math.round((1.23 - (y - yTop) * sc) * 8000);
+  qv[i * 4 + 2] = Math.round(((z - zc) * sc + 0.45) * 8000);
+  qv[i * 4 + 3] = Math.round(l * 32767);
+});
+writeFileSync(join(ROOT, "public", "xp", "face.bin"), Buffer.from(qv.buffer));
+console.log(`${pts.length} points -> public/xp/face.bin`);

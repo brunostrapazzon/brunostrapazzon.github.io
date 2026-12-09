@@ -50,76 +50,21 @@ if (header && menuBtn) {
 const navLinks = [...document.querySelectorAll<HTMLAnchorElement>('.nav a[href*="#"]')];
 if (navLinks.length && "IntersectionObserver" in window) {
   const byId = new Map(navLinks.map((a) => [a.hash.slice(1), a]));
+  // only while the middle of the screen is inside that section: scrolled back to the top, nothing is marked
+  const inView = new Set<string>();
   const io = new IntersectionObserver((entries) => {
-    entries.forEach((e) => {
-      const a = byId.get(e.target.id);
-      if (a && e.isIntersecting) { navLinks.forEach((x) => x.removeAttribute("aria-current")); a.setAttribute("aria-current", "true"); }
-    });
+    entries.forEach((e) => { if (e.isIntersecting) inView.add(e.target.id); else inView.delete(e.target.id); });
+    const current = [...byId.keys()].find((id) => inView.has(id));
+    navLinks.forEach((x) => { if (x !== byId.get(current ?? "")) x.removeAttribute("aria-current"); });
+    if (current) byId.get(current)!.setAttribute("aria-current", "true");
   }, { rootMargin: "-45% 0px -50% 0px" });
   byId.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
-}
-
-// ---------- the name: letters set loose, then locked into the grid ----------
-const name = document.querySelector<HTMLElement>(".hero-name");
-if (name) {
-  const lines = [...name.querySelectorAll<HTMLElement>(".line")];
-  name.setAttribute("aria-label", lines.map((l) => l.textContent).join(" "));
-  lines.forEach((l) => l.setAttribute("aria-hidden", "true"));
-  let i = 0;
-  lines.forEach((line) => {
-    const text = line.textContent || "";
-    line.textContent = "";
-    for (const ch of text) {
-      const s = document.createElement("span");
-      s.className = "ch";
-      s.textContent = ch;
-      s.style.setProperty("--d", `${i * 45}ms`);
-      s.style.setProperty("--dy", `${(((i * 37) % 9) - 4) * 0.025}em`);
-      line.append(s);
-      i++;
-    }
-  });
-  const chars = [...name.querySelectorAll<HTMLElement>(".ch")];
-  const enter = () => {
-    name.classList.add("entered");
-    requestAnimationFrame(() => root.classList.remove("js-enter"));
-  };
-  if (root.classList.contains("js-enter")) {
-    const fonts = document.fonts?.load ? document.fonts.load('800 100px "Mona Sans"') : Promise.resolve();
-    Promise.race([fonts, new Promise((r) => setTimeout(r, 700))]).then(() => requestAnimationFrame(enter));
-  }
-  // Letters near the pointer stretch and ease off: the type is alive, not set in stone.
-  if (matchMedia("(hover: hover) and (pointer: fine)").matches && !reduce.matches) {
-    let rects: DOMRect[] = [];
-    const measure = () => { rects = chars.map((c) => c.getBoundingClientRect()); };
-    let raf = 0, px = -1e4, py = -1e4;
-    const paint = () => {
-      raf = 0;
-      chars.forEach((c, k) => {
-        const r = rects[k]; if (!r) return;
-        const d = Math.hypot(r.left + r.width / 2 - px, r.top + r.height / 2 - py);
-        const f = Math.max(0, 1 - d / 340) ** 2;
-        c.style.setProperty("--w", (125 - f * 32).toFixed(1));
-        c.style.setProperty("--g", (800 + f * 60).toFixed(0));
-      });
-    };
-    name.closest(".hero")?.addEventListener("pointerenter", measure);
-    addEventListener("resize", measure, { passive: true });
-    addEventListener("scroll", () => { rects = []; }, { passive: true });
-    name.closest(".hero")?.addEventListener("pointermove", (e) => {
-      const ev = e as PointerEvent;
-      if (!rects.length) measure();
-      px = ev.clientX; py = ev.clientY;
-      if (!raf) raf = requestAnimationFrame(paint);
-    }, { passive: true });
-    name.closest(".hero")?.addEventListener("pointerleave", () => { px = py = -1e4; if (!raf) raf = requestAnimationFrame(paint); });
-  }
 }
 
 // ---------- project filters ----------
 const chips = [...document.querySelectorAll<HTMLButtonElement>("[data-filter]")];
 const rows = [...document.querySelectorAll<HTMLElement>(".row[data-themes]")];
-const status = document.querySelector<HTMLElement>("[data-filter-status]");
+const filterStatus = document.querySelector<HTMLElement>("[data-filter-status]");
 const PARAM = EN ? "theme" : "tema";
 function filterBy(chip: HTMLButtonElement, animate: boolean) {
   const f = chip.dataset.filter!;
@@ -127,7 +72,7 @@ function filterBy(chip: HTMLButtonElement, animate: boolean) {
   const apply = () => {
     let n = 0;
     rows.forEach((r) => { const on = f === "*" || (r.dataset.themes || "").split(" ").includes(f); r.hidden = !on; if (on) n++; });
-    if (status) status.textContent = EN ? `${n} ${n === 1 ? "project" : "projects"} listed` : `${n} ${n === 1 ? "projeto" : "projetos"} na lista`;
+    if (filterStatus) filterStatus.textContent = EN ? `${n} ${n === 1 ? "project" : "projects"} listed` : `${n} ${n === 1 ? "projeto" : "projetos"} na lista`;
   };
   // The filter lives in the URL, so a filtered list can be shared or bookmarked.
   const url = new URL(location.href);
@@ -207,8 +152,13 @@ function splitChars(el: HTMLElement, words = false) {
     if (ch === " ") el.append(" "); else add(el, ch);
   }
 }
-document.querySelectorAll<HTMLElement>(".sec-title").forEach((el) => splitChars(el));
-document.querySelectorAll<HTMLElement>(".contact-h").forEach((el) => splitChars(el, true));
+// Titles are split into letters only when they are about to scroll in, so the first load stays light.
+const toSplit = [...document.querySelectorAll<HTMLElement>(".sec-title, .contact-h")];
+const split = (el: HTMLElement) => { if (!el.dataset.split) { el.dataset.split = "1"; splitChars(el, el.classList.contains("contact-h")); } };
+if ("IntersectionObserver" in window) {
+  const pre = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { split(e.target as HTMLElement); pre.unobserve(e.target); } }), { rootMargin: "400px 0px" });
+  toSplit.forEach((el) => pre.observe(el));
+} else toSplit.forEach(split);
 
 // Stagger order inside each group.
 document.querySelectorAll(".rows").forEach((list) => list.querySelectorAll<HTMLElement>(".row").forEach((r, i) => r.style.setProperty("--i", String(i))));
@@ -240,6 +190,7 @@ if (root.classList.contains("anim")) {
     entries.forEach((e) => {
       if (!e.isIntersecting) return;
       const el = e.target as HTMLElement;
+      if (el.matches(".sec-title, .contact-h")) split(el);
       el.classList.add("in");
       if (el.hasAttribute("data-count")) countUp(el);
       io.unobserve(el);

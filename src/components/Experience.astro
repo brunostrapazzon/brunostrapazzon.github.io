@@ -1,0 +1,122 @@
+---
+// The opening: a tall section with a sticky 3D stage. All text is real HTML on top of the canvas,
+// so the page reads fully without WebGL; the 3D loads after the first paint.
+import Icon from "./Icon.astro";
+import { ui, contact, type Lang } from "../data/i18n";
+import { boardProjects, districts as boardDistricts, appOf, landmarks } from "../data/districts";
+
+interface Props { lang: Lang; ids: { projects: string } }
+const { lang, ids } = Astro.props;
+const t = ui[lang];
+const districts = boardDistricts(lang);
+const s = lang === "pt"
+  ? { skip: "Pular a abertura", hint: "Role para descer", caption: "Tudo o que eu construo vira dado. E dado dá para conferir.", open: "Ver o projeto", app: "Abrir o app", end: "Cada projeto novo vira um bairro nesta placa.", all: "Ver todos os projetos" }
+  : { skip: "Skip the intro", hint: "Scroll down", caption: "Everything I build turns into data. And data can be checked.", open: "See the project", app: "Open the app", end: "Every new project becomes a district on this board.", all: "See all projects" };
+---
+<section class="xp" aria-labelledby="nome" data-districts={JSON.stringify(districts)} data-marks={JSON.stringify(landmarks(lang))}>
+  <a class="xp-skip" href={`#${ids.projects}`}>{s.skip}</a>
+  <div class="xp-stage">
+    <canvas class="xp-poster" width="420" height="450" aria-hidden="true"></canvas>
+    <canvas class="xp-gl" aria-hidden="true"></canvas>
+    <div class="xp-ui">
+      <!-- the intro: only the face and the name, until the first scroll (the real heading is in the hero below) -->
+      <div class="xp-intro" aria-hidden="true">
+        <p class="xp-intro-name" translate="no"><span>Bruno</span> <span>Strapazzon</span></p>
+        <p class="xp-intro-hint">{s.hint}</p>
+      </div>
+      <div class="xp-phase xp-hero" data-range="0,0.11">
+        <div class="hero-meta">
+          <span class="pill pill-live">{t.available}</span>
+          <span class="pill">{t.role}</span>
+          <span class="pill">{t.place}</span>
+        </div>
+        <h1 class="xp-name" id="nome" translate="no"><span>Bruno</span> <span>Strapazzon</span></h1>
+        <p class="xp-tag">{t.tagline}</p>
+        <p class="xp-lede">{t.lede}</p>
+        <div class="hero-actions">
+          <a class="btn" href={`mailto:${contact.email}`}><Icon name="mail" />{t.ctaEmail}</a>
+          <a class="btn btn-ghost" href={contact.whatsapp} rel="noopener"><Icon name="chat" />{t.ctaWhats}</a>
+        </div>
+        <p class="hero-also">{t.also[0]} <a class="link" href={contact.linkedin} rel="noopener">LinkedIn</a>, {t.also[1]} <a class="link" href={contact.github} rel="noopener">GitHub</a> {t.also[2]} <a class="link" href={t.cvHref} type="application/pdf">{t.also[3]}</a>.</p>
+      </div>
+      <p class="xp-phase xp-hint" data-range="0,0.07" aria-hidden="true">{s.hint}</p>
+      <p class="xp-phase xp-caption" data-range="0.36,0.49">{s.caption}</p>
+      {boardProjects.map((p) => (
+        <div class="xp-panel" data-district style={`--pc:${p.color}`}>
+          <p class="xp-panel-title"><i></i>{p[lang].title}</p>
+          <p class="xp-panel-line">{p[lang].headline}</p>
+          <p class="xp-panel-meta">{p[lang].context}</p>
+          <div class="xp-panel-actions">
+            {appOf[p.slug] && <button type="button" class="btn" data-open={appOf[p.slug]}>{s.app}</button>}
+            <a class={appOf[p.slug] ? "btn btn-ghost" : "btn"} href={`${t.projectBase}${p.slug}/`}>{s.open}</a>
+          </div>
+        </div>
+      ))}
+      <div class="xp-phase xp-end" data-range="0.93,1.5">
+        <p>{s.end}</p>
+        <a class="btn" href={`#${ids.projects}`}>{s.all}</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // While the opening is under the header, the header (and the dock) switch to its dark colours.
+  const xp = document.querySelector<HTMLElement>(".xp");
+  if (xp && "IntersectionObserver" in window) {
+    new IntersectionObserver((es) => document.documentElement.classList.toggle("on-xp", es[0].isIntersecting), { rootMargin: "-64px 0px 0px 0px" }).observe(xp);
+  } else document.documentElement.classList.add("on-xp");
+  // The hologram as a still picture until the 3D starts (drawn on a canvas, so the name stays the main content).
+  const poster = document.querySelector<HTMLCanvasElement>(".xp-poster");
+  if (poster) {
+    const img = new Image();
+    // phones get the small file: it is a soft placeholder, and decoding the large one costs time on slow CPUs
+    const big = screen.width > 600 && (devicePixelRatio > 1.3 || screen.height > 800);
+    img.src = big ? "/xp/face-poster-820.webp" : "/xp/face-poster-420.webp";
+    img.decode().then(() => {
+      poster.width = img.naturalWidth; poster.height = img.naturalHeight;
+      poster.getContext("2d")?.drawImage(img, 0, 0);
+      poster.classList.add("on");
+    }).catch(() => {});
+  }
+</script>
+<script>
+  // Start the 3D once the page has painted and the main thread is free.
+  const root = document.querySelector<HTMLElement>(".xp");
+  const html = document.documentElement;
+  // without the 3D there is no intro: the page simply opens
+  const noIntro = () => html.classList.remove("intro", "intro-formed", "intro-out");
+  // no WebGL probe up front (creating a context is costly): the 3D simply stays off if it fails to start
+  if (root) {
+    let done = false;
+    const evs = ["pointermove", "pointerdown", "touchstart", "wheel", "scroll", "keydown"];
+    const go = () => {
+      if (done) return;
+      done = true;
+      evs.forEach((e) => removeEventListener(e, go));
+      import("../scripts/xp/experience").then((m) => m.start(root)).catch(() => { root.classList.add("xp-off"); noIntro(); });
+    };
+    if (html.classList.contains("intro")) {
+      // the intro is the 3D: start it right after the first paint
+      requestAnimationFrame(() => setTimeout(go, 0));
+      const ready = () => root.classList.contains("xp-live");
+      // a scroll or key while it loads is remembered; if it is still loading a little later, the page opens
+      const asked = ["wheel", "touchmove", "keydown", "pointerdown"];
+      const ask = () => {
+        asked.forEach((e) => removeEventListener(e, ask));
+        html.dataset.introGo = "1";
+        setTimeout(() => { if (!ready()) noIntro(); }, 2500);
+      };
+      asked.forEach((e) => addEventListener(e, ask, { passive: true }));
+      // and on a slow device, the page does not wait for it for long
+      setTimeout(() => { if (!ready()) noIntro(); }, 9000);
+      // taken to a section before it started: no intro (once it runs, it ends itself the same way)
+      addEventListener("hashchange", () => { if (!ready()) noIntro(); }, { once: true });
+    } else {
+      // first sign of a person (pointer, touch, scroll, key) or a few seconds after load, whichever comes first
+      evs.forEach((e) => addEventListener(e, go, { once: true, passive: true }));
+      const later = () => setTimeout(go, 6000);
+      if (document.readyState === "complete") later(); else addEventListener("load", later, { once: true });
+    }
+  }
+</script>

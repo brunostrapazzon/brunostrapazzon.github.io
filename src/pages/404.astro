@@ -6,8 +6,19 @@ const t = ui.pt.notFound, e = ui.en.notFound;
 ---
 <Base lang="pt" title={t.title} description={t.text} path="/404/" altPath="/en/" ogImage="/generated/og/home-pt.png" ogAlt={ui.pt.ogAlt}>
   <meta slot="head" name="robots" content="noindex" />
-  <section class="wrap lost">
-    <div class="stage-404" data-stage="single" data-objects='[{"kind":"cube","color":"#ff5a8f","slug":"404","href":"/","title":"404"}]' aria-hidden="true"></div>
+  <script is:inline>document.documentElement.classList.add("on-xp")</script>
+  <section class="lost-band"><div class="wrap lost">
+    <svg class="lost-trace" viewBox="0 0 640 200" aria-hidden="true">
+      <path class="lt-line" d="M0 150 H170 L210 110 H330" />
+      <path class="lt-line" d="M0 60 H120 L160 100 H230" />
+      <path class="lt-line lt-dim" d="M420 100 H500 L540 60 H640" />
+      <path class="lt-line lt-dim" d="M440 140 H640" />
+      <circle class="lt-pad" cx="330" cy="110" r="9" />
+      <circle class="lt-pad lt-dim" cx="420" cy="100" r="9" />
+      <g class="lt-gap"><path d="M352 96 l10 10 l-10 10 M398 96 l-10 10 l10 10" /></g>
+      <circle class="lt-packet" r="6" />
+      <circle class="lt-packet lt-p2" r="5" />
+    </svg>
     <h1>{t.heading}</h1>
     <p>{t.text}</p>
     <p lang="en">{e.heading} {e.text}</p>
@@ -15,5 +26,5 @@ const t = ui.pt.notFound, e = ui.en.notFound;
       <a class="btn" href="/#projetos">{t.back}<Icon name="arrow" /></a>
       <a class="btn btn-ghost" href="/en/#projects" lang="en" hreflang="en">{e.back}</a>
     </div>
-  </section>
+  </div></section>
 </Base>

@@ -12,10 +12,9 @@ interface Props {
   ogImage: string;       // absolute path under the site
   ogAlt: string;
   home?: boolean;        // nav links point at sections of this page
-  enter?: boolean;       // run the name entrance
   jsonLd?: object;
 }
-const { lang, title, description, path, altPath, ogImage, ogAlt, home = false, enter = false, jsonLd } = Astro.props;
+const { lang, title, description, path, altPath, ogImage, ogAlt, home = false, jsonLd } = Astro.props;
 const t = ui[lang];
 const site = "https://brunostrapazzon.github.io";
 const ptPath = lang === "pt" ? path : altPath;
@@ -25,7 +24,7 @@ const sec = (id: string) => (home ? `#${id}` : `${homeHref}#${id}`);
 const ids = lang === "pt" ? { projects: "projetos", about: "sobre", contact: "contato" } : { projects: "projects", about: "about", contact: "contact" };
 ---
 <!doctype html>
-<html lang={t.htmlLang} class={enter ? "js-enter" : undefined}>
+<html lang={t.htmlLang}>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -57,14 +56,28 @@ const ids = lang === "pt" ? { projects: "projetos", about: "sobre", contact: "co
       try { t = localStorage.getItem("theme"); } catch (e) {}
       if (t === "light" || t === "dark") r.setAttribute("data-theme", t);
       var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (still) r.classList.remove("js-enter");
       // Entrances are armed only if the page script can run them; it confirms with "anim-ok".
       if (!still && "IntersectionObserver" in window) {
         r.classList.add("anim");
-        setTimeout(function () { if (!r.classList.contains("anim-ok")) r.classList.remove("anim", "js-enter"); }, 3000);
+        setTimeout(function () { if (!r.classList.contains("anim-ok")) r.classList.remove("anim"); }, 3000);
       }
     })();
   </script>
+  {home && (
+    <script is:inline>
+      // The home page opens with an intro (only the face and the name), armed before the first paint so the
+      // rest of the opening never flashes. Not with reduced motion, nor when coming back or going to a section.
+      (function () {
+        var r = document.documentElement;
+        try {
+          var nav = (performance.getEntriesByType("navigation")[0] || {}).type;
+          if (location.hash || nav === "back_forward" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          r.classList.add("intro");
+          if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+        } catch (e) {}
+      })();
+    </script>
+  )}
   {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   <slot name="head" />
 </head>

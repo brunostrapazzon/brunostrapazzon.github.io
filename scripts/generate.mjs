@@ -134,8 +134,20 @@ function png(svg) {
 await mkdir(path.join(out, "covers"), { recursive: true });
 await mkdir(path.join(out, "og"), { recursive: true });
 
+// Share images use the new look: the project's district on the board, and the face hologram for the home.
+const pub = path.join(path.dirname(out));
+async function picture(file, w) {
+  const b = await sharp(file).resize(w).png().toBuffer();
+  return `data:image/png;base64,${b.toString("base64")}`;
+}
+const exists = async (f) => { try { await (await import("node:fs/promises")).access(f); return true; } catch { return false; } };
+
 for (const p of projects) {
   const a = cover(p);
+  const district = path.join(pub, "xp", `district-${p.slug}-1600.webp`);
+  const shareArt = (await exists(district))
+    ? { defs: "", body: `<rect width="1600" height="1000" fill="#06080f"/><image href="${await picture(district, 1600)}" x="-160" y="0" width="1920" height="1000" preserveAspectRatio="xMidYMid slice"/>` }
+    : a;
   // Covers ship as WebP: a 100 KB vector of hundreds of curves is slow to paint on a phone.
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000"><defs>${a.defs}</defs>${a.body}</svg>`;
   const raster = new Resvg(svg, { fitTo: { mode: "width", value: 1600 } }).render().asPng();
@@ -145,14 +157,24 @@ for (const p of projects) {
   if (p.page) {
     for (const lang of ["pt", "en"]) {
       const t = p[lang];
-      await writeFile(path.join(out, "og", `${p.slug}-${lang}.png`), png(og({ kicker: "Bruno Strapazzon", title: t.title, sub: t.headline, art: a })));
+      await writeFile(path.join(out, "og", `${p.slug}-${lang}.png`), png(og({ kicker: "Bruno Strapazzon", title: t.title, sub: t.headline, art: shareArt })));
     }
   }
 }
 
 // Home share images: the art of the whole index, layered.
-const home = cover({ slug: "home", hue: 262 });
-await writeFile(path.join(out, "og", "home-pt.png"), png(og({ kicker: "Bruno Strapazzon", title: "Automação e IA que dá para conferir.", sub: "Ciência da Computação na FIAP", art: home })));
-await writeFile(path.join(out, "og", "home-en.png"), png(og({ kicker: "Bruno Strapazzon", title: "Automation and AI you can check.", sub: "Computer Science at FIAP, Brazil", art: home })));
+const face = path.join(pub, "xp", "face-poster-820.webp");
+const home = (await exists(face))
+  ? { defs: "", body: `<rect width="1600" height="1000" fill="#06080f"/><image href="${await picture(face, 820)}" x="780" y="40" width="880" height="944" preserveAspectRatio="xMidYMid meet"/>` }
+  : cover({ slug: "home", hue: 262 });
+await writeFile(path.join(out, "og", "home-pt.png"), png(og({ kicker: "Automação e IA que dá para conferir.", title: "Bruno Strapazzon", sub: "Ciência da Computação na FIAP", art: home })));
+await writeFile(path.join(out, "og", "home-en.png"), png(og({ kicker: "Automation and AI you can check.", title: "Bruno Strapazzon", sub: "Computer Science at FIAP, Brazil", art: home })));
+
+// Share images are fetched by chat apps on slow connections: keep them small.
+for (const f of await (await import("node:fs/promises")).readdir(path.join(out, "og"))) {
+  const file = path.join(out, "og", f);
+  const buf = await sharp(file).png({ palette: true, quality: 82, effort: 8 }).toBuffer();
+  await writeFile(file, buf);
+}
 
 console.log(`generated ${projects.length} covers and share images`);

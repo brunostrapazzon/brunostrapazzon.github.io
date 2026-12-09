@@ -1,6 +1,9 @@
 ---
 import Base from "../layouts/Base.astro";
 import Icon from "./Icon.astro";
+import Experience from "./Experience.astro";
+import Apps from "./Apps.astro";
+import Timeline from "./Timeline.astro";
 import { ui, themes, contact, type Lang, type Theme } from "../data/i18n";
 import { projects } from "../data/index";
 
@@ -46,33 +49,11 @@ const jsonLd = {
   sameAs: [contact.linkedin, contact.github],
 };
 ---
-<Base lang={lang} title={t.title} description={t.description} path={path} altPath={altPath} ogImage={`/generated/og/home-${lang}.png`} ogAlt={t.ogAlt} home enter jsonLd={jsonLd}>
-  <section class="hero" aria-labelledby="nome">
-    <div class="wrap">
-      <div class="hero-meta">
-        <span class="pill pill-live">{t.available}</span>
-        <span class="pill">{t.role}</span>
-        <span class="pill">{t.place}</span>
-      </div>
-      <div class="hero-stage-wrap">
-        <div class="name-box">
-          <h1 class="hero-name" id="nome" translate="no"><span class="line">Bruno</span><span class="line">Strapazzon</span></h1>
-          <div class="stage" data-stage="hero" data-objects={JSON.stringify(stageObjects)}></div>
-        </div>
-      </div>
-      <div class="hero-foot">
-        <p class="hero-tag">{t.tagline}</p>
-        <p class="hero-lede">{t.lede}</p>
-        <div class="hero-actions">
-          <a class="btn" href={`mailto:${contact.email}`}><Icon name="mail" />{t.ctaEmail}</a>
-          <a class="btn btn-ghost" href={contact.whatsapp} rel="noopener"><Icon name="chat" />{t.ctaWhats}</a>
-        </div>
-        <p class="hero-also">{t.also[0]} <a class="link" href={contact.linkedin} rel="noopener">LinkedIn</a>, {t.also[1]} <a class="link" href={contact.github} rel="noopener">GitHub</a> {t.also[2]} <a class="link" href={t.cvHref} type="application/pdf">{t.also[3]}</a>.</p>
-      </div>
-    </div>
-  </section>
+<Base lang={lang} title={t.title} description={t.description} path={path} altPath={altPath} ogImage={`/generated/og/home-${lang}.png`} ogAlt={t.ogAlt} home jsonLd={jsonLd}>
+  <Experience lang={lang} ids={ids} />
+  <Apps lang={lang} />
 
-  <section class="section index" id={ids.projects} aria-labelledby="projetos-titulo">
+  <section class="section index" data-story="projects" id={ids.projects} aria-labelledby="projetos-titulo">
     <div class="wrap">
       <div class="sec-head">
         <h2 class="sec-title" id="projetos-titulo">{t.projects.title}</h2>
@@ -90,9 +71,9 @@ const jsonLd = {
           const x = p[lang];
           const external = !p.page;
           return (
-            <li class="row" data-themes={p.themes.join(" ")} style={`--pc:${p.color};--po:${p.onColor}`}>
+            <li class="row" data-slug={p.slug} data-themes={p.themes.join(" ")} style={`--pc:${p.color};--po:${p.onColor}`}>
               <a class="row-link" href={href(p)} rel={external ? "noopener" : undefined} style={p.page ? `view-transition-name: t-${p.slug}` : undefined}>
-                <span class="row-thumb" data-thumb data-objects={JSON.stringify([{ kind: p.object, color: p.color }])} aria-hidden="true"><span class="fallback"></span></span>
+                <span class="row-thumb" aria-hidden="true"><img src={`/xp/icons/${p.slug}.webp`} alt="" width="202" height="202" loading="lazy" decoding="async" /></span>
                 <span class="row-title" translate="no">{x.title}</span>
                 <span class="row-sum">{x.summary}</span>
                 <span class="row-meta">
@@ -109,7 +90,7 @@ const jsonLd = {
     </div>
   </section>
 
-  <section class="section" aria-labelledby="principios-titulo">
+  <section class="section" data-story="principles" aria-labelledby="principios-titulo">
     <div class="wrap">
       <div class="sec-head"><h2 class="sec-title" id="principios-titulo">{t.principles.title}</h2></div>
       <div class="principles" data-reveal-group>
@@ -128,7 +109,9 @@ const jsonLd = {
     </div>
   </section>
 
-  <section class="section" id={ids.about} aria-labelledby="sobre-titulo">
+  <Timeline lang={lang} />
+
+  <section class="section" data-story="about" id={ids.about} aria-labelledby="sobre-titulo">
     <div class="wrap">
       <div class="sec-head"><h2 class="sec-title" id="sobre-titulo">{t.about.title}</h2></div>
       <div class="about">
@@ -166,9 +149,17 @@ const jsonLd = {
     </div>
   </section>
 
-  <section class="contact" id={ids.contact} aria-labelledby="contato-titulo">
+  <section class="contact" data-story="contact" id={ids.contact} aria-labelledby="contato-titulo">
     <div class="wrap section">
       <h2 class="contact-h" id="contato-titulo">{t.contactSec.heading}</h2>
+      {/* PROVISÓRIO: troque pelo vídeo de apresentação (public/video/apresentacao-*.mp4 + legenda .vtt) */}
+      <figure class="intro-video" data-reveal>
+        <div class="intro-video-frame">
+          <img src="/img/bruno-960.webp" alt="" width="960" height="1200" loading="lazy" decoding="async" />
+          <span class="intro-video-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" /></svg></span>
+        </div>
+        <figcaption>{lang === "pt" ? "Vídeo de apresentação: em produção." : "Intro video: in production."}</figcaption>
+      </figure>
       <div class="contact-grid" data-reveal>
         <div class="contact-actions">
           <a class="btn" href={`mailto:${contact.email}`}><Icon name="mail" />{t.ctaEmail}</a>

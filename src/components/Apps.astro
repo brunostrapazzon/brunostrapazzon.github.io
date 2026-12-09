@@ -1,0 +1,99 @@
+---
+// Project apps that run in the page, each in its own window, plus a terminal.
+// Windows open from the dock (wide screens) and from the project panels of the opening.
+import Demo from "./Demo.astro";
+import type { Lang } from "../data/i18n";
+
+interface Props { lang: Lang; only?: string[]; dock?: boolean }
+const { lang, only, dock = true } = Astro.props;
+const pt = lang === "pt";
+const apps = [
+  { id: "terminal", title: "Terminal", color: "#c8cfdf" },
+  { id: "netdoctor", title: "NetDoctor", color: "#3D63FF" },
+  { id: "citizen", title: "Citizen Assist AI", color: "#1DB47C" },
+  { id: "ev", title: "EV ChargeOps", color: "#FFC62E" },
+].filter((a) => !only || only.includes(a.id));
+const icon: Record<string, string> = {
+  terminal: '<path d="M5 7l4 4-4 4M11 16h7" />',
+  netdoctor: '<path d="M4 16h16v3H4zM8 16V9M16 16V9M9 7a4 4 0 0 1 6 0M7 5a7 7 0 0 1 10 0" />',
+  citizen: '<path d="M5 5h14v10H10l-4 4v-4H5z" />',
+  ev: '<path d="M13 3L6 13h5l-1 8 7-10h-5z" />',
+};
+const tx = pt
+  ? {
+      dock: "Aplicativos", close: "Fechar janela",
+      citizenNote: "A busca real do projeto, portada para o navegador, com as 15 orientações da base (só os campos usados aqui). Base de conhecimento: equipe Rota Cidadã, licença",
+      ask: "Pergunte sobre documentos e serviços públicos", send: "Perguntar",
+      tries: ["Como tirar o passaporte comum?", "Como fazer a inscrição no Cadastro Único?", "Perdi meu CPF", "Receita de bolo de cenoura"],
+      evNote: "Simulação no navegador, com dados inventados e tarifa fictícia. O projeto real usa um modelo de detecção de anomalias; aqui, uma regra estatística simples faz o mesmo papel.",
+      evRun: "Gerar novo mês", evBad: "Incluir medições com problema",
+      termNote: "Digite ajuda para ver os comandos.",
+    }
+  : {
+      dock: "Apps", close: "Close window",
+      citizenNote: "The project’s real search, ported to the browser, with the 15 entries of its knowledge base (in Portuguese, only the fields used here). Knowledge base: team Rota Cidadã, licence",
+      ask: "Ask about documents and public services (in Portuguese)", send: "Ask",
+      tries: ["Como tirar o passaporte comum?", "Como fazer a inscrição no Cadastro Único?", "Perdi meu CPF", "Receita de bolo de cenoura"],
+      evNote: "Simulation in the browser, with made-up data and a made-up tariff. The real project uses an anomaly detection model; here a simple statistical rule plays that part.",
+      evRun: "Generate a new month", evBad: "Include faulty readings",
+      termNote: "Type help to see the commands.",
+    };
+---
+{dock && <nav class="dock" aria-label={tx.dock}>
+  {apps.map((a) => (
+    <button type="button" class="dock-btn" data-open={a.id} style={`--ac:${a.color}`} aria-label={a.title}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icon[a.id]} />
+      <span class="dock-tip" aria-hidden="true">{a.title}</span>
+    </button>
+  ))}
+</nav>}
+
+{apps.map((a) => (
+  <section class={`win win-${a.id}`} id={`win-${a.id}`} role="dialog" aria-modal="false" aria-labelledby={`win-${a.id}-t`} hidden data-app={a.id} style={`--ac:${a.color}`}>
+    <header class="win-bar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icon[a.id]} />
+      <h2 id={`win-${a.id}-t`}>{a.title}</h2>
+      <button type="button" class="win-x" data-close aria-label={tx.close}>
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
+    </header>
+    <div class="win-body">
+      {a.id === "netdoctor" && <Demo lang={lang} />}
+      {a.id === "citizen" && (
+        <div class="chat" data-lang={lang}>
+          <p class="app-note">{tx.citizenNote} <a class="link" href="https://creativecommons.org/licenses/by/4.0/" rel="noopener license">CC BY 4.0</a>.</p>
+          <ol class="chat-log" aria-live="polite"></ol>
+          <div class="chat-tries">{tx.tries.map((q) => <button type="button" class="chip" data-q={q}>{q}</button>)}</div>
+          <form class="chat-form">
+            <label class="sr-only" for={`ask-${lang}`}>{tx.ask}</label>
+            <input id={`ask-${lang}`} name="q" autocomplete="off" placeholder={tx.ask} lang="pt-BR" />
+            <button class="btn" type="submit">{tx.send}</button>
+          </form>
+        </div>
+      )}
+      {a.id === "ev" && (
+        <div class="ev" data-lang={lang}>
+          <p class="app-note">{tx.evNote}</p>
+          <div class="ev-controls">
+            <button class="btn" type="button" data-ev-run>{tx.evRun}</button>
+            <label class="ev-toggle"><input type="checkbox" data-ev-bad checked /> {tx.evBad}</label>
+          </div>
+          <div class="ev-out" aria-live="polite"></div>
+        </div>
+      )}
+      {a.id === "terminal" && (
+        <div class="term" data-lang={lang}>
+          <div class="term-out" aria-live="polite"><p>{tx.termNote}</p></div>
+          <form class="term-form">
+            <label for={`term-in-${lang}`}><span aria-hidden="true">bruno@portfolio:~$</span><span class="sr-only">{pt ? "Comando" : "Command"}</span></label>
+            <input id={`term-in-${lang}`} name="cmd" autocomplete="off" spellcheck="false" autocapitalize="off" />
+          </form>
+        </div>
+      )}
+    </div>
+  </section>
+))}
+
+<script>
+  import "../scripts/apps/windows.ts";
+</script>
