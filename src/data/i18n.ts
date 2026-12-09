@@ -35,6 +35,8 @@ export const ui = {
     nav: { projects: "Projetos", about: "Sobre", contact: "Contato", menu: "Menu", close: "Fechar" },
     themeToLight: "Mudar para o tema claro",
     themeToDark: "Mudar para o tema escuro",
+    motion: "Reduzir movimento",
+    motionHint: "Desliga as animações e o 3D em movimento. A página recarrega.",
     title: "Bruno Strapazzon · Automação e IA aplicada",
     description:
       "Estudante de Ciência da Computação na FIAP. Construo automações e sistemas com IA que dá para conferir: regras e testes onde a IA poderia errar, métricas para saber quando ela acerta.",
@@ -156,6 +158,8 @@ export const ui = {
     nav: { projects: "Projects", about: "About", contact: "Contact", menu: "Menu", close: "Close" },
     themeToLight: "Switch to light theme",
     themeToDark: "Switch to dark theme",
+    motion: "Reduce motion",
+    motionHint: "Turns off the animations and the moving 3D. The page reloads.",
     title: "Bruno Strapazzon · Automation and applied AI",
     description:
       "Computer Science student at FIAP, Brazil. I build automation and AI systems you can check: rules and tests where AI could be wrong, metrics to know when it is right.",

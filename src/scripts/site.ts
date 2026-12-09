@@ -1,7 +1,7 @@
+import { KEY, reduced } from "./motion";
 // Interactions shared by every page. Small on purpose: the 3D layer loads later, on its own.
 const root = document.documentElement;
 const EN = root.lang.toLowerCase().startsWith("en");
-const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 
 // ---------- theme ----------
 const themeBtn = document.querySelector<HTMLButtonElement>("[data-theme-toggle]");
@@ -17,9 +17,36 @@ themeBtn?.addEventListener("click", () => {
   const apply = () => { root.dataset.theme = next; syncTheme(); };
   try { localStorage.setItem("theme", next); } catch {}
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-  if (doc.startViewTransition && !reduce.matches) doc.startViewTransition(apply); else apply();
+  if (doc.startViewTransition && !reduced()) doc.startViewTransition(apply); else apply();
 });
 syncTheme();
+
+// ---------- motion ----------
+// The header button keeps the choice (it wins over the system's setting) and reloads, so the 3D and every
+// script start again in the chosen mode instead of each one listening for a change.
+const motionBtn = document.querySelector<HTMLButtonElement>("[data-motion-toggle]");
+if (motionBtn) {
+  motionBtn.setAttribute("aria-pressed", String(reduced()));
+  motionBtn.addEventListener("click", () => {
+    try { localStorage.setItem(KEY, reduced() ? "full" : "reduce"); } catch { return; }
+    location.reload();
+  });
+}
+
+// ---------- intro ----------
+// While the home page's intro plays, the header, the dock and the hero's links are see-through; inert keeps the
+// keyboard and screen readers out of them too. The hero's h1 stays reachable, so the page still has its name.
+if (root.classList.contains("intro")) {
+  const hidden = [...document.querySelectorAll<HTMLElement>(".site-header, .dock, .xp-hero .hero-actions, .xp-hero .hero-also")];
+  const sync = () => {
+    const on = root.classList.contains("intro");
+    hidden.forEach((el) => (el.inert = on));
+    if (!on) watch.disconnect();
+  };
+  const watch = new MutationObserver(sync);
+  watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+  sync();
+}
 
 // ---------- header ----------
 const header = document.querySelector<HTMLElement>(".site-header");
@@ -79,7 +106,7 @@ function filterBy(chip: HTMLButtonElement, animate: boolean) {
   if (f === "*") url.searchParams.delete(PARAM); else url.searchParams.set(PARAM, f);
   history.replaceState(history.state, "", url);
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown };
-  if (animate && doc.startViewTransition && !reduce.matches) doc.startViewTransition(apply); else apply();
+  if (animate && doc.startViewTransition && !reduced()) doc.startViewTransition(apply); else apply();
 }
 chips.forEach((chip) => chip.addEventListener("click", () => filterBy(chip, true)));
 const initial = new URLSearchParams(location.search).get(PARAM);
@@ -168,7 +195,7 @@ document.querySelectorAll(".stickers").forEach((g) => g.querySelectorAll<HTMLEle
 function countUp(el: HTMLElement) {
   const raw = el.textContent || "";
   const m = raw.match(/^(\D*)(\d+(?:[.,]\d+)?)(.*)$/);
-  if (!m || reduce.matches) return;
+  if (!m || reduced()) return;
   const [, pre, num, post] = m;
   const dec = (num.split(/[.,]/)[1] || "").length;
   const sep = num.includes(",") ? "," : ".";

@@ -1,9 +1,9 @@
+import { reduced } from "./motion";
 // NetDoctor rules, simplified: the tests run in order and the first one that fails is the cause.
 const chain = document.getElementById("chain");
 const verdict = document.getElementById("verdict");
 if (chain && verdict) {
   const EN = document.documentElement.lang.startsWith("en");
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const ORDER = ["link", "dhcp", "router", "isp", "dns", "signal"];
   const TEXT: Record<string, [string, string]> = EN ? {
     ok: ["Your connection is working normally.", "The computer, the router and the provider’s internet all responded well. If one specific site won’t open, the problem may be on that site."],
@@ -56,7 +56,7 @@ if (chain && verdict) {
     timers.forEach(clearTimeout); timers = [];
     const states = ORDER.map((k, i) => finalState(name, k, i));
     ORDER.forEach((k) => { setStep(k, null); sew(k, false); });
-    if (instant || reduce.matches) {
+    if (instant || reduced()) {
       ORDER.forEach((k, i) => { setStep(k, states[i]); if (i > 0 && states[i - 1] === "ok" && states[i] !== "skip") sew(k, true); });
       show(name);
       return;

@@ -1,3 +1,4 @@
+import { reduced } from "./motion";
 // The 3D layer: the project objects floating around the name, a small one per index row,
 // and a large one on each project page. Loaded after the page is idle; everything works without it.
 import {
@@ -6,7 +7,6 @@ import {
 } from "three";
 import { build, tick } from "./objects";
 
-const reduce = matchMedia("(prefers-reduced-motion: reduce)");
 const dpr = () => Math.min(window.devicePixelRatio || 1, window.innerWidth < 720 ? 1.5 : 2);
 
 interface Spec { kind: string; color: string; slug: string; href: string; title: string }
@@ -119,7 +119,7 @@ class BigView {
       const shadow = makeShadow(spec.color);
       if (this.mode === "single") { shadow.userData.strong = true; paintShadow(shadow); }
       this.scene.add(shadow, obj);
-      this.items.push({ spec, obj, shadow, home: new Vector3(), off: new Vector3(), vel: new Vector3(), size: 1, phase: i * 1.7, hover: 0, spin: 0, hopV: 0, hop: 0, appear: reduce.matches ? 1 : 0, delay: 250 + i * 110 });
+      this.items.push({ spec, obj, shadow, home: new Vector3(), off: new Vector3(), vel: new Vector3(), size: 1, phase: i * 1.7, hover: 0, spin: 0, hopV: 0, hop: 0, appear: reduced() ? 1 : 0, delay: 250 + i * 110 });
     });
     if (this.mode === "hero") {
       this.tip = document.createElement("span");
@@ -196,7 +196,7 @@ class BigView {
         const it = this.hovered;
         it.hopV = 0.22; it.spin = 0.5;
         const go = () => { window.location.href = it.spec.href; };
-        reduce.matches ? go() : setTimeout(go, 320);
+        reduced() ? go() : setTimeout(go, 320);
       });
     }
   }
@@ -211,7 +211,7 @@ class BigView {
       this.tip.style.setProperty("--tc", it ? it.spec.color : "transparent");
       this.tip.toggleAttribute("data-on", !!it);
     }
-    if (it && !reduce.matches) { it.hopV = Math.max(it.hopV, 0.05); it.spin += 0.1; }
+    if (it && !reduced()) { it.hopV = Math.max(it.hopV, 0.05); it.spin += 0.1; }
   }
 
   toScreen(v: Vector3) {
@@ -220,7 +220,7 @@ class BigView {
   }
 
   frame(now: number, dt: number) {
-    const still = reduce.matches;
+    const still = reduced();
     const t = (now - this.started) / 1000;
     const f = frustum(this.cam);
     const px = this.pointer.inside ? (this.pointer.x / this.w - 0.5) * f.w : 0;
@@ -329,7 +329,7 @@ class Thumbs {
     this.rows.forEach((r) => { r.canvas.width = px; r.canvas.height = px; r.drawn = false; });
   }
   frame(now: number, dt: number) {
-    const still = reduce.matches;
+    const still = reduced();
     const t = now / 1000;
     for (const r of this.rows) {
       if (!r.visible || (still && r.drawn)) continue;
@@ -384,7 +384,7 @@ export function start() {
     views.forEach((v) => v.visible && v.frame(now, dt));
     thumbs?.frame(now, dt);
     // With reduced motion, draw a few frames after each change and stop.
-    if (reduce.matches && ++idleFrames > 3) { raf = 0; return; }
+    if (reduced() && ++idleFrames > 3) { raf = 0; return; }
     raf = document.hidden ? 0 : requestAnimationFrame(loop);
   };
   function kick() { idleFrames = 0; if (!raf && !document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } }
@@ -396,7 +396,6 @@ export function start() {
   };
   new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", repaint);
-  reduce.addEventListener("change", () => { thumbs?.rows.forEach((r) => (r.drawn = false)); kick(); });
-  addEventListener("pointermove", () => reduce.matches && kick(), { passive: true });
+  addEventListener("pointermove", () => reduced() && kick(), { passive: true });
   kick();
 }

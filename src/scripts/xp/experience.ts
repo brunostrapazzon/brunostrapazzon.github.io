@@ -1,3 +1,4 @@
+import { reduced } from "../motion";
 // The home page as one continuous scene. The face hologram falls apart into points, and the motherboard
 // forms where they land, from the centre out; the camera rises to see the whole board from above, then comes
 // down into it, where the board reads as a city, and flies over the district of each project with a page.
@@ -26,7 +27,7 @@ interface Stop { y: number; pos: Vector3; look: Vector3 }
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export async function start(root: HTMLElement) {
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduce = reduced();
   const small = matchMedia("(max-width: 719px)").matches;
   const canvas = root.querySelector<HTMLCanvasElement>(".xp-gl")!;
   const renderer = new WebGLRenderer({ canvas, antialias: !small, powerPreference: "high-performance" });
@@ -337,13 +338,17 @@ export async function start(root: HTMLElement) {
   }
 
   let last = performance.now(), skip = false, introBusy = false;
+  // reduced motion: nothing moves by itself, so the scene draws only for a few seconds after the visitor does
+  // something (the camera and the highlights still ease into place) and then stops using the GPU
+  let wakeUntil = last + 3000;
+  if (reduce) for (const ev of ["scroll", "pointermove", "pointerdown", "keydown", "focusin", "resize"]) addEventListener(ev, () => { wakeUntil = performance.now() + 3000; }, { passive: true });
   const heroEl = root.querySelector(".xp-hero"), hintEl = root.querySelector(".xp-hint");
   const t0 = last;
   const look2 = new Vector2();
   function frame(now: number) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
-    if (document.hidden) { last = now; return; }
+    if (document.hidden || (reduce && now > wakeUntil)) { last = now; return; }
     // reading, not scrolling: half the frame rate is plenty and saves the battery
     const idle = now - lastScroll > 1500 && Math.abs(targetY - y) < 1;
     // the quality check samples each drawn frame once: a skipped frame's dt is how long the frame drawn before it

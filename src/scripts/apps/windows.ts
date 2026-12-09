@@ -5,7 +5,33 @@ document.querySelectorAll<HTMLElement>(".win").forEach((w) => wins.set(w.dataset
 const openers = new Map<string, HTMLElement | null>();
 const started = new Set<string>();
 let z = 60, cascade = 0;
-const small = () => matchMedia("(max-width: 719px)").matches;
+const smallQ = matchMedia("(max-width: 719px)");
+const small = () => smallQ.matches;
+const byZ = (a: HTMLElement, b: HTMLElement) => Number(b.style.zIndex) - Number(a.style.zIndex);
+
+// On a phone a window covers the whole screen, so it becomes a real modal: aria-modal, and everything else on the
+// page (the other windows too) is inert, which keeps Tab and the screen reader inside it. On a desktop the windows
+// stay side by side with the page, as non-modal dialogs.
+let walled: HTMLElement[] = [];
+function wall(top: HTMLElement | null) {
+  walled.forEach((el) => (el.inert = false));
+  walled = [];
+  for (let el = top; el && el.parentElement && el !== document.body; el = el.parentElement) {
+    for (const sib of el.parentElement.children) {
+      if (sib === el || !(sib instanceof HTMLElement) || sib.inert || sib.tagName === "SCRIPT") continue;
+      sib.inert = true;
+      walled.push(sib);
+    }
+  }
+}
+function syncSheet() {
+  const open = [...wins.values()].filter((w) => !w.hidden).sort(byZ);
+  const top = small() && open.length ? open[0] : null;
+  document.documentElement.classList.toggle("win-sheet", !!top);
+  wins.forEach((w) => w.setAttribute("aria-modal", String(w === top)));
+  wall(top);
+}
+smallQ.addEventListener("change", syncSheet);
 
 const loaders: Record<string, () => Promise<{ init(root: HTMLElement): void }>> = {
   citizen: () => import("./citizen"),
@@ -13,7 +39,7 @@ const loaders: Record<string, () => Promise<{ init(root: HTMLElement): void }>> 
   terminal: () => import("./terminal"),
 };
 
-const mark = (id: string, on: boolean) => document.querySelectorAll(`.dock-btn[data-open="${id}"]`).forEach((b) => b.classList.toggle("is-open", on));
+const mark = (id: string, on: boolean) => document.querySelectorAll(`.dock-btn[data-open="${id}"]`).forEach((b) => { b.classList.toggle("is-open", on); b.setAttribute("aria-expanded", String(on)); });
 
 function focusWin(w: HTMLElement) {
   w.style.zIndex = String(++z);
@@ -41,29 +67,31 @@ export function openApp(id: string, from?: HTMLElement | null) {
   mark(id, true);
   if (!started.has(id) && loaders[id]) { started.add(id); loaders[id]().then((m) => m.init(w)); }
   const first = w.querySelector<HTMLElement>("input:not([type=checkbox]):not([type=radio])") ?? w.querySelector<HTMLElement>("button:not([data-close]), input") ?? w.querySelector<HTMLElement>("[data-close]");
+  syncSheet();
   setTimeout(() => first?.focus({ preventScroll: true }), 30);
-  document.documentElement.classList.toggle("win-sheet", small());
 }
 
 function closeApp(w: HTMLElement) {
   w.classList.remove("win-in");
   w.hidden = true;
   mark(w.dataset.app!, false);
+  syncSheet();
   const back = openers.get(w.dataset.app!);
   back?.focus({ preventScroll: true });
-  if (![...wins.values()].some((o) => !o.hidden)) document.documentElement.classList.remove("win-sheet");
 }
 
 document.addEventListener("click", (e) => {
   const t = e.target as HTMLElement;
+  // only a known app and a window's own close button: the header's menu also carries data-open and data-close
+  // (its button's labels, and the menu's open state)
   const open = t.closest<HTMLElement>("[data-open]");
-  if (open) { e.preventDefault(); openApp(open.dataset.open!, open); return; }
-  const x = t.closest<HTMLElement>("[data-close]");
+  if (open && wins.has(open.dataset.open!)) { e.preventDefault(); openApp(open.dataset.open!, open); return; }
+  const x = t.closest<HTMLElement>(".win [data-close]");
   if (x) closeApp(x.closest<HTMLElement>(".win")!);
 });
 addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  const top = [...wins.values()].filter((w) => !w.hidden).sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex))[0];
+  const top = [...wins.values()].filter((w) => !w.hidden).sort(byZ)[0];
   if (top) closeApp(top);
 });
 

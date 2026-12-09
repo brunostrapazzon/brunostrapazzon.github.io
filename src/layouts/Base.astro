@@ -80,7 +80,11 @@ const ids = lang === "pt" ? { projects: "projetos", about: "sobre", contact: "co
       var r = document.documentElement, t = null;
       try { t = localStorage.getItem("theme"); } catch (e) {}
       if (t === "light" || t === "dark") r.setAttribute("data-theme", t);
-      var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      // motion: the visitor's choice (header button) wins over the system's setting; see src/scripts/motion.ts
+      var m = null;
+      try { m = localStorage.getItem("motion"); } catch (e) {}
+      var still = m === "reduce" || (m !== "full" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      r.setAttribute("data-motion", still ? "reduce" : "full");
       // Entrances are armed only if the page script can run them; it confirms with "anim-ok".
       if (!still && "IntersectionObserver" in window) {
         r.classList.add("anim");
@@ -96,7 +100,7 @@ const ids = lang === "pt" ? { projects: "projetos", about: "sobre", contact: "co
         var r = document.documentElement;
         try {
           var nav = (performance.getEntriesByType("navigation")[0] || {}).type;
-          if (location.hash || nav === "back_forward" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          if (location.hash || nav === "back_forward" || r.getAttribute("data-motion") === "reduce") return;
           r.classList.add("intro");
           if ("scrollRestoration" in history) history.scrollRestoration = "manual";
         } catch (e) {}
@@ -124,6 +128,10 @@ const ids = lang === "pt" ? { projects: "projetos", about: "sobre", contact: "co
         <button class="icon-btn theme-btn" type="button" data-theme-toggle aria-label={t.themeToDark}>
           <span class="sun"><Icon name="sun" /></span><span class="moon"><Icon name="moon" /></span>
         </button>
+        <button class="icon-btn motion-btn" type="button" data-motion-toggle aria-pressed="false" aria-label={t.motion} aria-describedby="motion-hint" title={t.motion}>
+          <Icon name="motion" />
+        </button>
+        <span class="sr-only" id="motion-hint">{t.motionHint}</span>
         <button class="icon-btn menu-btn" type="button" aria-expanded="false" aria-controls="menu" data-open={t.nav.menu} data-close={t.nav.close}>
           <span class="label">{t.nav.menu}</span>
         </button>

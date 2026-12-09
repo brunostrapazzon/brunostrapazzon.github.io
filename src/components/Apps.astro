@@ -41,7 +41,7 @@ const tx = pt
 ---
 {dock && <nav class="dock" aria-label={tx.dock}>
   {apps.map((a) => (
-    <button type="button" class="dock-btn" data-open={a.id} style={`--ac:${a.color}`} aria-label={a.title}>
+    <button type="button" class="dock-btn" data-open={a.id} style={`--ac:${a.color}`} aria-label={a.title} aria-controls={`win-${a.id}`} aria-expanded="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" set:html={icon[a.id]} />
       <span class="dock-tip" aria-hidden="true">{a.title}</span>
     </button>

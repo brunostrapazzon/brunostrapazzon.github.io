@@ -1,3 +1,4 @@
+import { reduced } from "../motion";
 // A project page as a scene: the endless board fills the screen behind the page, starting close on
 // this project's district. As the page scrolls, the camera circles the district and rises, so the
 // rest of the board opens up around it; the text scrolls over in glass panels.
@@ -16,7 +17,7 @@ import { buildSky, HORIZON } from "./sky";
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export async function start(root: HTMLElement) {
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const reduce = reduced();
   const small = matchMedia("(max-width: 719px)").matches;
   const canvas = root.querySelector<HTMLCanvasElement>("canvas")!;
   const renderer = new WebGLRenderer({ canvas, antialias: !small, powerPreference: "high-performance" });
@@ -90,7 +91,8 @@ export async function start(root: HTMLElement) {
   function frame(now: number) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
-    if (document.hidden) { last = now; return; }
+    // reduced motion: the view is still, so it draws only for a moment after a resize
+    if (document.hidden || (reduce && now > wakeUntil)) { last = now; return; }
     // reading, not scrolling: half the frame rate is plenty
     if (now - lastScroll > 1500 && Math.abs(target - prog) < 0.001) { skip = !skip; if (skip) return; }
     last = now;
@@ -119,6 +121,8 @@ export async function start(root: HTMLElement) {
   await pause();
   composer.render();
   await pause();
+  let wakeUntil = performance.now() + 3000;
+  if (reduce) addEventListener("resize", () => { wakeUntil = performance.now() + 1000; });
   requestAnimationFrame(frame);
   root.classList.add("live");
 }
