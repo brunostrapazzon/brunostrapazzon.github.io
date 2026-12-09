@@ -365,6 +365,7 @@ body { text-underline-offset: 0.18em; }
 .site-footer { background: var(--blue-deep); color: #dfe5ff; font-size: var(--t-s); }
 .site-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; padding-block: 28px calc(28px + env(safe-area-inset-bottom)); border-top: 1px solid rgb(255 255 255 / 0.25); }
 .site-footer a { color: #fff; }
+.footer-rights { flex-basis: 100%; opacity: 0.8; }
 
 /* ---------- project page ---------- */
 .p-hero { padding-top: clamp(24px, 4vw, 48px); }

@@ -4,8 +4,7 @@ import Icon from "../components/Icon.astro";
 import { ui } from "../data/i18n";
 const t = ui.pt.notFound, e = ui.en.notFound;
 ---
-<Base lang="pt" title={t.title} description={t.text} path="/404/" altPath="/en/" ogImage="/generated/og/home-pt.png" ogAlt={ui.pt.ogAlt}>
-  <meta slot="head" name="robots" content="noindex" />
+<Base lang="pt" title={t.title} description={t.text} path="/404/" altPath="/en/" ogImage="/generated/og/home-pt.png" ogAlt={ui.pt.ogAlt} noindex>
   <script is:inline>document.documentElement.classList.add("on-xp")</script>
   <section class="lost-band"><div class="wrap lost">
     <svg class="lost-trace" viewBox="0 0 640 200" aria-hidden="true">

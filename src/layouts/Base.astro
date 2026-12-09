@@ -13,8 +13,9 @@ interface Props {
   ogAlt: string;
   home?: boolean;        // nav links point at sections of this page
   jsonLd?: object;
+  noindex?: boolean;     // kept out of search results (the 404 page)
 }
-const { lang, title, description, path, altPath, ogImage, ogAlt, home = false, jsonLd } = Astro.props;
+const { lang, title, description, path, altPath, ogImage, ogAlt, home = false, jsonLd, noindex = false } = Astro.props;
 const t = ui[lang];
 const site = Astro.site!.origin;
 const ptPath = lang === "pt" ? path : altPath;
@@ -52,21 +53,24 @@ const ids = lang === "pt" ? { projects: "projetos", about: "sobre", contact: "co
   <meta name="copyright" content={`© 2026 Bruno Strapazzon. ${site}/ · bs-origin-7c41e9d2`} />
   <!-- no use of the content for text and data mining or AI training (W3C TDMRep), and the same ask in the older form -->
   <meta name="tdm-reservation" content="1" />
-  <meta name="robots" content="noai, noimageai" />
-  <script is:inline define:vars={{ origin: site, note: t.footer.copyNote }}>
+  <meta name="robots" content={noindex ? "noindex, noai, noimageai" : "noai, noimageai"} />
+  <script is:inline define:vars={{ origin: site, page: noindex ? "/" : path, note: t.footer.copyNote }}>
     // ---------- origin check ----------
     // A copy of the site served from another address sends the visitor to the original; a copy saved to disk says
     // where the original is. bs-origin-7c41e9d2 marks this site's own files, so copies can be found by searching it.
     var h = location.hostname, own = new URL(origin).hostname;
     var ok = h === own || h === own.replace(/-/g, "--").replace(/\./g, "-") + ".translate.goog" ||
       h === "localhost" || h === "127.0.0.1" || h === "[::1]" || /\.localhost$/.test(h) || h === "web.archive.org";
-    if (!ok && /^https?:$/.test(location.protocol)) location.replace(origin + location.pathname + location.hash);
+    // the page's own path, not the copy's: a copy may sit in a subfolder of another site
+    if (!ok && /^https?:$/.test(location.protocol)) location.replace(origin + page + location.hash);
     else if (!ok) addEventListener("DOMContentLoaded", function () {
       var p = document.createElement("p"), a = document.createElement("a");
-      a.href = origin + "/"; a.textContent = origin.replace("https://", ""); a.style.color = "inherit";
+      a.href = origin + page; a.textContent = origin.replace("https://", ""); a.setAttribute("style", "color:inherit;outline-color:#111");
       p.append(note + " ", a, ".");
-      p.setAttribute("style", "position:fixed;z-index:2147483647;inset:0 0 auto;margin:0;padding:10px 16px;font:600 14px/1.4 system-ui,sans-serif;text-align:center;background:#ffd400;color:#111");
-      document.body.prepend(p);
+      p.setAttribute("role", "note");
+      p.setAttribute("style", "margin:0;padding:10px 16px;font:600 14px/1.4 system-ui,sans-serif;text-align:center;background:#ffd400;color:#111");
+      var skip = document.querySelector(".skip");
+      if (skip) skip.after(p); else document.body.prepend(p);
     });
   </script>
   <link rel="preload" href="/fonts/mona-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
@@ -134,8 +138,8 @@ const ids = lang === "pt" ? { projects: "projetos", about: "sobre", contact: "co
   <footer class="site-footer">
     <div class="wrap">
       <p>{t.footer.updated} {t.footer.built} <a class="link" href="https://github.com/brunostrapazzon/brunostrapazzon.github.io">{t.footer.source}</a>.</p>
-      <p>{t.footer.rights}</p>
       <p lang={lang === "pt" ? "en" : "pt-BR"}>{t.footer.also} <a class="link" href={altPath} hreflang={lang === "pt" ? "en" : "pt-BR"}>{t.footer.alsoLink}</a>.</p>
+      <p class="footer-rights">{t.footer.rights}</p>
     </div>
   </footer>
   <p class="sr-only" aria-live="polite" data-copy-status></p>

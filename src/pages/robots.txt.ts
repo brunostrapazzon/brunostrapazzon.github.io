@@ -13,7 +13,7 @@ const training = [
   "meta-externalagent", "FacebookBot", // Meta, training
   "Amazonbot", // Amazon
   "cohere-ai", "cohere-training-data-crawler", // Cohere
-  "Diffbot", "Omgilibot", "Omgili", "ImagesiftBot", "Timpibot", "AI2Bot", "PanguBot", "Kangaroo Bot",
+  "Diffbot", "Omgilibot", "Omgili", "ImagesiftBot", "Timpibot", "AI2Bot", "PanguBot",
 ];
 
 export const GET: APIRoute = ({ site }) => {
