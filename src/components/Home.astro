@@ -98,7 +98,7 @@ const jsonLd = {
           const p = bySlug[it.ref];
           return (
             <article class="principle" data-reveal="pop" style={`--pc:${cardColors[i].c};--po:${cardColors[i].o}`}>
-              <span class="shape" aria-hidden="true"></span>
+              <span class="shape" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
               <h3>{it.h}</h3>
               <p>{it.p}</p>
               {p && <a class="link" href={`${t.projectBase}${p.slug}/`}>{p[lang].title}</a>}
@@ -152,14 +152,9 @@ const jsonLd = {
   <section class="contact" data-story="contact" id={ids.contact} aria-labelledby="contato-titulo">
     <div class="wrap section">
       <h2 class="contact-h" id="contato-titulo">{t.contactSec.heading}</h2>
-      {/* PROVISÓRIO: troque pelo vídeo de apresentação (public/video/apresentacao-*.mp4 + legenda .vtt) */}
-      <figure class="intro-video" data-reveal>
-        <div class="intro-video-frame">
-          <img src="/img/bruno-960.webp" alt="" width="960" height="1200" loading="lazy" decoding="async" />
-          <span class="intro-video-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" /></svg></span>
-        </div>
-        <figcaption>{lang === "pt" ? "Vídeo de apresentação: em produção." : "Intro video: in production."}</figcaption>
-      </figure>
+      {/* Vídeo de apresentação: entra aqui quando estiver gravado, como <figure class="intro-video"> com
+          <video controls preload="none" poster="/img/bruno-960.webp"> (public/video/apresentacao-*.mp4 + legenda .vtt).
+          O estilo .intro-video já está em global.css. */}
       <div class="contact-grid" data-reveal>
         <div class="contact-actions">
           <a class="btn" href={`mailto:${contact.email}`}><Icon name="mail" />{t.ctaEmail}</a>

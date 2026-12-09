@@ -296,7 +296,7 @@ body { text-underline-offset: 0.18em; }
 .principle h3 { font-size: clamp(1.5rem, 1rem + 1.4vw, 2.25rem); font-stretch: 110%; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
 .principle p { font-size: var(--t-m); max-width: 40ch; }
 .principle a { color: inherit; font-weight: 650; font-size: var(--t-s); justify-self: start; display: inline-flex; align-items: center; min-height: 44px; }
-.principle .shape { position: absolute; z-index: -1; right: -28px; top: -28px; width: 140px; height: 140px; border-radius: 40%; background: color-mix(in srgb, var(--po) 14%, transparent); transition: transform 0.8s var(--spring); }
+.principle .shape { position: absolute; z-index: -1; right: -28px; top: -28px; width: 140px; height: 140px; border-radius: 40%; font-size: 0; background: color-mix(in srgb, var(--po) 14%, transparent); transition: transform 0.8s var(--spring); }
 @media (hover: hover) { .principle:hover .shape { transform: rotate(45deg) scale(1.15); } }
 @media (max-width: 899px) { .principles { grid-template-columns: 1fr; } .principle { min-height: 0; } }
 
@@ -677,8 +677,8 @@ html.win-sheet .dock { display: none; }
 .msg-sub { font-weight: 650; }
 .msg-src, .msg-score { font-size: var(--t-s); color: var(--ink-3); }
 .chat-tries, .chat-opts { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { min-height: 44px; padding: 8px 14px; border-radius: 99px; border: 1.5px solid var(--line-2); background: transparent; color: var(--ink); font: inherit; font-size: var(--t-s); cursor: pointer; text-align: left; }
-@media (hover: hover) { .chip:hover { border-color: var(--ac); } }
+.chat-tries .chip, .chat-opts .chip { min-height: 44px; padding: 8px 14px; border-radius: 99px; border: 1.5px solid var(--line-2); background: transparent; color: var(--ink); font: inherit; font-size: var(--t-s); cursor: pointer; text-align: left; }
+@media (hover: hover) { .chat-tries .chip:hover, .chat-opts .chip:hover { border-color: var(--ac); } }
 .chat-form, .term-form { display: flex; gap: 8px; }
 .chat-form input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 12px; border: 1.5px solid var(--line-2); background: var(--bg); color: var(--ink); font: inherit; font-size: 16px; }
 .chat-form input:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
@@ -743,9 +743,6 @@ html.win-sheet .dock { display: none; }
 /* ---------- intro video (placeholder until the real video exists) ---------- */
 .intro-video { margin: clamp(24px, 3vw, 40px) 0; max-width: 760px; }
 .intro-video-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #0b1020; }
-.intro-video-frame img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; filter: grayscale(1) contrast(1.05) brightness(0.55); mix-blend-mode: luminosity; }
-.intro-video-play { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%; background: rgb(255 255 255 / 0.92); color: #10131a; }
-.intro-video-play svg { width: 30px; height: 30px; margin-left: 4px; }
 .intro-video figcaption { margin-top: 10px; font-size: var(--t-s); opacity: 0.85; }
 
 /* the dark opening hands over to the page colour without a hard edge */
@@ -833,14 +830,15 @@ main:has(> .xp) .principle {
 main:has(> .xp) .principle h3 { color: #fff; }
 main:has(> .xp) .principle p { color: #c3cae0; }
 main:has(> .xp) .principle a { color: var(--tone); }
+/* the card's number, set large in its own colour (01, 02, 03) */
 main:has(> .xp) .principle .shape {
-  width: 92px; height: 92px; right: 22px; top: 22px; border-radius: 22px; background: transparent;
-  border: 2px solid var(--tone); box-shadow: 0 0 22px color-mix(in srgb, var(--pc) 80%, transparent), inset 0 0 18px color-mix(in srgb, var(--pc) 45%, transparent);
-  opacity: 0.55;
+  z-index: 0; width: auto; height: auto; right: clamp(22px, 2.4vw, 32px); top: clamp(18px, 2vw, 28px); border-radius: 0; background: none;
+  font: 800 clamp(2.5rem, 1.6rem + 2vw, 3.75rem)/1 var(--display); font-stretch: 110%; letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
+  color: var(--tone); opacity: 0.55; transition: opacity 0.3s, transform 0.5s var(--spring);
 }
-@media (hover: hover) { main:has(> .xp) .principle:hover .shape { opacity: 1; transform: rotate(45deg) scale(0.9); } }
-main:has(> .xp) .principle h3 { padding-right: 110px; }
-@media (max-width: 899px) { main:has(> .xp) .principle h3 { padding-right: 90px; } main:has(> .xp) .principle .shape { width: 64px; height: 64px; } }
+@media (hover: hover) { main:has(> .xp) .principle:hover .shape { opacity: 1; transform: translateY(-2px); } }
+main:has(> .xp) .principle h3 { padding-right: 96px; }
+@media (max-width: 899px) { main:has(> .xp) .principle h3 { padding-right: 72px; } }
 
 /* the footer closes the scene in dark glass instead of a solid band */
 body:has(.xp) .site-footer { background: rgb(9 13 28 / 0.86); backdrop-filter: blur(12px); border-top: 1px solid rgb(255 255 255 / 0.08); color: #c3cae0; }
