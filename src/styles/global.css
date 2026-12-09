@@ -488,10 +488,8 @@ body { text-underline-offset: 0.18em; }
 
 /* ---------- motion preferences ---------- */
 /* the visitor's choice or the system's setting, decided in the head script (see src/scripts/motion.ts) */
-html[data-motion="reduce"] {
-  &, *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-  &::view-transition-group(*), &::view-transition-old(*), &::view-transition-new(*) { animation: none !important; }
-}
+html[data-motion="reduce"], html[data-motion="reduce"] *, html[data-motion="reduce"] *::before, html[data-motion="reduce"] *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+html[data-motion="reduce"]::view-transition-group(*), html[data-motion="reduce"]::view-transition-old(*), html[data-motion="reduce"]::view-transition-new(*) { animation: none !important; }
 
 @media print {
   .site-header, .stage, .filters, .row-go, .copy, .contact-actions, .site-footer, .skip { display: none !important; }
@@ -556,11 +554,10 @@ html[data-motion="reduce"] {
 /* Figures count up when they arrive (the final value is in the HTML). */
 .p-figures dt { min-width: 3ch; }
 
-html[data-motion="reduce"] {
-  .anim [data-reveal]:not(.in), .anim .row:not(.in) .row-link > *, .anim .stickers:not(.in) .sticker { opacity: 1 !important; transform: none !important; }
-  .anim .row:not(.in)::after, .anim .rows:not(.in)::before { transform: none !important; }
-  .anim .sec-title:not(.in) .ch, .anim .contact-h:not(.in) .ch { --w: 115; --g: 800; opacity: 1; }
-}
+/* .anim sits on <html> itself */
+html[data-motion="reduce"].anim [data-reveal]:not(.in), html[data-motion="reduce"].anim .row:not(.in) .row-link > *, html[data-motion="reduce"].anim .stickers:not(.in) .sticker { opacity: 1 !important; transform: none !important; }
+html[data-motion="reduce"].anim .row:not(.in)::after, html[data-motion="reduce"].anim .rows:not(.in)::before { transform: none !important; }
+html[data-motion="reduce"].anim .sec-title:not(.in) .ch, html[data-motion="reduce"].anim .contact-h:not(.in) .ch { --w: 115; --g: 800; opacity: 1; }
 .chain .dot svg { grid-area: 1 / 1; }
 .stage-404 { position: relative; width: min(220px, 50vw); aspect-ratio: 1; }
 .p-cta { background: var(--pc); color: var(--po); }
@@ -747,7 +744,7 @@ html.win-sheet .dock { display: none; }
   .path-item { padding-top: 0; }
   .path-node { left: -36px; top: 2px; }
 }
-html[data-motion="reduce"] { .path-list::after, .path-item, .path-node { transition: none; } }
+html[data-motion="reduce"] .path-list::after, html[data-motion="reduce"] .path-item, html[data-motion="reduce"] .path-node { transition: none; }
 
 /* ---------- intro video (placeholder until the real video exists) ---------- */
 .intro-video { margin: clamp(24px, 3vw, 40px) 0; max-width: 760px; }
@@ -788,7 +785,7 @@ main > section:not(.xp) { content-visibility: auto; contain-intrinsic-size: auto
 .lt-packet { fill: #e8efff; filter: drop-shadow(0 0 8px #9fb4ff); offset-path: path("M0 150 H170 L210 110 H330"); animation: lt-run 2.4s cubic-bezier(0.3, 0, 0.2, 1) infinite; }
 .lt-p2 { offset-path: path("M0 60 H120 L160 100 H230 L330 110"); animation-delay: 1.1s; }
 @keyframes lt-run { 0% { offset-distance: 0%; opacity: 0; } 10% { opacity: 1; } 85% { offset-distance: 100%; opacity: 1; } 100% { offset-distance: 100%; opacity: 0; } }
-html[data-motion="reduce"] { .lt-packet { animation: none; offset-distance: 100%; } }
+html[data-motion="reduce"] .lt-packet { animation: none; offset-distance: 100%; }
 
 /* ---------- the home page as one scene: the 3D stays behind every section ---------- */
 body:has(.xp) { background: #06080f; }
@@ -827,7 +824,7 @@ html.gl-lost .xp-poster.on { opacity: 0.85; }
 @media (hover: hover) and (pointer: fine) {
   .row-link:hover .row-thumb img { transform: translateY(-6%) rotate(-6deg) scale(1.08); }
 }
-html[data-motion="reduce"] { .row-thumb img { transition: none; } }
+html[data-motion="reduce"] .row-thumb img { transition: none; }
 
 /* principles on the home page: dark processor cards lit in their colour, like the chips in the scene */
 main:has(> .xp) .principle {
@@ -894,7 +891,8 @@ html.over-district, html.over-district body { cursor: pointer; }
 /* arriving on a project page from the dive: the scene fades in from the same dark */
 @keyframes arrive { from { opacity: 0; } }
 .has-scene .p-scene { animation: arrive 0.7s var(--ease) both; }
-html[data-motion="reduce"] { .dive-veil { transition: none; } .has-scene .p-scene { animation: none; } }
+html[data-motion="reduce"] .dive-veil { transition: none; }
+html[data-motion="reduce"] .has-scene .p-scene { animation: none; }
 
 /* each section's content waits for the hologram's points to spell its title and trace its frame */
 @media screen {
@@ -950,4 +948,4 @@ html.intro .site-header, html.intro .dock, html.intro .xp-skip:not(:focus-visibl
   .xp-intro-name { top: 60%; white-space: normal; font-size: clamp(2.5rem, 13vw, 5.5rem); }
   .xp-intro-name span { display: block; }
 }
-html[data-motion="reduce"] { .xp-intro-name, .xp-intro-hint { transition: none; } }
+html[data-motion="reduce"] .xp-intro-name, html[data-motion="reduce"] .xp-intro-hint { transition: none; }
