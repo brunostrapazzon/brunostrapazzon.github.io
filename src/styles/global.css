@@ -792,7 +792,8 @@ html[data-motion="reduce"] .lt-packet { animation: none; offset-distance: 100%; 
 
 /* ---------- the home page as one scene: the 3D stays behind every section ---------- */
 body:has(.xp) { background: #06080f; }
-main:has(> .xp) > section:not(.xp), body:has(.xp) .site-footer { position: relative; z-index: 1; }
+/* not the app windows: they are sections of main too, and must stay fixed on top of the page */
+main:has(> .xp) > section:not(.xp):not(.win), body:has(.xp) .site-footer { position: relative; z-index: 1; }
 main:has(> .xp) > section[data-story] { background: transparent; margin-block: clamp(80px, 26vh, 300px); }
 main:has(> .xp) > section[data-story="projects"] { margin-top: clamp(40px, 12vh, 140px); }
 main:has(> .xp) > section[data-story] > .wrap {
