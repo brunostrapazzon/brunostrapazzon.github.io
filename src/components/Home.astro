@@ -4,7 +4,7 @@ import Icon from "./Icon.astro";
 import Experience from "./Experience.astro";
 import Apps from "./Apps.astro";
 import Timeline from "./Timeline.astro";
-import { ui, themes, contact, type Lang, type Theme } from "../data/i18n";
+import { ui, themes, contact, type Lang } from "../data/i18n";
 import { projects } from "../data/index";
 
 interface Props { lang: Lang }
@@ -19,13 +19,7 @@ const cardColors = [
   { c: "var(--green)", o: "var(--on-green)" },
   { c: "var(--yellow)", o: "var(--on-yellow)" },
 ];
-const stickers = lang === "pt"
-  ? [
-      { text: "Suporte de TI desde 2023", c: "var(--yellow)", o: "var(--on-yellow)", r: "4deg", x: "48%", y: "72%" },
-    ]
-  : [
-      { text: "IT support since 2023", c: "var(--yellow)", o: "var(--on-yellow)", r: "4deg", x: "50%", y: "72%" },
-    ];
+const stickers = [{ text: t.about.sticker, c: "var(--yellow)", o: "var(--on-yellow)", r: "4deg", x: "auto", y: "72%" }];
 const path = t.home;
 const altPath = ui[lang === "pt" ? "en" : "pt"].home;
 const jsonLd = {
@@ -107,7 +101,7 @@ const jsonLd = {
             <img src="/img/bruno-960.webp" srcset="/img/bruno-480.webp 480w, /img/bruno-960.webp 960w" sizes="(min-width: 900px) 30vw, (min-width: 480px) 420px, 90vw" width="360" height="450" alt={t.about.photoAlt} loading="lazy" decoding="async" />
           </div>
           <div class="stickers" aria-hidden="true">
-            {stickers.map((s) => <span class="sticker" style={`--sc:${s.c};--so:${s.o};--r:${s.r};left:${s.x};top:${s.y}`}>{s.text}</span>)}
+            {stickers.map((s) => <span class="sticker" style={`--sc:${s.c};--so:${s.o};--r:${s.r};right:-4%;top:${s.y}`}>{s.text}</span>)}
           </div>
         </figure>
         <div class="about-body">

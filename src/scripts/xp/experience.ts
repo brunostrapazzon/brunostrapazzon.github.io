@@ -130,10 +130,10 @@ export async function start(root: HTMLElement) {
   let portrait = false;
   // the opening stops at the districts of the projects with a page
   const tour = districts.filter((d) => d.stop);
-  const span = 0.86 - 0.64, n = tour.length;
+  const span = 0.9 - 0.62, n = tour.length;
   const panelKeys: number[] = [];
   tour.forEach((d, i) => {
-    const p = n > 1 ? 0.64 + (span * i) / (n - 1) : 0.7;
+    const p = n > 1 ? 0.62 + (span * i) / (n - 1) : 0.7;
     const side = d.x > 4 ? -1 : d.x < -4 ? 1 : 0.2;
     const pos = V(d.x + side * 4.5, B + 5.2, d.z + 8.8), look = V(d.x, B + 1.3, d.z);
     // two keys with the same view: the camera rests on each district for a moment
@@ -494,7 +494,8 @@ export async function start(root: HTMLElement) {
       const here = active !== "board" ? sections[active] : null;
       // the spelled-out title holds for a moment on its own before the panel forms around it
       if (here && morph.rested(time) > 0.7) here.classList.add("formed");
-      const settled = !!here && here.classList.contains("formed") && morph.rested(time) > 1.2;
+      // the content no longer waits for the points; they dim behind it soon after they rest
+      const settled = !!here && here.classList.contains("formed") && morph.rested(time) > 0.5;
       const fadeTo = settled ? 0.28 : 1;
       morphAlpha += (fadeTo - morphAlpha) * (1 - Math.exp(-dt * (settled ? 1.6 : 6)));
       morph.uniforms.uAlpha.value = morphAlpha;
@@ -520,7 +521,8 @@ export async function start(root: HTMLElement) {
       setVis(s.el, o, (1 - o) * 14, waits && s.el === heroEl && inn * out > 0.02);
     }
     for (const p of panels) {
-      const o = 1 - MathUtils.smoothstep(Math.abs(xp - p.key), 0.03, 0.06);
+      // each panel holds for about a third of a screen, then gives way before the next stop
+      const o = 1 - MathUtils.smoothstep(Math.abs(xp - p.key), 0.05, 0.07);
       setVis(p.el, o, (1 - o) * 16);
     }
     composer.render();

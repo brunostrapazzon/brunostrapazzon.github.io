@@ -15,7 +15,7 @@ const s = lang === "pt"
 ---
 <section class="xp" aria-labelledby="nome" data-districts={JSON.stringify(districts)} data-marks={JSON.stringify(landmarks(lang))}>
   <div class="xp-stage">
-    <a class="xp-skip" href={`#${ids.projects}`}>{s.skip}<Icon name="arrow" /></a>
+    <a class="xp-skip xp-phase" data-range="0.12,0.97" href={`#${ids.projects}`}>{s.skip}<Icon name="arrow" /></a>
     <canvas class="xp-poster" width="420" height="450" aria-hidden="true"></canvas>
     <canvas class="xp-gl" aria-hidden="true"></canvas>
     <div class="xp-ui">

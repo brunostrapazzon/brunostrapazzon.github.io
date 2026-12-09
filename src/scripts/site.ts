@@ -108,6 +108,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((btn) => {
       const shown = btn.parentElement?.querySelector("a");
       if (shown) getSelection()?.selectAllChildren(shown);
       btn.textContent = btn.dataset.failLabel || label;
+      btn.removeAttribute("data-done");
       if (copyStatus) copyStatus.textContent = (btn.dataset.failMsg || "%s").replace("%s", value);
     } else {
       btn.textContent = btn.dataset.doneLabel || "";
@@ -115,7 +116,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-copy]").forEach((btn) => {
       if (copyStatus) copyStatus.textContent = EN ? `${value} copied` : `${value} copiado`;
     }
     clearTimeout(t);
-    t = window.setTimeout(() => { btn.textContent = label; btn.removeAttribute("data-done"); }, 2000);
+    t = window.setTimeout(() => { btn.textContent = label; btn.removeAttribute("data-done"); }, ok ? 2000 : 5000);
   });
 });
 

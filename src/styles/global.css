@@ -236,14 +236,11 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
   font: 600 var(--t-s)/1 var(--text); color: var(--ink-2);
   transition: border-color 0.15s, color 0.15s, background-color 0.2s, transform 0.25s var(--spring);
 }
-.chip i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); flex: none; }
 @media (hover: hover) and (pointer: fine) { .chip:hover { border-color: var(--ink); color: var(--ink); } }
 .chip:active { transform: scale(0.95); }
-.chip[aria-pressed="true"] { background: var(--invert); color: var(--invert-ink); border-color: var(--invert); }
 
 .rows { border-top: 2px solid var(--ink); }
 .row { --pc: var(--ink); --po: var(--bg); position: relative; }
-.row[hidden] { display: none; }
 .row-link {
   position: relative; display: grid; align-items: center; text-decoration: none; color: inherit;
   grid-template-columns: clamp(64px, 7vw, 104px) minmax(0, 1.25fr) minmax(0, 1.5fr) minmax(0, 0.8fr) 48px;
@@ -286,7 +283,6 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
 @media (max-width: 479px) {
   .row-link { grid-template-columns: 56px minmax(0, 1fr) 44px; }
 }
-.index-empty { padding: 32px 0; color: var(--ink-2); }
 
 /* ---------- principles ---------- */
 .principles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 20px); }
@@ -343,7 +339,7 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
 .contact .btn-ghost { --b-bg: transparent; --b-ink: var(--c-ink); --b-line: color-mix(in srgb, var(--c-ink) 45%, transparent); }
 .contact .btn-ghost:hover { --b-line: var(--c-ink); }
 .contact-list { grid-column: 7 / -1; display: grid; border-top: 1px solid color-mix(in srgb, var(--c-ink) 30%, transparent); }
-.contact-list li { display: grid; grid-template-columns: minmax(110px, 0.36fr) minmax(0, 1fr) 84px; align-items: center; gap: 8px 16px; min-height: 64px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--c-ink) 30%, transparent); }
+.contact-list li { display: grid; grid-template-columns: minmax(110px, 0.36fr) minmax(0, 1fr) minmax(84px, auto); align-items: center; gap: 8px 16px; min-height: 64px; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--c-ink) 30%, transparent); }
 .contact-list span { color: var(--c-ink-2); font-size: var(--t-s); }
 .contact-list a { text-decoration: none; font-weight: 600; overflow-wrap: anywhere; min-height: 44px; display: inline-flex; align-items: center; }
 .contact-list a:hover { text-decoration: underline; text-underline-offset: 4px; }
@@ -494,6 +490,7 @@ html[data-motion="reduce"], html[data-motion="reduce"] *, html[data-motion="redu
 html[data-motion="reduce"]::view-transition-group(*), html[data-motion="reduce"]::view-transition-old(*), html[data-motion="reduce"]::view-transition-new(*) { animation: none !important; }
 
 @media print {
+  .xp-skip { display: none !important; }
   .site-header, .stage, .row-go, .copy, .contact-actions, .site-footer, .skip { display: none !important; }
   body { background: #fff; color: #000; }
   .contact { background: #fff; color: #000; }
@@ -596,25 +593,28 @@ html[data-motion="reduce"].anim .sec-title:not(.in) .ch, html[data-motion="reduc
 }
 html.on-xp .site-header { background: transparent; border-bottom-color: transparent; backdrop-filter: none; color: var(--ink); }
 .xp { position: relative; height: 100svh; margin-top: calc(-1 * var(--header-h)); background: #06080f; color: var(--ink); }
-/* about four screens of opening: long enough for the face, the board and the first district, short enough that the projects come quickly */
+/* about four screens of opening: long enough for the face, the board and the project districts, short enough that the projects come quickly */
 .xp.xp-live:not(.xp-short) { height: 420vh; }
 .xp-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
 .xp-gl { position: fixed; z-index: 0; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.2s var(--ease); }
 .xp-live .xp-gl { opacity: 1; }
 .xp-ui { position: absolute; inset: 0; z-index: 1; }
 .xp-phase, .xp-panel { position: absolute; will-change: opacity, transform; }
-/* skip the opening: always there while the opening is on screen (it sits in the sticky stage) */
+/* skip the opening: shown through the whole tour, from where the hero gives way (a phase of the opening, so it is
+   hidden over the hero, without the live 3D and with the short opening; the keyboard can still reach it) */
 .xp-skip {
   position: absolute; right: var(--edge); top: calc(var(--header-h) + 12px); z-index: 3;
-  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border-radius: 99px;
-  border: 1px solid rgb(255 255 255 / 0.22); background: rgb(6 8 15 / 0.55); color: #eef1f8;
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 99px;
+  border: 1px solid rgb(255 255 255 / 0.22); background: rgb(6 8 15 / 0.78); color: #eef1f8;
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
   font-size: var(--t-s); font-weight: 600; text-decoration: none;
   transition: background-color 0.2s var(--ease), border-color 0.2s var(--ease);
 }
 .xp-skip svg { width: 16px; height: 16px; rotate: 90deg; }
-@media (hover: hover) and (pointer: fine) { .xp-skip:hover { background: rgb(255 255 255 / 0.12); border-color: rgb(255 255 255 / 0.4); } }
+@media (hover: hover) and (pointer: fine) { .xp-skip:hover { background: rgb(20 26 44 / 0.92); border-color: rgb(255 255 255 / 0.45); } }
 /* the short opening (reduced motion) is one screen: the link is only for the keyboard there */
-.xp-short .xp-skip:not(:focus-visible) { left: -9999px; right: auto; }
+.xp-skip:focus-visible { opacity: 1 !important; visibility: visible !important; }
+.xp:not(.xp-live) .xp-skip:not(:focus-visible), .xp-short .xp-skip:not(:focus-visible) { left: -9999px; right: auto; }
 .xp-hero { left: var(--edge); right: var(--edge); bottom: clamp(24px, 6vh, 64px); max-width: 42rem; display: flex; flex-direction: column; gap: 16px; }
 .xp-hero .hero-meta { margin-bottom: 4px; }
 .xp-name { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(3rem, 0.8rem + 6.6vw, 8rem); line-height: 0.86; font-stretch: 118%; letter-spacing: -0.035em; text-wrap: balance; }
@@ -624,9 +624,9 @@ html.on-xp .site-header { background: transparent; border-bottom-color: transpar
 .xp-hero .hero-actions { display: flex; flex-flow: row wrap; align-items: center; gap: 10px; justify-content: flex-start; margin: 4px 0 0; grid-column: auto; }
 .xp-hero .hero-also { margin: 0; color: var(--ink-2); font-size: var(--t-s); text-align: left; justify-self: start; grid-column: auto; }
 /* small inline links get a taller hit area (about 44px) from an invisible layer; the text and its underline stay put */
-.xp-hero .hero-also a, .site-footer p a { position: relative; }
+.xp-hero .hero-also a, .site-footer p a { position: relative; display: inline-block; }
 .xp-hero .hero-also a::after, .site-footer p a::after { content: ""; position: absolute; inset: -12px -4px; }
-.xp-hint { right: var(--edge); bottom: 92px; margin: 0; font-family: var(--mono); font-weight: 500; font-size: 0.75rem; line-height: 1.4; color: var(--ink-3); }
+.xp-hint { right: var(--edge); bottom: 92px; margin: 0; font-weight: 550; font-size: 0.875rem; line-height: 1.4; color: #c3c8d4; }
 .xp-caption { left: 50%; top: 50%; translate: -50% -50%; width: min(92vw, 46rem); margin: 0; text-align: center; font-family: var(--display); font-weight: 750; font-size: clamp(1.75rem, 1rem + 3vw, 3.5rem); line-height: 1.04; font-stretch: 112%; letter-spacing: -0.025em; text-wrap: balance; }
 .xp-panel { left: var(--edge); bottom: clamp(24px, 6vh, 64px); width: min(calc(100vw - 2 * var(--gutter)), 26rem); padding: 22px 22px 20px; border-radius: 20px; background: rgb(10 14 26 / 0.74); border: 1px solid rgb(255 255 255 / 0.1); backdrop-filter: blur(12px); opacity: 0; visibility: hidden; }
 .xp-panel p { margin: 0; }
@@ -638,7 +638,8 @@ html.on-xp .site-header { background: transparent; border-bottom-color: transpar
 .xp-end { left: 50%; bottom: clamp(32px, 10vh, 110px); translate: -50% 0; width: min(92vw, 40rem); display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
 .xp-end p { margin: 0; font-family: var(--display); font-weight: 750; font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem); line-height: 1.08; font-stretch: 110%; letter-spacing: -0.02em; text-wrap: balance; }
 .xp-end::before { content: ""; position: absolute; inset: -50% -20%; z-index: -1; background: radial-gradient(closest-side, rgb(6 8 15 / 0.9), transparent); }
-.xp-live .xp-phase:not(.xp-hero):not(.xp-hint) { opacity: 0; visibility: hidden; }
+/* .xp-skip carries its own default (shown) until the loop runs */
+.xp-live .xp-phase:not(.xp-hero):not(.xp-hint):not(.xp-skip) { opacity: 0; visibility: hidden; }
 .xp:not(.xp-live) .xp-panel { display: none; }
 .xp:not(.xp-live) .xp-phase:not(.xp-hero) { display: none; }
 @media (max-width: 719px) {
@@ -861,6 +862,7 @@ main:has(> .xp) .principle .shape {
   color: var(--tone); user-select: none; pointer-events: none;
 }
 main:has(> .xp) .principle h3 { padding-right: 2.5rem; }
+@media (hover: hover) { main:has(> .xp) .principle:hover .shape { transform: none; } }
 
 /* the footer closes the scene in dark glass instead of a solid band */
 body:has(.xp) .site-footer { background: rgb(9 13 28 / 0.86); backdrop-filter: blur(12px); border-top: 1px solid rgb(255 255 255 / 0.08); color: #c3cae0; }
@@ -913,19 +915,19 @@ html[data-motion="reduce"] .has-scene .p-scene { animation: none; }
 /* each section's content waits for the hologram's points to spell its title and trace its frame */
 @media screen {
   html.morph-live:not(.gl-lost) main > section[data-story]:not([data-story="contact"]):not(.formed) > .wrap {
-    opacity: 0; transform: translateY(18px) scale(0.985); filter: blur(10px);
+    opacity: 0; transform: translateY(18px) scale(0.985);
   }
 }
 /* the content never waits long: it shows within about 0.6 s, whether or not the points have finished */
 html.morph-live main > section[data-story] > .wrap {
-  transition: opacity 0.35s var(--ease), transform 0.45s var(--ease), filter 0.35s var(--ease);
+  transition: opacity 0.35s var(--ease), transform 0.45s var(--ease);
 }
 /* with the particles doing the reveal, section titles skip their own letter sweep */
 html.morph-live main > section[data-story] .sec-title .ch { --w: 115; opacity: 1; transition: none; }
 
 /* pointing at a project in the list: the glass frosts over, and the board glides to its district behind it */
 html.morph-live main > section[data-story="projects"] > .wrap {
-  transition: opacity 0.35s var(--ease), transform 0.45s var(--ease), filter 0.35s var(--ease),
+  transition: opacity 0.35s var(--ease), transform 0.45s var(--ease),
     background-color 1.1s var(--ease), backdrop-filter 1.1s var(--ease);
 }
 html.list-focus main:has(> .xp) > section[data-story="projects"] > .wrap {

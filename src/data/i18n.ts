@@ -59,7 +59,6 @@ export const ui = {
       caseStudy: "Ler o estudo de caso",
       repo: "Abrir o repositório",
       themesLabel: "Temas",
-      showing: (n: number) => `${n} ${n === 1 ? "projeto" : "projetos"} na lista`,
     },
     principles: {
       title: "Como eu trabalho",
@@ -72,6 +71,7 @@ export const ui = {
     about: {
       title: "Sobre",
       photoAlt: "Bruno Strapazzon, de terno bordô e gravata clara",
+      sticker: "Suporte de TI desde 2023",
       eduTitle: "Formação",
       school: "FIAP · Bacharelado em Ciência da Computação",
       when: "2026 – 2029 (previsão) · online · bolsista pelo ENEM",
@@ -114,7 +114,7 @@ export const ui = {
       copyEmail: "Copiar o e-mail",
       copyPhone: "Copiar o telefone",
       copiedMsg: (v: string) => `${v} copiado`,
-      copyFail: "Selecione e copie",
+      copyFail: "Copie à mão",
       copyFailMsg: (v: string) => `Não deu para copiar. Selecione o texto: ${v}`,
     },
     footer: {
@@ -182,7 +182,6 @@ export const ui = {
       caseStudy: "Read the case study",
       repo: "Open the repository",
       themesLabel: "Themes",
-      showing: (n: number) => `${n} ${n === 1 ? "project" : "projects"} listed`,
     },
     principles: {
       title: "How I work",
@@ -195,6 +194,7 @@ export const ui = {
     about: {
       title: "About",
       photoAlt: "Bruno Strapazzon, in a burgundy suit and light tie",
+      sticker: "IT support since 2023",
       eduTitle: "Education",
       school: "FIAP · Bachelor’s in Computer Science",
       when: "2026 – 2029 (expected) · online · ENEM scholarship",
@@ -237,7 +237,7 @@ export const ui = {
       copyEmail: "Copy the e-mail address",
       copyPhone: "Copy the phone number",
       copiedMsg: (v: string) => `${v} copied`,
-      copyFail: "Select and copy",
+      copyFail: "Copy by hand",
       copyFailMsg: (v: string) => `Couldn’t copy. Select the text: ${v}`,
     },
     footer: {

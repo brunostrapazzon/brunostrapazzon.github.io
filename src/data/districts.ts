@@ -26,12 +26,12 @@ export const landmarks = (lang: Lang) => ({
     ? [{ label: "Regras", color: "#3D63FF" }, { label: "Métricas", color: "#1DB47C" }, { label: "Conferir", color: "#FFC62E" }]
     : [{ label: "Rules", color: "#3D63FF" }, { label: "Metrics", color: "#1DB47C" }, { label: "Checks", color: "#FFC62E" }],
   path: [
-    { label: lang === "pt" ? "out 2023" : "oct 2023", color: "#FF6B3D" },
-    { label: "2024", color: "#FF5A8F" },
+    { label: lang === "pt" ? "out 2023" : "oct 2023", color: "#3D63FF" },
+    { label: "2024", color: "#3D63FF" },
     { label: "2026 FIAP", color: "#3D63FF" },
-    { label: "2026 Citizen", color: "#1DB47C" },
-    { label: "2026 EV", color: "#FFC62E" },
-    { label: lang === "pt" ? "próximo" : "next", color: "#E8EEFF" },
+    { label: "2026 Citizen", color: "#3D63FF" },
+    { label: "2026 EV", color: "#3D63FF" },
+    { label: lang === "pt" ? "próximo" : "next", color: "#FF5A8F" },
   ],
   core: "Bruno Strapazzon",
 });
