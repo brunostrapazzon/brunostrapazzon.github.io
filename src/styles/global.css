@@ -832,13 +832,13 @@ main:has(> .xp) .principle p { color: #c3cae0; }
 main:has(> .xp) .principle a { color: var(--tone); }
 /* the card's number, set large in its own colour (01, 02, 03) */
 main:has(> .xp) .principle .shape {
-  z-index: 0; width: auto; height: auto; right: clamp(22px, 2.4vw, 32px); top: clamp(18px, 2vw, 28px); border-radius: 0; background: none;
+  width: auto; height: auto; right: clamp(22px, 2.4vw, 32px); top: clamp(18px, 2vw, 28px); border-radius: 0; background: none;
   font: 800 clamp(2.5rem, 1.6rem + 2vw, 3.75rem)/1 var(--display); font-stretch: 110%; letter-spacing: -0.04em; font-variant-numeric: tabular-nums;
-  color: var(--tone); opacity: 0.55; transition: opacity 0.3s, transform 0.5s var(--spring);
+  color: var(--tone); opacity: 0.55; user-select: none; pointer-events: none; transition: opacity 0.3s, transform 0.5s var(--spring);
 }
 @media (hover: hover) { main:has(> .xp) .principle:hover .shape { opacity: 1; transform: translateY(-2px); } }
-main:has(> .xp) .principle h3 { padding-right: 96px; }
-@media (max-width: 899px) { main:has(> .xp) .principle h3 { padding-right: 72px; } }
+main:has(> .xp) .principle h3 { padding-right: 6rem; }
+@media (max-width: 899px) { main:has(> .xp) .principle h3 { padding-right: 4.5rem; } }
 
 /* the footer closes the scene in dark glass instead of a solid band */
 body:has(.xp) .site-footer { background: rgb(9 13 28 / 0.86); backdrop-filter: blur(12px); border-top: 1px solid rgb(255 255 255 / 0.08); color: #c3cae0; }
