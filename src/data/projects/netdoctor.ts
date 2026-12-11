@@ -11,15 +11,16 @@ export default {
   object: "router",
   page: true,
   themes: ["redes", "automacao", "ia"],
+  stack: ["Python", "pytest", "Groq/OpenAI/Ollama", "PyInstaller", "GitHub Actions"],
   repo,
   demo: true,
   pt: {
     title: "NetDoctor",
-    context: "Ferramenta para Windows · automação com modelo de linguagem",
-    summary: "Diagnóstico de rede no Windows em uns 10 segundos: regras decidem a causa, a IA só explica. 279 testes automatizados.",
+    context: "Projeto pessoal · ferramenta para Windows · 2026",
+    summary: "Diagnóstico de rede no Windows em cerca de 10 segundos: regras decidem a causa, a IA só explica. 279 testes automatizados.",
     headline: "Regras decidem o diagnóstico, a IA só explica",
     intro:
-      "Saiu do meu dia a dia no suporte: a maioria dos chamados de “minha internet não funciona” é Wi-Fi fraco, roteador travado ou DNS, e descobrir isso exigia um técnico. O NetDoctor automatiza essa triagem no Windows em uns 10 segundos e explica a causa em português simples.",
+      "Saiu do meu dia a dia no suporte: a maioria dos chamados de “minha internet não funciona” é Wi-Fi fraco, roteador travado ou DNS, e descobrir isso exigia um técnico. O NetDoctor automatiza essa triagem no Windows em cerca de 10 segundos e explica a causa em português simples.",
     notes: [
       { h: "A IA não decide nada", p: "O diagnóstico vem de regras determinísticas: o primeiro teste que falha é a causa. O modelo de linguagem (Groq, OpenAI ou Ollama local) só reescreve a explicação. O mesmo problema sempre dá o mesmo resultado. A IA vem desligada por padrão: sem ela, o app funciona offline com o texto pronto." },
       { h: "A resposta da IA é validada", p: "Ela precisa devolver uma frase e de 1 a 3 ações, dentro do limite de tamanho. Se sair do formato, demorar ou falhar, o app usa o texto pronto, sem mostrar erro ao usuário." },
@@ -33,7 +34,7 @@ export default {
     ],
     proofs: [
       { label: "Os testes rodando no GitHub Actions", href: `${repo}/actions/workflows/ci.yml` },
-      { label: "O teste que garante a privacidade", href: `${repo}/blob/main/tests/test_llm.py#L136` },
+      { label: "O teste que garante a privacidade", href: `${repo}/blob/079a45e5f4e61559c23faeb6ebae268fd684cf6e/tests/test_llm.py#L136-L147` },
       { label: "Os 3 provedores no código", href: `${repo}/blob/main/netdoctor/explain/llm.py` },
     ],
     links: [
@@ -48,7 +49,7 @@ export default {
   },
   en: {
     title: "NetDoctor",
-    context: "Windows tool · automation with a language model",
+    context: "Personal project · Windows tool · 2026",
     summary: "Network diagnosis on Windows in about 10 seconds: rules decide the cause, AI only explains it. 279 automated tests.",
     headline: "Rules make the diagnosis, AI only explains it",
     intro:
@@ -66,7 +67,7 @@ export default {
     ],
     proofs: [
       { label: "The tests running on GitHub Actions", href: `${repo}/actions/workflows/ci.yml` },
-      { label: "The test that enforces privacy", href: `${repo}/blob/main/tests/test_llm.py#L136` },
+      { label: "The test that enforces privacy", href: `${repo}/blob/079a45e5f4e61559c23faeb6ebae268fd684cf6e/tests/test_llm.py#L136-L147` },
       { label: "The 3 providers in the code", href: `${repo}/blob/main/netdoctor/explain/llm.py` },
     ],
     links: [

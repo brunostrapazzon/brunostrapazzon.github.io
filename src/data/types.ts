@@ -40,6 +40,8 @@ export interface Project {
   /** true: has its own case-study page; false: the index links straight to `repo`. */
   page: boolean;
   themes: Theme[];
+  /** Languages, libraries and tools, as named by their makers (the same in every language). */
+  stack?: string[];
   repo?: string;
   /** Only for projects that have the NetDoctor rules demo. */
   demo?: boolean;

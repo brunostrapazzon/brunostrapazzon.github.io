@@ -9,6 +9,7 @@ export default {
   object: "bolt",
   page: true,
   themes: ["dados", "automacao", "ia"],
+  stack: ["Modbus", "RFID", "Isolation Forest"],
   pt: {
     title: "EV ChargeOps",
     context: "Enterprise Challenge GoodWe + FIAP · 2026 · equipe de 3",

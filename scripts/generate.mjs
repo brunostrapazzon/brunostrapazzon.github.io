@@ -167,8 +167,8 @@ const face = path.join(pub, "xp", "face-poster-820.webp");
 const home = (await exists(face))
   ? { defs: "", body: `<rect width="1600" height="1000" fill="#06080f"/><image href="${await picture(face, 820)}" x="780" y="40" width="880" height="944" preserveAspectRatio="xMidYMid meet"/>` }
   : cover({ slug: "home", hue: 262 });
-await writeFile(path.join(out, "og", "home-pt.png"), png(og({ kicker: "Automação e IA que dá para conferir.", title: "Bruno Strapazzon", sub: "Ciência da Computação na FIAP", art: home })));
-await writeFile(path.join(out, "og", "home-en.png"), png(og({ kicker: "Automation and AI you can check.", title: "Bruno Strapazzon", sub: "Computer Science at FIAP, Brazil", art: home })));
+await writeFile(path.join(out, "og", "home-pt.png"), png(og({ kicker: "Automação e IA que dá para conferir.", title: "Bruno Strapazzon", sub: "Python · Automação · IA aplicada · estágio ou júnior", art: home })));
+await writeFile(path.join(out, "og", "home-en.png"), png(og({ kicker: "Automation and AI you can check.", title: "Bruno Strapazzon", sub: "Python · Automation · Applied AI · internship or junior", art: home })));
 
 // Share images are fetched by chat apps on slow connections: keep them small.
 for (const f of await (await import("node:fs/promises")).readdir(path.join(out, "og"))) {

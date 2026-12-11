@@ -5,7 +5,7 @@ const DATA = {
       ["ajuda", "mostra esta lista"], ["sobre", "quem eu sou"], ["projetos", "lista os projetos"], ["abrir <app>", "abre netdoctor, citizen ou ev"],
       ["contato", "e-mail, WhatsApp e redes"], ["cv", "baixa o currículo em PDF"], ["tema", "alterna claro e escuro"], ["idioma", "muda para o inglês"], ["limpar", "limpa a tela"],
     ],
-    about: "Bruno Strapazzon. Estudo Ciência da Computação na FIAP (2026–2029), como bolsista pelo ENEM, e trabalho com suporte de TI desde out. 2023. Faço automação e IA aplicada que dá para conferir.",
+    about: "Bruno Strapazzon. Estudo Ciência da Computação na FIAP (2026–2029), como bolsista pelo ENEM, e trabalho com suporte de TI desde out. 2023. Faço automação e IA aplicada em Python que dá para conferir.",
     unknown: (c: string) => `Comando não encontrado: ${c}. Digite ajuda.`,
     opening: (a: string) => `Abrindo ${a}…`, noapp: "Apps: netdoctor, citizen, ev.",
     projects: "Projetos:", cv: "/cv/Bruno-Strapazzon-Curriculo.pdf", other: "/en/", cmds: { help: "ajuda", about: "sobre", projects: "projetos", open: "abrir", contact: "contato", cv: "cv", theme: "tema", lang: "idioma", clear: "limpar" },
@@ -13,9 +13,9 @@ const DATA = {
   en: {
     help: [
       ["help", "shows this list"], ["about", "who I am"], ["projects", "lists the projects"], ["open <app>", "opens netdoctor, citizen or ev"],
-      ["contact", "e-mail, WhatsApp and profiles"], ["cv", "downloads the PDF résumé"], ["theme", "toggles light and dark"], ["lang", "switches to Portuguese"], ["clear", "clears the screen"],
+      ["contact", "email, WhatsApp and profiles"], ["cv", "downloads the PDF resume"], ["theme", "toggles light and dark"], ["lang", "switches to Portuguese"], ["clear", "clears the screen"],
     ],
-    about: "Bruno Strapazzon. I study Computer Science at FIAP (2026–2029) on an ENEM scholarship and have worked in IT support since Oct 2023. I build automation and applied AI you can check.",
+    about: "Bruno Strapazzon. I study Computer Science at FIAP (2026–2029) on an ENEM scholarship and have worked in IT support since Oct 2023. I build automation and applied AI in Python that you can check.",
     unknown: (c: string) => `Command not found: ${c}. Type help.`,
     opening: (a: string) => `Opening ${a}…`, noapp: "Apps: netdoctor, citizen, ev.",
     projects: "Projects:", cv: "/cv/Bruno-Strapazzon-Resume.pdf", other: "/", cmds: { help: "help", about: "about", projects: "projects", open: "open", contact: "contact", cv: "cv", theme: "theme", lang: "lang", clear: "clear" },

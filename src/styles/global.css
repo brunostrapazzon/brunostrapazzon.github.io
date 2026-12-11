@@ -257,6 +257,7 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
 .row-sum { color: var(--ink-2); font-size: var(--t-s); line-height: 1.45; max-width: 52ch; transition: color 0.3s; }
 .row-meta { display: grid; gap: 6px; font-size: var(--t-xs); color: var(--ink-3); transition: color 0.3s; }
 .row-themes { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.row-stack { font-family: var(--mono); letter-spacing: 0; }
 .row-themes span { padding: 3px 8px; border-radius: 999px; border: 1px solid currentColor; font-weight: 600; line-height: 1.2; }
 .row-go {
   width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; justify-self: end;
@@ -375,6 +376,8 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
 .p-headline { margin-top: clamp(16px, 2vw, 24px); font: 650 var(--t-xl)/1.12 var(--display); font-stretch: 105%; letter-spacing: -0.02em; max-width: 26ch; }
 .p-meta { display: flex; flex-wrap: wrap; gap: 8px 10px; margin-top: 24px; }
 .p-meta li { display: inline-flex; align-items: center; min-height: 34px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line-2); font-size: var(--t-s); font-weight: 550; color: var(--ink-2); }
+.p-stack { margin-top: 14px; font: 500 var(--t-s)/1.5 var(--mono); color: var(--ink-2); max-width: 70ch; }
+.p-stack span:first-child { font-family: var(--text); font-weight: 650; color: var(--ink); }
 .p-stage {
   position: relative; margin-top: clamp(28px, 4vw, 48px); border-radius: clamp(18px, 2.4vw, 32px); overflow: hidden;
   aspect-ratio: 16 / 7; background: var(--pc);
@@ -808,7 +811,7 @@ html[data-motion="reduce"] .lt-packet { animation: none; offset-distance: 100%; 
 /* ---------- the home page as one scene: the 3D stays behind every section ---------- */
 body:has(.xp) { background: #06080f; }
 /* not the app windows: they are sections of main too, and must stay fixed on top of the page */
-main:has(> .xp) > section:not(.xp):not(.win), body:has(.xp) .site-footer { position: relative; z-index: 1; }
+main:has(> .xp) > section:not(.xp):not(.win), body:has(.xp) .site-footer, body:has(.has-scene) .site-footer { position: relative; z-index: 1; }
 main:has(> .xp) > section[data-story] { background: transparent; margin-block: clamp(80px, 26vh, 300px); }
 main:has(> .xp) > section[data-story="projects"] { margin-top: clamp(40px, 12vh, 140px); }
 main:has(> .xp) > section[data-story] > .wrap {
@@ -865,7 +868,7 @@ main:has(> .xp) .principle h3 { padding-right: 2.5rem; }
 @media (hover: hover) { main:has(> .xp) .principle:hover .shape { transform: none; } }
 
 /* the footer closes the scene in dark glass instead of a solid band */
-body:has(.xp) .site-footer { background: rgb(9 13 28 / 0.86); backdrop-filter: blur(12px); border-top: 1px solid rgb(255 255 255 / 0.08); color: #c3cae0; }
+body:has(.xp) .site-footer, body:has(.has-scene) .site-footer { background: rgb(9 13 28 / 0.86); backdrop-filter: blur(12px); border-top: 1px solid rgb(255 255 255 / 0.08); color: #c3cae0; }
 
 /* glass panels: nearly solid paper in the light theme, smoked glass in the dark one */
 :root { --glass-mix: 94%; }
@@ -943,11 +946,12 @@ html.list-focus[data-theme="dark"] main:has(> .xp) > section[data-story="project
 .xp-intro { display: none; }
 html.intro { overflow: hidden; scrollbar-gutter: stable; background: #06080f; }
 html.intro .xp-intro { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.xp-intro { --in-top: 69%; --in-size: clamp(3rem, 9.4vw, 11.5rem); --in-lines: 1; }
 .xp-intro-name {
-  position: absolute; left: var(--gutter); right: var(--gutter); top: 69%; margin: 0;
+  position: absolute; left: var(--gutter); right: var(--gutter); top: var(--in-top); margin: 0;
   text-align: center; white-space: nowrap; color: #e6edff;
   font-family: var(--display); font-weight: 800; font-stretch: 112.5%; letter-spacing: -0.035em; line-height: 0.92;
-  font-size: clamp(3rem, 9.4vw, 11.5rem);
+  font-size: var(--in-size);
   /* never seen: it only lays the name out, and the points take their places from its letters */
   opacity: 0;
 }
@@ -955,7 +959,14 @@ html.intro .xp-intro { display: block; position: absolute; inset: 0; z-index: 2;
   position: absolute; left: 0; right: 0; bottom: clamp(20px, 4vh, 40px); margin: 0; text-align: center;
   font-size: 0.875rem; font-weight: 550; color: #c3c8d4; opacity: 0; transition: opacity 0.8s var(--ease);
 }
-html.intro-formed:not(.intro-out) .xp-intro-hint { opacity: 1; transition-delay: 0.6s; }
+/* the role, under the name the points draw */
+.xp-intro-role {
+  position: absolute; left: var(--gutter); right: var(--gutter); margin: 0; text-align: center;
+  top: calc(var(--in-top) + var(--in-size) * 0.92 * var(--in-lines) + clamp(10px, 2vh, 22px));
+  font-family: var(--mono); font-size: clamp(0.8rem, 1.1vw, 1rem); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: #c3c8d4; opacity: 0; transition: opacity 0.8s var(--ease);
+}
+html.intro-formed:not(.intro-out) .xp-intro-hint, html.intro-formed:not(.intro-out) .xp-intro-role { opacity: 1; transition-delay: 0.6s; }
 /* the rest of the opening waits (the page script fades it in after the intro) */
 /* the hero stays in the page for screen readers (its h1 names the page); its links are inert until the intro ends (site.ts) */
 html.intro .xp-hero { opacity: 0; }
@@ -964,7 +975,8 @@ html.intro .site-header, html.intro .dock, html.intro .xp-skip:not(:focus-visibl
 .site-header { transition: border-color 0.2s, opacity 0.9s var(--ease); }
 .dock { transition: transform 0.45s var(--ease), opacity 0.6s; }
 @media (max-width: 719px) {
-  .xp-intro-name { top: 60%; white-space: normal; font-size: clamp(2.5rem, 13vw, 5.5rem); }
+  .xp-intro { --in-top: 60%; --in-size: clamp(2.5rem, 13vw, 5.5rem); --in-lines: 2; }
+  .xp-intro-name { white-space: normal; }
   .xp-intro-name span { display: block; }
 }
-html[data-motion="reduce"] .xp-intro-name, html[data-motion="reduce"] .xp-intro-hint { transition: none; }
+html[data-motion="reduce"] .xp-intro-name, html[data-motion="reduce"] .xp-intro-hint, html[data-motion="reduce"] .xp-intro-role { transition: none; }

@@ -10,15 +10,16 @@ export default {
   onColor: "#04140D",
   object: "bubble",
   page: true,
-  themes: ["ia", "dados"],
+  themes: ["algoritmos", "dados"],
+  stack: ["Python", "Streamlit"],
   repo,
   pt: {
     title: "Citizen Assist AI",
     context: "Global Solution FIAP · 2026 · equipe de 3",
-    summary: "Assistente de serviços públicos que prefere não responder a chutar: 86,7% de acerto e recusa correta em 87,5% das perguntas sem resposta na base.",
+    summary: "Assistente de serviços públicos que prefere não responder a chutar, com busca clássica e sem modelo de linguagem: 86,7% de acerto em 30 perguntas de teste e recusa correta em 87,5% das perguntas sem resposta na base.",
     headline: "Um assistente que prefere não responder a chutar",
     intro:
-      "Orienta o cidadão sobre serviços públicos usando só fontes oficiais. Feito em equipe de 3 na Global Solution da FIAP, em 2026. Busca com índice invertido e correção de digitação, assuntos relacionados por grafo e trilhas entre temas com Dijkstra, em Python puro e funcionando offline.",
+      "Orienta o cidadão sobre serviços públicos usando só fontes oficiais. Feito em equipe de 3 na Global Solution da FIAP, em 2026. Não usa modelo de linguagem: é busca clássica, com índice invertido e correção de digitação, assuntos relacionados por grafo e trilhas entre temas com Dijkstra, em Python puro e funcionando offline. A base é pequena de propósito: 15 orientações de fontes oficiais.",
     role: "Participei de todas as partes do projeto. A equipe construiu tudo junto, e cada etapa foi revisada pelos três integrantes.",
     notes: [
       { h: "Medido, não achado", p: "Um script de avaliação roda 30 perguntas de teste e calcula acerto, cobertura, abstenção e tempo de resposta. Os números desta página são dessa execução." },
@@ -28,8 +29,7 @@ export default {
     figures: [
       { value: "86,7%", label: "de acerto em 30 perguntas de teste" },
       { value: "87,5%", label: "das perguntas sem resposta na base, recusadas corretamente" },
-      { value: "0", label: "falhas técnicas na avaliação" },
-      { value: "< 0,1 ms", label: "tempo médio por consulta" },
+      { value: "15", label: "orientações oficiais na base de conhecimento" },
     ],
     proofs: [
       { label: "Os indicadores no README", href: `${repo}#20-indicadores-de-desempenho` },
@@ -43,10 +43,10 @@ export default {
   en: {
     title: "Citizen Assist AI",
     context: "FIAP Global Solution · 2026 · team of 3",
-    summary: "A public-services assistant that would rather not answer than guess: 86.7% accuracy, and it correctly declined 87.5% of the questions its base can’t answer.",
+    summary: "A public-services assistant that would rather not answer than guess, built on classic search with no language model: 86.7% accuracy on 30 test questions, and it correctly declined 87.5% of the questions its base can’t answer.",
     headline: "An assistant that would rather not answer than guess",
     intro:
-      "It guides citizens on public services using only official sources. Built by a team of 3 at FIAP’s Global Solution (the end-of-semester challenge), in 2026. Search with an inverted index and typo correction, related topics through a graph and paths between topics with Dijkstra, in pure Python and working offline.",
+      "It guides citizens on public services using only official sources. Built by a team of 3 at FIAP’s Global Solution (the end-of-semester challenge), in 2026. It uses no language model: it is classic search, with an inverted index and typo correction, related topics through a graph and paths between topics with Dijkstra, in pure Python and working offline. The knowledge base is small on purpose: 15 entries from official sources.",
     role: "I worked on every part of the project. The team built everything together, and all three members reviewed each step.",
     notes: [
       { h: "Measured, not assumed", p: "An evaluation script runs 30 test questions and computes accuracy, coverage, abstention and response time. The numbers on this page come from that run." },
@@ -56,8 +56,7 @@ export default {
     figures: [
       { value: "86.7%", label: "accuracy on 30 test questions" },
       { value: "87.5%", label: "of questions with no answer in the base, correctly declined" },
-      { value: "0", label: "technical failures in the evaluation" },
-      { value: "< 0.1 ms", label: "average time per query" },
+      { value: "15", label: "official entries in the knowledge base" },
     ],
     proofs: [
       { label: "The metrics in the README", href: `${repo}#20-indicadores-de-desempenho` },

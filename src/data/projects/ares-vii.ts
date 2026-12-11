@@ -11,6 +11,7 @@ export default {
   object: "planet",
   page: false,
   themes: ["dados", "algoritmos"],
+  stack: ["Python"],
   repo,
   pt: {
     title: "Monitoramento ARES-VII",

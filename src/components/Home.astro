@@ -60,6 +60,7 @@ const jsonLd = {
                 <span class="row-meta">
                   <span class="row-themes">{p.themes.map((k) => <span>{themes[k][lang]}</span>)}</span>
                   <span>{x.context}</span>
+                  {p.stack && <span class="row-stack" translate="no">{p.stack.join(" · ")}</span>}
                 </span>
                 <span class="row-go" aria-hidden="true"><Icon name={external ? "external" : "arrow"} /></span>
                 <span class="sr-only">{external ? t.projects.repo : t.projects.caseStudy}</span>
@@ -106,6 +107,11 @@ const jsonLd = {
         </figure>
         <div class="about-body">
           <div class="about-block" data-reveal>
+            <h3 class="about-h">{t.about.jobTitle}</h3>
+            <div class="job-meta"><strong>{t.about.jobRole}</strong><span class="job-when">{t.about.jobWhen}</span></div>
+            <ul class="job-list">{t.about.jobItems.map((li) => <li>{li}</li>)}</ul>
+          </div>
+          <div class="about-block" data-reveal>
             <h3 class="about-h">{t.about.eduTitle}</h3>
             <p class="about-lead">{t.about.school}</p>
             <p class="about-text">{t.about.when}</p>
@@ -113,11 +119,6 @@ const jsonLd = {
             <dl class="facts">
               {t.about.facts.map((f) => <div><dt>{f.dt}</dt><dd>{f.dd}</dd></div>)}
             </dl>
-          </div>
-          <div class="about-block" data-reveal>
-            <h3 class="about-h">{t.about.jobHeading}</h3>
-            <div class="job-meta"><strong>{t.about.jobRole}</strong><span class="job-when">{t.about.jobWhen}</span></div>
-            <ul class="job-list">{t.about.jobItems.map((li) => <li>{li}</li>)}</ul>
           </div>
           <div class="about-block" data-reveal>
             <h3 class="about-h">{t.about.kitTitle}</h3>
@@ -147,7 +148,6 @@ const jsonLd = {
           <li><span>{t.contactSec.phone}</span><a href={contact.phoneHref}>{contact.phoneShow}</a><button class="copy" type="button" data-copy={contact.phoneCopy} data-done-label={t.contactSec.copied} data-fail-label={t.contactSec.copyFail} data-fail-msg={t.contactSec.copyFailMsg("%s")} aria-label={t.contactSec.copyPhone}>{t.contactSec.copy}</button></li>
           <li><span>{t.contactSec.linkedin}</span><a href={contact.linkedin} rel="noopener">{contact.linkedinShow}</a></li>
           <li><span>{t.contactSec.github}</span><a href={contact.github} rel="noopener">{contact.githubShow}</a></li>
-          <li><span>{t.contactSec.cv}</span><a href={t.cvHref} type="application/pdf">{t.contactSec.cvShow}</a></li>
           <li><span>{t.contactSec.tz}</span><p class="contact-note">{t.contactSec.tzShow}</p></li>
         </ul>
       </div>

@@ -11,6 +11,7 @@ export default {
   object: "tree",
   page: false,
   themes: ["algoritmos", "dados"],
+  stack: ["Python"],
   repo,
   pt: {
     title: "SCIC Aurora Siger",
