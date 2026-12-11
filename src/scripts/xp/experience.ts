@@ -14,6 +14,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { loadModels } from "./models";
 import { BOARD, BOARD_Y, ZONES, buildBoard, type District, type Landmarks } from "./board";
 import { BUILD, BUILD_DONE } from "./build";
 import { buildHologram } from "./hologram";
@@ -27,6 +28,9 @@ interface Stop { y: number; pos: Vector3; look: Vector3 }
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export async function start(root: HTMLElement) {
+  // the board's modelled parts, fetched while the scene is set up
+  const models = loadModels("/xp/board-models.glb");
+  models.catch(() => {});  // (a failure is thrown where it is awaited)
   const reduce = reduced();
   const small = matchMedia("(max-width: 719px)").matches;
   const canvas = root.querySelector<HTMLCanvasElement>(".xp-gl")!;
@@ -63,7 +67,7 @@ export async function start(root: HTMLElement) {
   const districts: District[] = JSON.parse(root.dataset.districts!);
   const marks: Landmarks = JSON.parse(root.dataset.marks!);
   await pause();
-  const board = buildBoard(districts, marks, { lite: small });
+  const board = buildBoard(districts, marks, await models, { lite: small });
   scene.add(board.group);
   await pause();
 

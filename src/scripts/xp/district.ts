@@ -10,6 +10,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { loadModels } from "./models";
 import { BOARD_Y, buildBoard, type District } from "./board";
 import { buildSky, HORIZON } from "./sky";
 
@@ -17,6 +18,9 @@ import { buildSky, HORIZON } from "./sky";
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export async function start(root: HTMLElement) {
+  // the board's modelled parts, fetched while the scene is set up
+  const models = loadModels("/xp/board-models.glb");
+  models.catch(() => {});  // (a failure is thrown where it is awaited)
   const reduce = reduced();
   const small = matchMedia("(max-width: 719px)").matches;
   const canvas = root.querySelector<HTMLCanvasElement>("canvas")!;
@@ -49,7 +53,7 @@ export async function start(root: HTMLElement) {
   const districts: District[] = JSON.parse(root.dataset.districts!);
   const d = districts.find((x) => x.slug === root.dataset.slug) ?? districts[0];
   await pause();
-  const board = buildBoard(districts, JSON.parse(root.dataset.marks!), { lite: small });
+  const board = buildBoard(districts, JSON.parse(root.dataset.marks!), await models, { lite: small });
   board.setFog(0.024);
   board.setFogColor(HORIZON);
   scene.add(board.group);

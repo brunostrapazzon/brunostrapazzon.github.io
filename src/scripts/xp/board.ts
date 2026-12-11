@@ -18,6 +18,7 @@ import { buildGround } from "./ground";
 import { addWindows, buildRoads, buildTraffic, onStreet, streetPlan, type Area } from "./city";
 import { buildParts } from "./parts";
 import { BUILD, makeBuildable } from "./build";
+import { matsFor, type Models } from "./models";
 
 export const BOARD_Y = -11;
 /** the board's outline (x0..x1, z0..z1): wider than deep, like a board lying in a case */
@@ -101,7 +102,7 @@ function silk(text: string, size: number, color = "rgba(205,214,240,0.62)") {
   return m;
 }
 
-export function buildBoard(districts: District[], marks: Landmarks, opts: { lite?: boolean } = {}): Board {
+export function buildBoard(districts: District[], marks: Landmarks, models: Models, opts: { lite?: boolean } = {}): Board {
   const lite = !!opts.lite;   // phones: fewer parts, same board
   const r = rng(20231001);
   const group = new Group();
@@ -124,7 +125,7 @@ export function buildBoard(districts: District[], marks: Landmarks, opts: { lite
   // keep the core's silkscreen name clear of buildings
   claimed.push({ x: ZONES.core[0], z: ZONES.core[1] + 6.1, w: 11, d: 1.4 });
   const parts = buildParts({
-    top: TOP, toon, r, lite, bounds: BOARD, silk: (t, size) => silk(t, size),
+    top: TOP, toon, r, lite, bounds: BOARD, models, silk: (t, size) => silk(t, size),
     claim: (x, z, w, d) => { claimed.push({ x, z, w, d }); },
     reserve: (x, z, w, d, pad = 0.3) => {
       if (x - w / 2 < BOARD.x0 + 1 || x + w / 2 > BOARD.x1 - 1 || z - d / 2 < BOARD.z0 + 1 || z + d / 2 > BOARD.z1 - 1) return false;
@@ -177,22 +178,31 @@ export function buildBoard(districts: District[], marks: Landmarks, opts: { lite
   const traffic = buildTraffic(streets, lite ? 90 : 220, r);
   group.add(traffic.mesh);
 
-  // ---------- buildings (one instanced draw for all of them), pins, landmark rings and objects ----------
+  // ---------- buildings (one instanced draw per kind), pins, landmark rings and objects ----------
+  // three kinds, modelled (see models.ts), by height: low chips with a parapet round the roof, stepped blocks,
+  // and tiered towers for the few tallest; the landmarks are chips, their rings on the parapet
   const body = new MeshToonMaterial({ color: "#161c2c", gradientMap: toon });
   addWindows(body, TOP);
   const bodyTop = new MeshToonMaterial({ color: "#222a3f", gradientMap: toon });
+  const trim = new MeshToonMaterial({ color: "#3b4873", gradientMap: toon });
   const box = new BoxGeometry(1, 1, 1);
-  const bodies = new InstancedMesh(box, [body, body, bodyTop, body, body, body], chips.length);
-  bodies.castShadow = bodies.receiveShadow = true;
+  const kindOf = (c: Chip) => (c.ring || c.h < 0.75 ? "bld_chip" : c.h < 1.5 ? "bld_setback" : "bld_tower");
+  const bodies = new Map(["bld_chip", "bld_setback", "bld_tower"].map((k) => {
+    const m = models.get(k)!;
+    const mesh = new InstancedMesh(m.geo, matsFor(m, { body, roof: bodyTop, trim }), chips.filter((c) => kindOf(c) === k).length);
+    mesh.castShadow = mesh.receiveShadow = true;
+    return [k, { mesh, n: 0 }];
+  }));
   const tmp = new Object3D();
   const pins: [number, number, number, number][] = [];
   const pinOuts: Vector3[] = [];
   const rings: { mat: MeshBasicMaterial; base: Color }[] = [];
   const objs: Object3D[] = [];
   const picks: Board["picks"] = [];
-  chips.forEach((c, ci) => {
+  chips.forEach((c) => {
     tmp.position.set(c.x, TOP + c.h / 2, c.z); tmp.scale.set(c.w, c.h, c.d); tmp.updateMatrix();
-    bodies.setMatrixAt(ci, tmp.matrix);
+    const b = bodies.get(kindOf(c))!;
+    b.mesh.setMatrixAt(b.n++, tmp.matrix);
     const along = c.w >= c.d, len = along ? c.w : c.d;
     const n = Math.max(2, Math.floor(len / 0.45));
     for (let i = 0; i < n; i++) {
@@ -231,7 +241,7 @@ export function buildBoard(districts: District[], marks: Landmarks, opts: { lite
       objs.push(obj);
     }
   });
-  group.add(bodies);
+  for (const b of bodies.values()) group.add(b.mesh);
   const pinMesh = new InstancedMesh(box, new MeshToonMaterial({ color: "#4a5470", gradientMap: toon }), pins.length);
   pins.forEach(([x, z, w, d], i) => { tmp.position.set(x, TOP + 0.05, z); tmp.scale.set(w, 0.1, d); tmp.updateMatrix(); pinMesh.setMatrixAt(i, tmp.matrix); });
   group.add(pinMesh);

@@ -9,6 +9,7 @@ import {
   MeshBasicMaterial, MeshToonMaterial, Quaternion, RingGeometry, SRGBColorSpace, Vector3, type Material, type Mesh,
   type Texture,
 } from "three";
+import { matsFor, type Models } from "./models";
 
 /** Claims a free rectangle (centre x, z; size w, d) on the board, or says it is taken. */
 export type Reserve = (x: number, z: number, w: number, d: number, pad?: number) => boolean;
@@ -30,8 +31,10 @@ export function buildParts(o: {
   /** takes ground without asking: for the large parts, laid out around the landmarks by hand */
   claim: (x: number, z: number, w: number, d: number) => void;
   silk: (text: string, size: number) => Mesh;
+  /** the modelled parts (see models.ts) */
+  models: Models;
 }) {
-  const { top, toon, r, lite, reserve, claim, bounds, silk } = o;
+  const { top, toon, r, lite, reserve, claim, bounds, silk, models } = o;
   const group = new Group();
   const toonMat = (color: string, map?: Texture) => new MeshToonMaterial({ color: map ? "#ffffff" : color, gradientMap: toon, ...(map ? { map } : {}) });
 
@@ -61,6 +64,8 @@ export function buildParts(o: {
   }));
   const dark = toonMat("#0e121d"), slotDark = toonMat("#242c44"), latch = toonMat("#7a849f");
   const silver = toonMat("#848da5"), moduleBoard = toonMat("#1f4296"), memChip = toonMat("#090c14");
+  // the module's heat spreader: brushed aluminium, with a dark raised panel on each face
+  const spreader = toonMat("#56617f"), accent = toonMat("#0f1422"), dimmLatch = toonMat("#4d5672");
   const smdBody = toonMat("#151a27"), smdEnd = toonMat("#a6aec2");
   const glow = new MeshBasicMaterial({ color: new Color("#5b78ff").multiplyScalar(1.35), toneMapped: false });
   const metal = toonMat("#6f7891"), sink = toonMat("#27304a"), fin = toonMat("#3a4566"), plate = toonMat("#1a2034");
@@ -95,7 +100,9 @@ export function buildParts(o: {
   kind("choke", box, [chokeSide, chokeSide, chokeTop, chokeSide, chokeSide, chokeSide]);
   kind("slot", box, slotDark);
   kind("latch", box, latch);
-  kind("module", box, moduleBoard);
+  const dimmSlot = models.get("ram_slot")!, dimm = models.get("ram_module")!;
+  kind("dimmSlot", dimmSlot.geo, matsFor(dimmSlot, { slot: slotDark, latch: dimmLatch }));
+  kind("dimm", dimm.geo, matsFor(dimm, { pcb: moduleBoard, spreader, accent, glow }));
   kind("memChip", box, memChip);
   kind("glow", box, glow, false);
   kind("armor", box, silver);
@@ -188,19 +195,15 @@ export function buildParts(o: {
   }
 
   // ---------- four memory slots to the right of the socket, two of them holding a module ----------
+  // (both modelled: the slot with its groove and latches, 30 long; the module with its heat spreader and the
+  // light bar along its top, standing in the groove)
   {
     const z = -66, len = 30;
     ["DIMM_A1", "DIMM_A2", "DIMM_B1", "DIMM_B2"].forEach((name, i) => {
       const x = 47.25 + i * 4.5;
-      put("slot", x, top + 0.4, z, 1.5, 0.8, len);
-      for (const s of [-1, 1]) put("latch", x, top + 0.6, z + s * (len / 2 + 0.6), 1.8, 1.2, 1.2);
-      label(name, 0.7, x, z - len / 2 - 1.9);
-      if (i % 2 === 1) {
-        const y0 = top + 0.8;
-        put("module", x, y0 + 2, z, 0.3, 4, len - 2);
-        for (let k = 0; k < 9; k++) for (const s of [-1, 1]) put("memChip", x + s * 0.21, y0 + 2.2, z - 12 + k * 3, 0.12, 1.8, 2.4);
-        put("glow", x, y0 + 4.05, z, 0.34, 0.1, len - 2.4);
-      }
+      put("dimmSlot", x, top, z, 1, 1, 1);
+      label(name, 0.7, x, z - len / 2 - 2.4);
+      if (i % 2 === 1) put("dimm", x, top + 0.8, z, 1, 1, 1);
     });
     claim(54, z, 18, 33);
   }
