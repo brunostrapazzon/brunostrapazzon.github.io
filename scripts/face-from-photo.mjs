@@ -7,7 +7,8 @@
 // (OBJ, as KIRI Engine or Polycam export it), set over the photo; else from the outline, rounded like a cushion.
 //
 //   node scripts/face-from-photo.mjs photo.jpg [--grid 5] [--depth depth.bin | --scan head.obj --rotate-y deg --align cx,cy,sx,sy]
-//        [--face x,y,rx,ry] [--nose x,y] [--chin row] [--crop top,bottom]
+//        [--face x,y,rx,ry] [--nose x,y] [--chin row] [--crop top,bottom] [--height 3.12] [--fade 0]
+//        [--mask person.png] [--save-mask out.png] [--facing 0.55]
 //
 // --grid      the spacing of the points, in photo pixels (default 5)
 // --depth     a depth map of the photo (scripts/depth-from-photo.mjs) that gives the depth and the outline;
@@ -22,6 +23,12 @@
 // --chin   the photo row of the chin: above it the head is rounded deeply, below it the shirt only a little,
 //          and below it fewer points go (default 1460)
 // --crop   the photo rows kept: from above the hair to the chest (default 800,1960)
+// --height how tall the kept rows stand in the hologram, from the top of the hair (default 3.12)
+// --fade   rows at the bottom over which the points fade out, for a photo cut at the chest (default 0)
+// --mask   the person's outline as an image the size of the photo (white is the person), in place of finding it
+//          on the wall; --save-mask writes the outline found
+// --facing how much dimmer the surfaces turning away from the viewer are (default 0.55; lower for a scan's
+//          real depth, which turns much more of the face away than the cushion does)
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,6 +44,11 @@ const [TOP, BOTTOM] = opt("crop", [800, 1960]);
 const [FX, FY, FRX, FRY] = opt("face", [679, 1278, 182, 210]);
 const [NX, NY] = opt("nose", [679, 1235]);
 const [CHIN] = opt("chin", [1460]);
+const [HEIGHT] = opt("height", [3.12]);
+const [FADE] = opt("fade", [0]);
+const arg = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : null; };
+const MASK = arg("mask"), SAVE_MASK = arg("save-mask");
+const [FACING] = opt("facing", [0.55]);
 const scanAt = args.indexOf("--scan"), SCAN = scanAt >= 0 ? args[scanAt + 1] : null;
 const [ROT] = opt("rotate-y", [0]);
 const ALIGN = opt("align", null);
@@ -83,6 +95,10 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; f
 // with a depth map, the person is simply what stands well in front of the wall (cleaner than the flood, which
 // cannot tell the white shirt from the wall)
 if (DMAP) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; fg[k] = x < 4 || x >= W - 4 || y < DMAP.top || y >= DMAP.top + DMAP.ch ? 0 : near(x, y) > 0.42 ? 1 : 0; }
+if (MASK) {
+  const { data: mk } = await sharp(MASK).greyscale().resize(W, H, { fit: "fill" }).extractChannel(0).raw().toBuffer({ resolveWithObject: true });
+  for (let k = 0; k < W * H; k++) fg[k] = mk[k] > 127 ? 1 : 0;
+}
 // opened: pulled in by 9 px (thin bridges to bits of wall break), the one big piece kept, then let out by 6
 const grow = (val, times) => { for (let it = 0; it < times; it++) { const n = fg.slice(); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x; if (fg[k] !== val && (fg[k - 1] === val || fg[k + 1] === val || fg[k - W] === val || fg[k + W] === val)) n[k] = val; } fg = n; } };
 grow(0, 9);
@@ -96,6 +112,7 @@ grow(0, 9);
   for (let k = 0; k < W * H; k++) fg[k] = lab[k] === best ? 1 : 0;
 }
 grow(1, 6);
+if (SAVE_MASK) await sharp(Buffer.from(fg.map((v) => v * 255)), { raw: { width: W, height: H, channels: 1 } }).png().toFile(SAVE_MASK);
 
 // ---------- depth: the outline rounded like a cushion, the face forward, the nose more ----------
 const D = new Float32Array(W * H);
@@ -245,14 +262,15 @@ for (let row = 0; TOP + row * SY < BOTTOM; row++) {
     const xa = Math.max(0, x - 4), xb = Math.min(W - 1, x + 4), ya = Math.max(TOP, y - 4), yb = Math.min(BOTTOM - 1, y + 4);
     const gx = (smooth(xb, y) - smooth(xa, y)) / (xb - xa), gy = (smooth(x, yb) - smooth(x, ya)) / Math.max(1, yb - ya);
     const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
-    const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.5 * body) * (0.45 + 0.55 * facing);
+    const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.5 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
+    if (lum < 0.02) continue;
     pts.push([x, y, smooth(x, y), lum]);
   }
 }
-// placed as the hologram expects: the head's top at 1.23, the crop 3.12 tall, centred on the face, depth about
+// placed as the hologram expects: the head's top at 1.23, the crop --height tall, centred on the face, depth about
 // the head's middle (the hologram takes 0.45 off z)
 let yTop = Infinity; for (const p of pts) yTop = Math.min(yTop, p[1]);
-const sc = 3.12 / (BOTTOM - yTop);
+const sc = HEIGHT / (BOTTOM - yTop);
 let zc = 0, zn = 0; for (const p of pts) if (p[1] < CHIN) { zc += p[2]; zn++; } zc /= Math.max(1, zn);
 const qv = new Int16Array(pts.length * 4);
 pts.forEach(([x, y, z, l], i) => {
