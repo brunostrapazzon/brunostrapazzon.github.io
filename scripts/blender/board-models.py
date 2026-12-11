@@ -36,28 +36,17 @@ class Part:
         """a polygon drawn in the YZ plane, extruded from x0 to x1 (its rim faces take `side` when given)"""
         vs = [self.bm.verts.new((x0, y, z)) for y, z in pts]
         f = self.bm.faces.new(vs)
+        f.normal_update()
         if f.normal.x > 0: f.normal_flip()
         f.material_index = self.names.index(m)
         ext = bmesh.ops.extrude_face_region(self.bm, geom=[f])
         nv = [g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)]
         bmesh.ops.translate(self.bm, verts=nv, vec=(x1 - x0, 0, 0))
+        self.bm.normal_update()
         for g in ext["geom"]:
             if isinstance(g, bmesh.types.BMFace):
                 g.material_index = self.names.index(m if abs(g.normal.x) > 0.5 or side is None else side)
         return f
-
-    def prism_xy(self, pts, z0, z1, m, side=None):
-        """a polygon drawn in the XY plane (seen from above), extruded up from z0 to z1"""
-        vs = [self.bm.verts.new((x, y, z0)) for x, y in pts]
-        f = self.bm.faces.new(vs)
-        if f.normal.z > 0: f.normal_flip()
-        f.material_index = self.names.index(side or m)
-        ext = bmesh.ops.extrude_face_region(self.bm, geom=[f])
-        nv = [g for g in ext["geom"] if isinstance(g, bmesh.types.BMVert)]
-        bmesh.ops.translate(self.bm, verts=nv, vec=(0, 0, z1 - z0))
-        for g in ext["geom"]:
-            if isinstance(g, bmesh.types.BMFace):
-                g.material_index = self.names.index(m if abs(g.normal.z) > 0.5 else (side or m))
 
     def done(self, bevel=0.0):
         bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
@@ -133,7 +122,7 @@ b.done()
 b = Part("bld_setback", ["body", "roof", "trim"])
 tier(b, -0.5, 0.08, 0.5)
 plinth(b)
-tier(b, 0.08, 0.5, 0.36, rim=0.045)
+tier(b, 0.059, 0.5, 0.36, rim=0.045)
 b.box(-0.44, -0.39, -0.12, 0.12, 0.045, 0.13, "trim")                 # a unit on the lower roof, by the wall
 b.box(0.05, 0.22, 0.05, 0.22, 0.465, 0.53, "trim")                    # and one on the top
 b.done()
@@ -141,9 +130,9 @@ b.done()
 b = Part("bld_tower", ["body", "roof", "trim"])
 tier(b, -0.5, -0.2, 0.5)
 plinth(b)
-tier(b, -0.2, 0.22, 0.37, rim=0.04)
-tier(b, 0.22, 0.5, 0.24, rim=0.035)
-b.box(-0.025, 0.025, -0.025, 0.025, 0.5, 0.62, "trim")                # a mast
+tier(b, -0.221, 0.22, 0.37, rim=0.04)
+tier(b, 0.199, 0.5, 0.24, rim=0.035)
+b.box(-0.025, 0.025, -0.025, 0.025, 0.479, 0.62, "trim")                # a mast
 b.done()
 
 bpy.ops.export_scene.gltf(filepath=out, export_format="GLB", export_apply=True, export_texcoords=False,

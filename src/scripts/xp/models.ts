@@ -29,8 +29,9 @@ export async function loadModels(url: string): Promise<Models> {
     const geo = new BufferGeometry();
     for (const p of gl.meshes[node.mesh].primitives) {
       const base = pos.length / 3, start = idx.length;
-      pos.push(...read(p.attributes.POSITION));
-      nor.push(...read(p.attributes.NORMAL));
+      // (copied in loops: spreading a large buffer into push() can pass the engine's argument limit)
+      for (const v of read(p.attributes.POSITION)) pos.push(v);
+      for (const v of read(p.attributes.NORMAL)) nor.push(v);
       for (const k of read(p.indices)) idx.push(base + k);
       const name = gl.materials?.[p.material]?.name ?? "";
       if (!mats.includes(name)) mats.push(name);
