@@ -8,7 +8,7 @@
 //
 //   node scripts/face-from-photo.mjs photo.jpg [--grid 5] [--depth depth.bin | --scan head.obj --rotate-y deg --align cx,cy,sx,sy]
 //        [--face x,y,rx,ry] [--nose x,y] [--chin row] [--crop top,bottom] [--height 3.12] [--fade 0]
-//        [--mask person.png] [--save-mask out.png] [--facing 0.55]
+//        [--mask person.png] [--save-mask out.png] [--facing 0.55] [--jitter 0]
 //
 // --grid      the spacing of the points, in photo pixels (default 5)
 // --depth     a depth map of the photo (scripts/depth-from-photo.mjs) that gives the depth and the outline;
@@ -27,6 +27,8 @@
 // --fade   rows at the bottom over which the points fade out, for a photo cut at the chest (default 0)
 // --mask   the person's outline as an image the size of the photo (white is the person), in place of finding it
 //          on the wall; --save-mask writes the outline found
+// --jitter how far each point strays from its place on the grid, as a share of a cell (0 keeps the halftone
+//          grid; about 0.9 scatters the points evenly with no rows or columns showing)
 // --facing how much dimmer the surfaces turning away from the viewer are (default 0.55; lower for a scan's
 //          real depth, which turns much more of the face away than the cushion does)
 import { readFileSync, writeFileSync } from "node:fs";
@@ -49,6 +51,7 @@ const [FADE] = opt("fade", [0]);
 const arg = (k) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i + 1] : null; };
 const MASK = arg("mask"), SAVE_MASK = arg("save-mask");
 const [FACING] = opt("facing", [0.55]);
+const [JITTER] = opt("jitter", [0]);
 const scanAt = args.indexOf("--scan"), SCAN = scanAt >= 0 ? args[scanAt + 1] : null;
 const [ROT] = opt("rotate-y", [0]);
 const ALIGN = opt("align", null);
@@ -81,7 +84,7 @@ const collar = CHIN + 30;
 const bg = new Uint8Array(W * H), q = [];
 for (let x = 1; x < W - 1; x++) q.push(W + x);
 for (let y = 1; y < H - 1; y++) q.push(y * W + 1, y * W + W - 2);
-while (q.length) {
+while (!MASK && q.length) {
   const k = q.pop(); if (bg[k]) continue;
   const x = k % W, y = (k / W) | 0;
   if (x < 1 || y < 1 || x >= W - 1 || y >= H - 1) continue;
@@ -96,11 +99,14 @@ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; f
 // cannot tell the white shirt from the wall)
 if (DMAP) for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; fg[k] = x < 4 || x >= W - 4 || y < DMAP.top || y >= DMAP.top + DMAP.ch ? 0 : near(x, y) > 0.42 ? 1 : 0; }
 if (MASK) {
-  const { data: mk } = await sharp(MASK).greyscale().resize(W, H, { fit: "fill" }).extractChannel(0).raw().toBuffer({ resolveWithObject: true });
-  for (let k = 0; k < W * H; k++) fg[k] = mk[k] > 127 ? 1 : 0;
+  // transparent pixels count as background, whatever colour they carry
+  const { data: mk } = await sharp(MASK).flatten({ background: "#000000" }).greyscale().resize(W, H, { fit: "fill" }).extractChannel(0).raw().toBuffer({ resolveWithObject: true });
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const k = y * W + x; fg[k] = x > 0 && x < W - 1 && mk[k] > 127 ? 1 : 0; }
 }
-// opened: pulled in by 9 px (thin bridges to bits of wall break), the one big piece kept, then let out by 6
+// opened (a found outline only; a given mask is kept exact): pulled in by 9 px (thin bridges to bits of wall
+// break), the one big piece kept, then let out by 6
 const grow = (val, times) => { for (let it = 0; it < times; it++) { const n = fg.slice(); for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x; if (fg[k] !== val && (fg[k - 1] === val || fg[k + 1] === val || fg[k - W] === val || fg[k + W] === val)) n[k] = val; } fg = n; } };
+if (!MASK) {
 grow(0, 9);
 {
   const lab = new Int32Array(W * H).fill(-1); let best = -1, bestN = 0;
@@ -112,6 +118,7 @@ grow(0, 9);
   for (let k = 0; k < W * H; k++) fg[k] = lab[k] === best ? 1 : 0;
 }
 grow(1, 6);
+}
 if (SAVE_MASK) await sharp(Buffer.from(fg.map((v) => v * 255)), { raw: { width: W, height: H, channels: 1 } }).png().toFile(SAVE_MASK);
 
 // ---------- depth: the outline rounded like a cushion, the face forward, the nose more ----------
@@ -247,15 +254,23 @@ const toneAt = (x, y) => {
   }
   return n ? a / n / 255 : 0;
 };
+let seed = 7;
+const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5;
 for (let row = 0; TOP + row * SY < BOTTOM; row++) {
-  const y = Math.round(TOP + row * SY);
   for (let col = 0; ; col++) {
-    const xf = col * GRID + (row % 2 ? GRID / 2 : 0), x = Math.round(xf);
-    if (x >= W) break;
+    const x0 = col * GRID + (row % 2 ? GRID / 2 : 0);
+    if (x0 >= W) break;
+    // (both random draws always taken, so a point's offset does not depend on which points before it were kept)
+    const jx = rand() * JITTER * GRID, jy = rand() * JITTER * SY;
+    const xf = Math.min(W - 1, Math.max(0, x0 + jx)), yf = Math.min(BOTTOM - 1, Math.max(TOP, TOP + row * SY + jy));
+    const x = Math.round(xf), y = Math.round(yf);
     const k = y * W + x;
     if (!fg[k]) continue;
     const body = ss(CHIN + 20, CHIN + 160, y);                   // 0 on the head and neck, 1 on the shirt
-    if (body > 0.5 && (row % 2 || col % 2)) continue;
+    // the shirt keeps one point in four: every other row and column, or (scattered) fewer and fewer at random
+    // from the neck down, with no edge where the thinning starts
+    const keep = rand() + 0.5;
+    if (JITTER ? keep > 1 - 0.75 * body : body > 0.5 && (row % 2 || col % 2)) continue;
     const t = toneAt(x, y), e = edge[k];
     // how squarely the surface faces the viewer: where it turns away (the sides of the face and head) the
     // points would bunch into a bright line as the head turns, so they are dimmer there
@@ -264,7 +279,7 @@ for (let row = 0; TOP + row * SY < BOTTOM; row++) {
     const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
     const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.5 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
     if (lum < 0.02) continue;
-    pts.push([x, y, smooth(x, y), lum]);
+    pts.push([JITTER ? xf : x, JITTER ? yf : y, smooth(x, y), lum]);
   }
 }
 // placed as the hologram expects: the head's top at 1.23, the crop --height tall, centred on the face, depth about
