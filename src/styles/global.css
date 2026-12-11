@@ -980,3 +980,6 @@ html.intro .site-header, html.intro .dock, html.intro .xp-skip:not(:focus-visibl
   .xp-intro-name span { display: block; }
 }
 html[data-motion="reduce"] .xp-intro-name, html[data-motion="reduce"] .xp-intro-hint, html[data-motion="reduce"] .xp-intro-role { transition: none; }
+/* wide and short screens: the role line would meet the scroll hint, so the hint gives way; too short for either: no role line */
+@media (min-aspect-ratio: 19/10) { .xp-intro-hint { display: none; } }
+@media (max-height: 500px) { .xp-intro-role { display: none; } }
