@@ -12,6 +12,7 @@ export default {
   onColor: "#16002E",
   object: "coins",
   page: true,
+  slot: 3,
   themes: ["ia", "dados", "automacao"],
   stack: ["Python", "Claude/Groq/Ollama", "SQLAlchemy", "FastAPI", "MCP"],
   repo,

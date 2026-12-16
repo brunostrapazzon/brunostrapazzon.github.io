@@ -144,6 +144,8 @@ export async function start(root: HTMLElement) {
     xpKeys.push({ p: p - 0.025, pos, look }, { p: p + 0.025, pos: pos.clone(), look: look.clone() });
     panelKeys.push(p);
   });
+  // a panel's window is ±0.07 of the opening; with stops closer than twice that, it shrinks to half the gap
+  const panelFit = n > 1 ? Math.min(1, span / (n - 1) / 0.14) : 1;
   // the opening ends looking out over the board to the horizon, where it fades into the fog
   const horizon = { p: 1.0, pos: V(0, B + 7, 26), look: V(0, B + 1.2, -40) };
   xpKeys.push(horizon);
@@ -525,8 +527,9 @@ export async function start(root: HTMLElement) {
       setVis(s.el, o, (1 - o) * 14, waits && s.el === heroEl && inn * out > 0.02);
     }
     for (const p of panels) {
-      // each panel holds for about a third of a screen, then gives way before the next stop
-      const o = 1 - MathUtils.smoothstep(Math.abs(xp - p.key), 0.05, 0.07);
+      // each panel holds for a while, then gives way before the next stop (the window narrows with more stops,
+      // so it is gone by the halfway point and two panels never show at once)
+      const o = 1 - MathUtils.smoothstep(Math.abs(xp - p.key), 0.05 * panelFit, 0.07 * panelFit);
       setVis(p.el, o, (1 - o) * 16);
     }
     composer.render();

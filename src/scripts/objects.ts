@@ -136,21 +136,21 @@ function coins(c: string) {
   // a short stack, each coin a little off the one below
   [[0, 0], [0.06, -0.03], [-0.04, 0.04], [0.03, 0.02]].forEach(([x, z], i) => {
     const k = part(coin, i % 2 ? shade(c, -0.08) : c, 0.04);
-    k.position.set(x - 0.42, -0.55 + i * 0.23, z);
+    k.position.set(x - 0.55, -0.55 + i * 0.23, z);
     g.add(k);
   });
-  // one coin standing beside the stack, with a rim and a bar on both faces
+  // one coin standing beside the stack (clear of it), with a rim and a bar on both faces
   const face = part(coin, shade(c, 0.06), 0.04);
   face.rotation.x = Math.PI / 2;
-  face.position.set(0.62, -0.03, 0.15);
+  face.position.set(0.8, -0.03, 0.15);
   g.add(face);
   const ring = new TorusGeometry(0.47, 0.045, 8, 40), stroke = new CapsuleGeometry(0.07, 0.42, 4, 10);
   for (const z of [0.27, 0.03]) {
     const rim = part(ring, "#ffffff", 0.08);
-    rim.position.set(0.62, -0.03, z);
+    rim.position.set(0.8, -0.03, z);
     rim.userData.pulse = 0;
     const bar = part(stroke, "#ffffff", 0.08);
-    bar.position.set(0.62, -0.03, z);
+    bar.position.set(0.8, -0.03, z);
     g.add(rim, bar);
   }
   return g;
