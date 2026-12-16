@@ -1,6 +1,7 @@
 // Where each project sits on the circuit board, shared by the home opening and the project pages.
-// Every project gets a district, in order of the slots; a new project takes the next free one. The projects
-// with a page come first (their slots stay put) and are the ones the opening stops at.
+// Every project gets a district. A project with a `slot` keeps it (so its district and its prerendered poster
+// stay put when a project is added); the others take the free slots in order. The projects with a page come
+// first and are the ones the opening stops at, in the order of the index.
 import { pageProjects, projects } from "./index";
 import { ui, type Lang } from "./i18n";
 
@@ -8,12 +9,15 @@ import { ui, type Lang } from "./i18n";
 export const slots: [number, number][] = [[-12, -6], [0, 6], [12, -6], [-24, 6], [24, 6], [0, -18], [-24, -6], [24, -6]];
 
 const onBoard = [...pageProjects, ...projects.filter((p) => !p.page)].slice(0, slots.length);
+const taken = new Set(onBoard.map((p) => p.slot).filter((s) => s !== undefined));
+const free = slots.map((_, i) => i).filter((i) => !taken.has(i));
+const slotOf = onBoard.map((p) => p.slot ?? free.shift()!);
 /** the projects the opening stops at, in the same order as their districts */
 export const boardProjects = onBoard.filter((p) => p.page);
 
 export const districts = (lang: Lang) =>
   onBoard.map((p, i) => ({
-    slug: p.slug, title: p[lang].title, color: p.color, kind: p.object, x: slots[i][0], z: slots[i][1],
+    slug: p.slug, title: p[lang].title, color: p.color, kind: p.object, x: slots[slotOf[i]][0], z: slots[slotOf[i]][1],
     ...(p.page ? { href: `${ui[lang].projectBase}${p.slug}/`, stop: true } : {}),
   }));
 

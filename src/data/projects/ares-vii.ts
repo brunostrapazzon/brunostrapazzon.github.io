@@ -4,7 +4,7 @@ const repo = "https://github.com/brunostrapazzon/Global-Solution---1-Semestre-";
 
 export default {
   slug: "ares-vii",
-  order: 4,
+  order: 5,
   hue: 40,
   color: "#FF6B3D",
   onColor: "#2B0B00",

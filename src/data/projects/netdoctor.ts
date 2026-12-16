@@ -10,6 +10,7 @@ export default {
   onColor: "#FFFFFF",
   object: "router",
   page: true,
+  slot: 0,
   themes: ["redes", "automacao", "ia"],
   stack: ["Python", "pytest", "Groq/OpenAI/Ollama", "PyInstaller", "GitHub Actions"],
   repo,
@@ -20,7 +21,7 @@ export default {
     summary: "Diagnóstico de rede no Windows em cerca de 10 segundos: regras decidem a causa, a IA só explica. 279 testes automatizados.",
     headline: "Regras decidem o diagnóstico, a IA só explica",
     intro:
-      "Saiu do meu dia a dia no suporte: a maioria dos chamados de “minha internet não funciona” é Wi-Fi fraco, roteador travado ou DNS, e descobrir isso exigia um técnico. O NetDoctor automatiza essa triagem no Windows em cerca de 10 segundos e explica a causa em português simples.",
+      "Saiu do meu dia a dia no suporte: a maioria dos chamados de “minha internet não funciona” é Wi-Fi fraco, roteador travado ou DNS, e descobrir isso exigia um técnico. O NetDoctor automatiza essa triagem no Windows em cerca de 10 segundos e explica a causa em português simples. Uso por conta própria nos meus atendimentos, como ferramenta pessoal.",
     notes: [
       { h: "A IA não decide nada", p: "O diagnóstico vem de regras determinísticas: o primeiro teste que falha é a causa. O modelo de linguagem (Groq, OpenAI ou Ollama local) só reescreve a explicação. O mesmo problema sempre dá o mesmo resultado. A IA vem desligada por padrão: sem ela, o app funciona offline com o texto pronto." },
       { h: "A resposta da IA é validada", p: "Ela precisa devolver uma frase e de 1 a 3 ações, dentro do limite de tamanho. Se sair do formato, demorar ou falhar, o app usa o texto pronto, sem mostrar erro ao usuário." },
@@ -53,7 +54,7 @@ export default {
     summary: "Network diagnosis on Windows in about 10 seconds: rules decide the cause, AI only explains it. 279 automated tests.",
     headline: "Rules make the diagnosis, AI only explains it",
     intro:
-      "It came from my day-to-day in support: most “my internet isn’t working” tickets are weak Wi-Fi, a frozen router or DNS, and finding that out took a technician. NetDoctor automates this triage on Windows in about 10 seconds and explains the cause in plain Portuguese.",
+      "It came from my day-to-day in support: most “my internet isn’t working” tickets are weak Wi-Fi, a frozen router or DNS, and finding that out took a technician. NetDoctor automates this triage on Windows in about 10 seconds and explains the cause in plain Portuguese. I use it on my own in my support work, as a personal tool.",
     notes: [
       { h: "The AI decides nothing", p: "The diagnosis comes from deterministic rules: the first test that fails is the cause. The language model (Groq, OpenAI or local Ollama) only rewrites the explanation. The same problem always gives the same result. The AI is off by default: without it, the app works offline with the built-in text." },
       { h: "The AI’s answer is validated", p: "It must return one sentence and 1 to 3 actions, within the length limit. If it breaks the format, takes too long or fails, the app uses the built-in text, without showing the user an error." },

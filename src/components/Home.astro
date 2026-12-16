@@ -148,6 +148,7 @@ const jsonLd = {
           <li><span>{t.contactSec.phone}</span><a href={contact.phoneHref}>{contact.phoneShow}</a><button class="copy" type="button" data-copy={contact.phoneCopy} data-done-label={t.contactSec.copied} data-fail-label={t.contactSec.copyFail} data-fail-msg={t.contactSec.copyFailMsg("%s")} aria-label={t.contactSec.copyPhone}>{t.contactSec.copy}</button></li>
           <li><span>{t.contactSec.linkedin}</span><a href={contact.linkedin} rel="noopener">{contact.linkedinShow}</a></li>
           <li><span>{t.contactSec.github}</span><a href={contact.github} rel="noopener">{contact.githubShow}</a></li>
+          <li><span>{t.contactSec.availability}</span><p class="contact-note">{t.contactSec.availabilityShow}</p></li>
           <li><span>{t.contactSec.tz}</span><p class="contact-note">{t.contactSec.tzShow}</p></li>
         </ul>
       </div>

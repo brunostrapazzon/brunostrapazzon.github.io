@@ -130,6 +130,32 @@ function tree(c: string) {
   return g;
 }
 
+function coins(c: string) {
+  const g = new Group();
+  const coin = new CylinderGeometry(0.62, 0.62, 0.2, 40);
+  // a short stack, each coin a little off the one below
+  [[0, 0], [0.06, -0.03], [-0.04, 0.04], [0.03, 0.02]].forEach(([x, z], i) => {
+    const k = part(coin, i % 2 ? shade(c, -0.08) : c, 0.04);
+    k.position.set(x - 0.42, -0.55 + i * 0.23, z);
+    g.add(k);
+  });
+  // one coin standing beside the stack, with a rim and a bar on both faces
+  const face = part(coin, shade(c, 0.06), 0.04);
+  face.rotation.x = Math.PI / 2;
+  face.position.set(0.62, -0.03, 0.15);
+  g.add(face);
+  const ring = new TorusGeometry(0.47, 0.045, 8, 40), stroke = new CapsuleGeometry(0.07, 0.42, 4, 10);
+  for (const z of [0.27, 0.03]) {
+    const rim = part(ring, "#ffffff", 0.08);
+    rim.position.set(0.62, -0.03, z);
+    rim.userData.pulse = 0;
+    const bar = part(stroke, "#ffffff", 0.08);
+    bar.position.set(0.62, -0.03, z);
+    g.add(rim, bar);
+  }
+  return g;
+}
+
 function cube(c: string) {
   const g = new Group();
   g.add(part(new RoundedBoxGeometry(1.2, 1.2, 1.2, 5, 0.22), c));
@@ -142,7 +168,7 @@ function cube(c: string) {
   return g;
 }
 
-const builders: Record<string, (c: string) => Group> = { router, bubble, bolt, planet, tree, cube };
+const builders: Record<string, (c: string) => Group> = { router, bubble, bolt, planet, tree, coins, cube };
 
 /** Builds the object centred on the origin and sized so its largest side is 2 units. */
 export function build(kind: string, color: string): Object3D {

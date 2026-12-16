@@ -4,12 +4,13 @@ const repo = "https://github.com/brunostrapazzon/CITIZEN-ASSIST-AI";
 
 export default {
   slug: "citizen-assist-ai",
-  order: 2,
+  order: 3,
   hue: 160,
   color: "#1DB47C",
   onColor: "#04140D",
   object: "bubble",
   page: true,
+  slot: 1,
   themes: ["algoritmos", "dados"],
   stack: ["Python", "Streamlit"],
   repo,
@@ -20,7 +21,7 @@ export default {
     headline: "Um assistente que prefere não responder a chutar",
     intro:
       "Orienta o cidadão sobre serviços públicos usando só fontes oficiais. Feito em equipe de 3 na Global Solution da FIAP, em 2026. Não usa modelo de linguagem: é busca clássica, com índice invertido e correção de digitação, assuntos relacionados por grafo e trilhas entre temas com Dijkstra, em Python puro e funcionando offline. A base é pequena de propósito: 15 orientações de fontes oficiais.",
-    role: "Participei de todas as partes do projeto. A equipe construiu tudo junto, e cada etapa foi revisada pelos três integrantes.",
+    role: "Trabalho em equipe de 3. Todas as partes foram desenvolvidas em conjunto, e cada etapa passou pela revisão dos três integrantes.",
     notes: [
       { h: "Medido, não achado", p: "Um script de avaliação roda 30 perguntas de teste e calcula acerto, cobertura, abstenção e tempo de resposta. Os números desta página são dessa execução." },
       { h: "Os testes acharam o erro que importava", p: "A primeira versão respondia “receita de bolo” com a orientação do CPF. A segunda passou a mostrar opções com aviso de baixa confiança, ou a se abster, quando a base não sustenta a resposta. Na avaliação, essa pergunta ainda conta como erro: o assistente mostra opções em vez de recusar." },
@@ -47,7 +48,7 @@ export default {
     headline: "An assistant that would rather not answer than guess",
     intro:
       "It guides citizens on public services using only official sources. Built by a team of 3 at FIAP’s Global Solution (the end-of-semester challenge), in 2026. It uses no language model: it is classic search, with an inverted index and typo correction, related topics through a graph and paths between topics with Dijkstra, in pure Python and working offline. The knowledge base is small on purpose: 15 entries from official sources.",
-    role: "I worked on every part of the project. The team built everything together, and all three members reviewed each step.",
+    role: "Teamwork, in a team of 3. Every part was developed together, and each step was reviewed by all three members.",
     notes: [
       { h: "Measured, not assumed", p: "An evaluation script runs 30 test questions and computes accuracy, coverage, abstention and response time. The numbers on this page come from that run." },
       { h: "The tests found the error that mattered", p: "The first version answered “cake recipe” with the guidance for the CPF (Brazil’s taxpayer ID). The second started showing options with a low-confidence warning, or abstaining, when the knowledge base doesn’t support the answer. The evaluation still counts that question as a miss: the assistant shows options instead of declining." },
