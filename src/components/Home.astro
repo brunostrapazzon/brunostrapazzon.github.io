@@ -60,7 +60,7 @@ const jsonLd = {
                 <span class="row-meta">
                   <span class="row-themes">{p.themes.map((k) => <span>{themes[k][lang]}</span>)}</span>
                   <span>{x.context}</span>
-                  {p.stack && <span class="row-stack" translate="no">{p.stack.join(" · ")}</span>}
+                  {p.stack && <span class="row-stack" translate="no">{p.stack.join(", ")}</span>}
                 </span>
                 <span class="row-go" aria-hidden="true"><Icon name={external ? "external" : "arrow"} /></span>
                 <span class="sr-only">{external ? t.projects.repo : t.projects.caseStudy}</span>

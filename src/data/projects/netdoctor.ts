@@ -17,7 +17,7 @@ export default {
   demo: true,
   pt: {
     title: "NetDoctor",
-    context: "Projeto pessoal · ferramenta para Windows · 2026",
+    context: "Projeto pessoal de 2026, uma ferramenta para Windows",
     summary: "Diagnóstico de rede no Windows em cerca de 10 segundos: regras decidem a causa, a IA só explica. 279 testes automatizados.",
     headline: "Regras decidem o diagnóstico, a IA só explica",
     intro:
@@ -50,7 +50,7 @@ export default {
   },
   en: {
     title: "NetDoctor",
-    context: "Personal project · Windows tool · 2026",
+    context: "Personal project from 2026, a Windows tool",
     summary: "Network diagnosis on Windows in about 10 seconds: rules decide the cause, AI only explains it. 279 automated tests.",
     headline: "Rules make the diagnosis, AI only explains it",
     intro:

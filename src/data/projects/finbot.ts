@@ -18,7 +18,7 @@ export default {
   repo,
   pt: {
     title: "finbot",
-    context: "Projeto pessoal · bot no Telegram · 2026",
+    context: "Projeto pessoal de 2026, um bot no Telegram",
     summary: "Assistente de finanças pessoais no Telegram: a IA entende a pergunta e escolhe a ferramenta, mas toda conta sai de SQL testado e nenhuma mudança vale sem a confirmação do usuário. 496 testes automatizados e evals medidos.",
     headline: "A IA entende a pergunta, o código faz a conta",
     intro:
@@ -45,7 +45,7 @@ export default {
   },
   en: {
     title: "finbot",
-    context: "Personal project · Telegram bot · 2026",
+    context: "Personal project from 2026, a Telegram bot",
     summary: "A personal finance assistant on Telegram: AI understands the question and picks the tool, but every number comes from tested SQL and no change takes effect until the user confirms it. 496 automated tests and measured evals.",
     headline: "AI understands the question, the code does the math",
     intro:

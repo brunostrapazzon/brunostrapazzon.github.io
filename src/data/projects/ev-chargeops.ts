@@ -13,7 +13,7 @@ export default {
   stack: ["Modbus", "RFID", "Isolation Forest"],
   pt: {
     title: "EV ChargeOps",
-    context: "Enterprise Challenge GoodWe + FIAP · 2026 · equipe de 3",
+    context: "Enterprise Challenge GoodWe + FIAP em 2026, em equipe de 3",
     summary: "Mede, valida e divide a conta de recarga de carros elétricos em condomínios; barrou as 12 sessões com problema sem bloquear nenhuma normal.",
     headline: "A conta de recarga dividida só depois de conferida",
     intro:
@@ -32,7 +32,7 @@ export default {
   },
   en: {
     title: "EV ChargeOps",
-    context: "Enterprise Challenge GoodWe + FIAP · 2026 · team of 3",
+    context: "GoodWe + FIAP Enterprise Challenge in 2026, team of 3",
     summary: "Measures, validates and splits the electric car charging bill in apartment buildings; blocked all 12 problem sessions without blocking any normal one.",
     headline: "The charging bill is split only after it’s checked",
     intro:

@@ -15,7 +15,7 @@ export default {
   repo,
   pt: {
     title: "Monitoramento ARES-VII",
-    context: "FIAP · 2026 · equipe de 3",
+    context: "Trabalho da FIAP em 2026, em equipe de 3",
     summary: "Lê a telemetria de uma missão simulada em Marte, prioriza alertas com fila e pilha e prevê a reserva de energia com uma regressão linear feita à mão, em Python puro.",
     headline: "",
     intro: "",
@@ -24,7 +24,7 @@ export default {
   },
   en: {
     title: "ARES-VII Monitoring",
-    context: "FIAP · 2026 · team of 3",
+    context: "FIAP coursework in 2026, team of 3",
     summary: "Reads telemetry from a simulated Mars mission, prioritizes alerts with a queue and a stack, and forecasts the energy reserve with a hand-written linear regression, in pure Python.",
     headline: "",
     intro: "",

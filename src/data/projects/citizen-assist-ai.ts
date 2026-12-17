@@ -16,7 +16,7 @@ export default {
   repo,
   pt: {
     title: "Citizen Assist AI",
-    context: "Global Solution FIAP · 2026 · equipe de 3",
+    context: "Global Solution FIAP em 2026, em equipe de 3",
     summary: "Assistente de serviços públicos que prefere não responder a chutar, com busca clássica e sem modelo de linguagem: 86,7% de acerto em 30 perguntas de teste e recusa correta em 87,5% das perguntas sem resposta na base.",
     headline: "Um assistente que prefere não responder a chutar",
     intro:
@@ -43,7 +43,7 @@ export default {
   },
   en: {
     title: "Citizen Assist AI",
-    context: "FIAP Global Solution · 2026 · team of 3",
+    context: "FIAP Global Solution in 2026, team of 3",
     summary: "A public-services assistant that would rather not answer than guess, built on classic search with no language model: 86.7% accuracy on 30 test questions, and it correctly declined 87.5% of the questions its base can’t answer.",
     headline: "An assistant that would rather not answer than guess",
     intro:

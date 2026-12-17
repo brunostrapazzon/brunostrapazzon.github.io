@@ -15,7 +15,7 @@ export default {
   repo,
   pt: {
     title: "SCIC Aurora Siger",
-    context: "FIAP · 2026 · equipe de 3",
+    context: "Trabalho da FIAP em 2026, em equipe de 3",
     summary: "O Sistema de Comunicação Interplanetária da Colônia, protótipo para a missão Aurora Siger: análise de latência, previsão, priorização de alertas com heap e busca por prefixo com trie, com dados simulados, em Python.",
     headline: "",
     intro: "",
@@ -24,7 +24,7 @@ export default {
   },
   en: {
     title: "SCIC Aurora Siger",
-    context: "FIAP · 2026 · team of 3",
+    context: "FIAP coursework in 2026, team of 3",
     summary: "The colony’s interplanetary communication system (SCIC), a prototype for the Aurora Siger mission: latency analysis, forecasting, alert prioritization with a heap and prefix search with a trie, on simulated data, in Python.",
     headline: "",
     intro: "",
