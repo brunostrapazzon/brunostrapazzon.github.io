@@ -26,6 +26,11 @@ mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0
 mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
 void main(){
   vec3 f = position;
+#ifdef TWIN
+  // the twin of each point, a little to one side: on the light ground the face is drawn with twice the points
+  // (about half the spacing between the face's points)
+  f.xy += (fract(aRand.zw * 91.7) - .5) * .024;
+#endif
   // the face follows the pointer, a little: it keeps looking out at the visitor
   mat3 look = rotY(uLook.x * 0.3) * rotX(-uLook.y * 0.16);
   f = look * f;
@@ -57,14 +62,16 @@ void main(){
   // a face drawn as a photograph (uPhoto): small points, each in its own tone, until they fall
   vPh = uPhoto * (1. - e);
   float size = mix(0.9 + aLum * 1.9 + aRand.y * 0.6, 0.9 + aLum * 2.4, vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
-  // (as ink the photograph's points are wider and fainter, so they run together into tone instead of specks)
-  gl_PointSize = min(size * (1. + st.z * 0.7) * (1. + uInk * vPh * 0.8) * uPR * (9. / -mv.z), 48. * uPR);
+  // (as ink the photograph's points are a little wider, so they run together into tone)
+  gl_PointSize = min(size * (1. + st.z * 0.7) * (1. + uInk * vPh * .5) * uPR * (9. / -mv.z), 48. * uPR);
 
   vLum = aLum;
   vLand = e;
   // the bust fades out towards the bottom, like a projection
   float bust = mix(smoothstep(-1.8, -0.9, position.y), 1., e);
   vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * bust * uVis;
+  // as ink the dark shirt would weigh more than the face: the bust fades out sooner
+  vAlpha *= mix(1., smoothstep(-1.5, -0.85, position.y), uInk * vPh);
   // once the board around a landed point is built, the point sinks into it and stays as a faint spark
   vAlpha *= 1. - e * 0.7 * smoothstep(0.4, 1., buildK(aBoard.xz, 0.));
   // a point on the back of the head shows only while its side of the head is turned to the camera, as it would on
@@ -73,13 +80,17 @@ void main(){
     float facing = dot(normalize(mat3(modelViewMatrix) * (look * aNrm)), normalize(-mv.xyz));
     vAlpha *= mix(smoothstep(0.1, 0.5, facing), 1., e);
   }
+#ifdef TWIN
+  // (the twins leave the face as it falls: on the board there are as many points as on the dark ground)
+  vAlpha *= 1. - e;
+#endif
   float band = mod(uTime * 0.55, 1.6) * 3.6 - 2.2;
   vScan = smoothstep(0.12, 0., abs(f.y - band)) * (1. - e) * (1. - 0.75 * vPh) + fly * 0.9 + st.z * 0.32;
 }`;
 
 const frag = /* glsl */ `
 uniform vec3 uColA, uColB, uInkA, uInkB;
-uniform float uTime, uGain, uLevel, uInk;
+uniform float uTime, uGain, uLevel, uInk, uInkK;
 varying float vLum, vAlpha, vScan, vLand, vPh;
 void main(){
   float r = length(gl_PointCoord - .5);
@@ -87,12 +98,14 @@ void main(){
   float m = mix(smoothstep(.5, .05, r), exp(-r * r * 18.), vPh);
   // on a light ground (uInk) the points are ink: each takes away a share of the light behind it (the blending
   // multiplies by 1 − this colour), so together they darken the paper as together they light the dark scene up.
-  // uInkA/B say how much of each channel the ink holds back: navy as a photograph, blue falling. As a photograph
-  // the dark parts (hair, brows, eyes) take the most, the light skin a wash
+  // uInkA/B say how much of each channel the ink holds back: near neutral as a photograph (a saturated ink turns
+  // purple where the points pile up), blue falling. As a photograph the dark parts (hair, brows, eyes) take the
+  // most and the skin keeps a mid tone, so the face keeps its shading. uInkK: less ink per point where the face is
+  // drawn smaller on screen than its points (a phone), or they would run together into one dark mass
   if (uInk > .5) {
-    m = mix(m, exp(-r * r * 7.), vPh);
-    float ink = mix(.55 + vScan * .9, .1 + pow(1. - vLum, 1.8) * 1.8 + vScan * .3, vPh);
-    gl_FragColor = vec4(clamp(mix(uInkB, uInkA, vPh) * m * vAlpha * ink * mix(3., 1.6, vPh) * mix(uLevel, uGain, vPh), 0., 1.), 1.);
+    m = mix(m, exp(-r * r * 9.), vPh);
+    float ink = mix(.55 + vScan * .9, pow(1. - vLum, 1.8) * 2.6 + vScan * .3, vPh);
+    gl_FragColor = vec4(clamp(mix(uInkB, uInkA, vPh) * m * vAlpha * ink * mix(3., 1.3 * uInkK, vPh) * mix(uLevel, uGain, vPh), 0., 1.), 1.);
     return;
   }
   vec3 c = mix(uColA, uColB, smoothstep(.15, .9, vLum));
@@ -196,17 +209,23 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     uTime: { value: 0 }, uVis: { value: 1 }, uIntro: { value: 0 }, uFall: { value: 0 }, uPR: { value: Math.min(devicePixelRatio, 2) },
     uScale: { value: scale }, uLook: { value: new Vector2() }, uFacePos: { value: facePos },
     uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") },
-    uInk: { value: 0 }, uInkA: { value: new Color(1, 0.95, 0.8) }, uInkB: { value: new Color(1, 0.5, 0) },
+    uInk: { value: 0 }, uInkA: { value: new Color(1, 0.98, 0.94) }, uInkB: { value: new Color(1, 0.5, 0) }, uInkK: { value: 1 },
   };
   const mat = new ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending });
   const points = new Points(g, mat);
   points.frustumCulled = false;
+  // the twins: the same points again, a little to one side, drawn only on the light ground (same uniforms)
+  const twinMat = new ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, defines: { TWIN: "" }, transparent: true, depthWrite: false });
+  const twin = new Points(g, twinMat);
+  twin.frustumCulled = false;
+  twin.visible = false;
+  points.add(twin);
   return {
     points,
     uniforms,
     model: pos,
     front,
-    setInk(on) { uniforms.uInk.value = on ? 1 : 0; inkBlend(mat, on); },
+    setInk(on) { uniforms.uInk.value = on ? 1 : 0; inkBlend(mat, on); inkBlend(twinMat, on); twin.visible = on; },
     update({ time, intro, fall, look }) {
       uniforms.uTime.value = time; uniforms.uIntro.value = intro; uniforms.uFall.value = fall;
       (uniforms.uLook.value as Vector2).copy(look);

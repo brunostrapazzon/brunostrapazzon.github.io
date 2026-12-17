@@ -16,6 +16,10 @@ const D = 7;
 /** the part of the face model that is fitted on screen: from the top of the head down to the neck
  *  (the bust below it fades out, as in the hologram) */
 const NECK = -0.8;
+/** how far a point's twin sits from it (the light ground draws the face with twice the points), in the model's units */
+const JIT = 0.024;
+/** how much of the face its points cover on a desktop screen, where the ink was set (see uInkK) */
+const INK_COVER = 1.4e-5;
 
 export interface IntroView {
   /** the rest of the opening (0 hidden, 1 shown) */
@@ -37,9 +41,13 @@ export function buildIntro(o: {
   model: Float32Array; lum: Float32Array;
   /** where each of the hologram's points is in the scene, its face formed and still */
   face: Float32Array;
+  /** the hologram's scale, which the face lands in */
+  faceScale: number;
   /** the name's text, laid out by the page; its letters are filled with points */
   name: HTMLElement;
   nName: number; pr: number;
+  /** the canvas's pixels per CSS pixel */
+  ratio: () => number;
   /** how bright each of the face's points is, drawn as a photograph (dense faces need less) */
   gain: number;
 }) {
@@ -105,6 +113,10 @@ export function buildIntro(o: {
     dim.fill(1.1, nFace);
     // the head turns about its own middle
     m.uniforms.uPivot.value.set(0, midY, -D + zMid * k);
+    m.uniforms.uJit.value = JIT * k;
+    // as ink, each point holds back less where the face is small for its points (see hologram.ts)
+    const cover = (o.pr / ((k / unit) * o.ratio())) ** 2;
+    m.uniforms.uInkK.value = Math.min(1, Math.sqrt(INK_COVER / cover));
     return { local: true, pts, dim };
   }
 
@@ -114,6 +126,7 @@ export function buildIntro(o: {
     pts.set(o.face);
     dim.set(bust.subarray(0, nFace));
     into.forEach((j, i) => pts.set(o.face.subarray(j * 3, j * 3 + 3), (nFace + i) * 3));
+    m.uniforms.uJit.value = JIT * o.faceScale;
     return { local: false, pts, dim };
   }
 

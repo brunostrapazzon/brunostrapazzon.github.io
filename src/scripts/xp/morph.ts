@@ -12,7 +12,7 @@ import { inkBlend } from "./hologram";
 
 const vert = /* glsl */ `
 ${stirGlsl}
-uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uGain, uInk;
+uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uGain, uInk, uJit;
 uniform mat4 uCam;
 uniform mat3 uFaceRot;
 uniform vec3 uPivot;
@@ -23,6 +23,10 @@ attribute float aLum, aDim;
 varying float vLum, vFly, vDim, vHot, vPh;
 void main() {
   vec3 b = aB;
+#ifdef TWIN
+  // the twin of each point, a little to one side (uJit: the face's spacing between points, in its own space)
+  b.xy += (fract(aRand.zw * 91.7) - 0.5) * uJit;
+#endif
   // the first uNFace points can be a face that turns on its own (the intro's, towards the mouse)
   if (uBLocal > 0.5 && float(gl_VertexID) < uNFace) b = uPivot + uFaceRot * (b - uPivot);
   vec3 B = uBLocal > 0.5 ? (uCam * vec4(b + vec3(uShift, 0.0), 1.0)).xyz : b;
@@ -46,25 +50,32 @@ void main() {
   // a face drawn as a photograph (uPhoto): once in place, its points are small and take their own tone
   vPh = isFace * e;
   float size = mix((1.1 + aLum * 1.3 + aRand.y * 0.6) * letter, 0.9 + aLum * 2.4, vPh);
-  // (as ink the photograph's points are wider and fainter, so they run together into tone instead of specks)
-  gl_PointSize = min(size * (1.0 + fly * 0.7 + vHot * 0.7) * (1.0 + uInk * vPh * 0.8) * uPR * (9.0 / -mv.z), 48.0 * uPR);
+  // (as ink the photograph's points are a little wider, so they run together into tone)
+  gl_PointSize = min(size * (1.0 + fly * 0.7 + vHot * 0.7) * (1.0 + uInk * vPh * 0.5) * uPR * (9.0 / -mv.z), 48.0 * uPR);
   vLum = aLum;
   vFly = fly;
   vDim = mix(1.0, aDim, e);
+  // as ink the dark shirt would weigh more than the face (and lie over the name): the bust fades out sooner
+  vDim *= mix(1.0, aDim * aDim, uInk * vPh);
+#ifdef TWIN
+  // (only the face, once in place, has twins)
+  vDim *= vPh;
+#endif
 }`;
 const frag = /* glsl */ `
 uniform vec3 uColA, uColB, uInkA, uInkB;
-uniform float uAlpha, uGain, uLevel, uInk;
+uniform float uAlpha, uGain, uLevel, uInk, uInkK;
 varying float vLum, vFly, vDim, vHot, vPh;
 void main() {
   float r = length(gl_PointCoord - 0.5);
   // as a photograph the points are soft, wide splats that run together into one lit surface
   float m = mix(smoothstep(0.5, 0.05, r), exp(-r * r * 18.0), vPh);
-  // on a light ground: ink that holds the light back instead of light added, as the hologram (see hologram.ts)
+  // on a light ground: ink that holds the light back instead of light added, as the hologram (see hologram.ts,
+  // uInkK too)
   if (uInk > 0.5) {
-    m = mix(m, exp(-r * r * 7.0), vPh);
-    float ink = mix(0.7 + vFly * 0.9 + vHot * 0.9, 0.1 + pow(1.0 - vLum, 1.8) * 1.8 + vHot * 0.4, vPh);
-    gl_FragColor = vec4(clamp(mix(uInkB, uInkA, vPh) * m * uAlpha * vDim * ink * mix(4.0, 1.6, vPh) * mix(uLevel, uGain, vPh), 0.0, 1.0), 1.0);
+    m = mix(m, exp(-r * r * 9.0), vPh);
+    float ink = mix(0.7 + vFly * 0.9 + vHot * 0.9, pow(1.0 - vLum, 1.8) * 2.6 + vHot * 0.4, vPh);
+    gl_FragColor = vec4(clamp(mix(uInkB, uInkA, vPh) * m * uAlpha * vDim * ink * mix(4.0, 1.9 * uInkK, vPh) * mix(uLevel, uGain, vPh), 0.0, 1.0), 1.0);
     return;
   }
   vec3 c = mix(uColA, uColB, smoothstep(0.15, 0.9, vLum + vHot * 0.5));
@@ -94,7 +105,9 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number) {
     uE: { value: 1 }, uSwirl: { value: 1 }, uBLocal: { value: 0 }, uPR: { value: pr }, uTime: { value: 0 }, uAlpha: { value: 1 },
     uCam: { value: new Matrix4() }, uShift: { value: new Vector2() },
     uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") },
-    uInk: { value: 0 }, uInkA: { value: new Color(1, 0.95, 0.8) }, uInkB: { value: new Color(1, 0.5, 0) },
+    uInk: { value: 0 }, uInkA: { value: new Color(1, 0.98, 0.94) }, uInkB: { value: new Color(1, 0.88, 0.3) },
+    // how far a face point's twin sits from it, in the space the face is formed in (see intro.ts)
+    uJit: { value: 0 }, uInkK: { value: 1 },
     // reacting to the mouse (off by default), and a face among the points that turns (none by default)
     uStir: { value: 0 }, uNFace: { value: 0 }, uFaceRot: { value: new Matrix3() }, uPivot: { value: new Vector3() },
     uPhoto: { value: 0 }, uGain: { value: 1 }, uLevel: { value: 1 },
@@ -104,6 +117,12 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number) {
   const points = new Points(g, mat);
   points.frustumCulled = false;
   points.visible = false;
+  // the face's twins: the same points again, a little to one side, drawn only on the light ground (same uniforms)
+  const twinMat = new ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, defines: { TWIN: "" }, transparent: true, depthWrite: false });
+  const twin = new Points(g, twinMat);
+  twin.frustumCulled = false;
+  twin.visible = false;
+  points.add(twin);
 
   let current: Formation = { local: false, pts: new Float32Array(start) };
   let t0 = -1e9;
@@ -169,7 +188,7 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number) {
       uniforms.uShift.value.copy(shift);
     },
     /** light added on the dark scene, or ink laid on the light one */
-    setInk(on: boolean) { uniforms.uInk.value = on ? 1 : 0; inkBlend(mat, on); },
+    setInk(on: boolean) { uniforms.uInk.value = on ? 1 : 0; inkBlend(mat, on); inkBlend(twinMat, on); twin.visible = on; },
     uniforms,
   };
 }
