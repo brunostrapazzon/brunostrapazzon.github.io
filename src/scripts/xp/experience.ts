@@ -40,7 +40,7 @@ export async function start(root: HTMLElement) {
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); document.documentElement.classList.add("gl-lost"); });
   // reduced motion: the scene draws only until this time (set when the loop starts and on every input)
   let wakeUntil = 0;
-  canvas.addEventListener("webglcontextrestored", () => { document.documentElement.classList.remove("gl-lost"); wakeUntil = performance.now() + 3000; });
+  canvas.addEventListener("webglcontextrestored", () => { document.documentElement.classList.remove("gl-lost"); wakeUntil = performance.now() + 3000; redraw = 3; });
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
@@ -254,7 +254,8 @@ export async function start(root: HTMLElement) {
   const blur = document.createElement("div");
   blur.className = "xp-blur";
   blur.setAttribute("aria-hidden", "true");
-  document.body.append(blur);
+  // over the scene's canvas and under its text, so the end of the opening never goes out of focus as it leaves
+  canvas.after(blur);
   let blurO = -1;
 
   // ---------- pointing at a project in the list: the glass frosts over and the camera glides to its district ----------

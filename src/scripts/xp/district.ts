@@ -81,7 +81,7 @@ export async function start(root: HTMLElement) {
     hemi.groundColor.set(l ? 0x8c95ab : 0x0a0c14);
     hemi.intensity = l ? 1.5 : 1.1;
     bloom.enabled = !l;
-    skip = false;
+    skip = true; // the next frame draws, even when reading
     wakeUntil = performance.now() + 1000;
   }
 

@@ -103,7 +103,8 @@ function themeMaterial(m: Material, light: boolean) {
 
 /** every material under `root`, but objects marked `userData.keepTheme` (and what they hold) keep their colours */
 export function themeTree(root: Object3D, light: boolean) {
-  if (root.userData.keepTheme) return;
+  // (an instanced mesh coloured per instance keeps its white base, like a vertex-coloured one)
+  if (root.userData.keepTheme || (root as Object3D & { instanceColor?: unknown }).instanceColor) return;
   const m = (root as Object3D & { material?: Material | Material[] }).material;
   if (m) for (const x of Array.isArray(m) ? m : [m]) themeMaterial(x, light);
   for (const c of root.children) themeTree(c, light);

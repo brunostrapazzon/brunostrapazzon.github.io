@@ -221,6 +221,7 @@ export function buildRoads(all: Seg[]) {
 export function buildTraffic(segs: Seg[], count: number, r: () => number) {
   const geo = new BoxGeometry(0.34, 0.08, 0.16);
   const mesh = new InstancedMesh(geo, new MeshBasicMaterial({ toneMapped: false }), count);
+  mesh.userData.keepTheme = true; // white, tinted per car: setTheme picks the day colours itself
   const head = new Color(1.0, 1.05, 1.25), tail = new Color(1.5, 0.12, 0.1);
   // in daylight the cars are dark: navy one way, red the other
   const headDay = new Color("#1b2552"), tailDay = new Color("#c4261c");
