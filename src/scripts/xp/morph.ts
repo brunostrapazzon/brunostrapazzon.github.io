@@ -1,19 +1,18 @@
-// The hologram's own points, after they land on the board, become the page's information: each section's
-// title is spelled out by them, letter for letter, and they trace the frame of its panel before the content
-// appears. Between sections they come apart and fly to the next formation; before the contact they go back
-// to the board, where the face rebuilds from them.
+// Points that fly from one formation to another: the intro's large face and the name under it, made of the
+// hologram's points (see intro.ts), and their flight across to the hologram's place.
 //
-// Targets are either in world space (the board) or fixed to the camera (a formation on screen, which then
-// follows its heading as the page scrolls). The flight is a quadratic Bézier with a per-point delay.
+// Targets are either in world space or fixed to the camera (a formation on screen).
+// The flight is a quadratic Bézier with a per-point delay.
 import {
   AdditiveBlending, BufferAttribute, BufferGeometry, Color, MathUtils, Matrix3, Matrix4, PerspectiveCamera, Points,
   ShaderMaterial, Vector2, Vector3,
 } from "three";
 import { TRAIL, stirGlsl } from "./trail";
+import { inkBlend } from "./hologram";
 
 const vert = /* glsl */ `
 ${stirGlsl}
-uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uGain;
+uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uGain, uInk;
 uniform mat4 uCam;
 uniform mat3 uFaceRot;
 uniform vec3 uPivot;
@@ -47,26 +46,34 @@ void main() {
   // a face drawn as a photograph (uPhoto): once in place, its points are small and take their own tone
   vPh = isFace * e;
   float size = mix((1.1 + aLum * 1.3 + aRand.y * 0.6) * letter, 0.9 + aLum * 2.4, vPh);
-  gl_PointSize = min(size * (1.0 + fly * 0.7 + vHot * 0.7) * uPR * (9.0 / -mv.z), 48.0 * uPR);
+  // (as ink the photograph's points are wider and fainter, so they run together into tone instead of specks)
+  gl_PointSize = min(size * (1.0 + fly * 0.7 + vHot * 0.7) * (1.0 + uInk * vPh * 0.8) * uPR * (9.0 / -mv.z), 48.0 * uPR);
   vLum = aLum;
   vFly = fly;
   vDim = mix(1.0, aDim, e);
 }`;
 const frag = /* glsl */ `
-uniform vec3 uColA, uColB;
-uniform float uAlpha, uGain, uLevel;
+uniform vec3 uColA, uColB, uInkA, uInkB;
+uniform float uAlpha, uGain, uLevel, uInk;
 varying float vLum, vFly, vDim, vHot, vPh;
 void main() {
   float r = length(gl_PointCoord - 0.5);
   // as a photograph the points are soft, wide splats that run together into one lit surface
   float m = mix(smoothstep(0.5, 0.05, r), exp(-r * r * 18.0), vPh);
+  // on a light ground: ink that holds the light back instead of light added, as the hologram (see hologram.ts)
+  if (uInk > 0.5) {
+    m = mix(m, exp(-r * r * 7.0), vPh);
+    float ink = mix(0.7 + vFly * 0.9 + vHot * 0.9, 0.1 + pow(1.0 - vLum, 1.8) * 1.8 + vHot * 0.4, vPh);
+    gl_FragColor = vec4(clamp(mix(uInkB, uInkA, vPh) * m * uAlpha * vDim * ink * mix(4.0, 1.6, vPh) * mix(uLevel, uGain, vPh), 0.0, 1.0), 1.0);
+    return;
+  }
   vec3 c = mix(uColA, uColB, smoothstep(0.15, 0.9, vLum + vHot * 0.5));
   // as a photograph, shade follows the tone all the way down: dark hair, brows and eyes stay dark
   c *= mix(0.7 + vLum * 0.5 + vFly * 0.9 + vHot * 0.9, 0.03 + pow(vLum, 1.25) * 1.3 + vHot * 0.6, vPh);
   gl_FragColor = vec4(c * m * uAlpha * vDim * mix(uLevel, uGain, vPh), 1.0);
 }`;
 
-export interface Formation { local: boolean; pts: Float32Array; dim?: Float32Array; anchor?: HTMLElement; anchorTop?: number }
+export interface Formation { local: boolean; pts: Float32Array; dim?: Float32Array }
 
 export function buildMorph(start: Float32Array, lum: Float32Array, pr: number) {
   const n = start.length / 3;
@@ -87,6 +94,7 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number) {
     uE: { value: 1 }, uSwirl: { value: 1 }, uBLocal: { value: 0 }, uPR: { value: pr }, uTime: { value: 0 }, uAlpha: { value: 1 },
     uCam: { value: new Matrix4() }, uShift: { value: new Vector2() },
     uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") },
+    uInk: { value: 0 }, uInkA: { value: new Color(1, 0.95, 0.8) }, uInkB: { value: new Color(1, 0.5, 0) },
     // reacting to the mouse (off by default), and a face among the points that turns (none by default)
     uStir: { value: 0 }, uNFace: { value: 0 }, uFaceRot: { value: new Matrix3() }, uPivot: { value: new Vector3() },
     uPhoto: { value: 0 }, uGain: { value: 1 }, uLevel: { value: 1 },
@@ -160,6 +168,8 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number) {
       uniforms.uCam.value.copy(camera.matrixWorld);
       uniforms.uShift.value.copy(shift);
     },
+    /** light added on the dark scene, or ink laid on the light one */
+    setInk(on: boolean) { uniforms.uInk.value = on ? 1 : 0; inkBlend(mat, on); },
     uniforms,
   };
 }
@@ -224,58 +234,4 @@ export function sampleText(text: HTMLElement, n: number, camera: PerspectiveCame
     toLocal(org.left + (x + r()) / scale, org.top + (y + r()) / scale, pts, i * 3);
   }
   return pts;
-}
-
-/** Points that draw an element's text (letter by letter, where it sits on screen) and the frame of a box,
- *  as positions fixed to the camera at a given distance. */
-export function sampleFormation(text: HTMLElement, frame: HTMLElement | null, n: number, camera: PerspectiveCamera, dist = 10): Formation {
-  const ih = innerHeight;
-  const toLocal = screenToLocal(camera, dist);
-  const { ink, rect, org, scale } = inkOf(text);
-  const pts = new Float32Array(n * 3);
-  const dim = new Float32Array(n).fill(1);
-  // no more points than the letters can hold, or they blur into a blob of light
-  // one point per pixel of ink at most, so the letters keep their edges
-  const nText = Math.min(Math.floor(n * 0.62), Math.max(400, Math.round(ink.length * 0.85)));
-  const nFrame = frame ? Math.min(n - nText, 2600) : 0;
-  let s = 77;
-  const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  // shuffle the ink so each point takes a different pixel
-  for (let i = ink.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [ink[i], ink[j]] = [ink[j], ink[i]]; }
-  for (let i = 0; i < nText; i++) {
-    const [x, y] = ink.length ? ink[i % ink.length] : [rect.width / 2, rect.height / 2];
-    toLocal(org.left + (x + 0.5) / scale, org.top + (y + 0.5) / scale, pts, i * 3);
-    dim[i] = 1.15;   // the letters are the brightest part
-  }
-  if (frame) {
-    // the panel's outline, its corners rounded like the glass
-    const fr = frame.getBoundingClientRect(), rad = Math.min(28, fr.width / 4, fr.height / 4);
-    const perim = 2 * (fr.width + fr.height);
-    for (let i = 0; i < nFrame; i++) {
-      let t = r() * perim, x = 0, y = 0;
-      if (t < fr.width) { x = fr.left + t; y = fr.top; }
-      else if ((t -= fr.width) < fr.height) { x = fr.right; y = fr.top + t; }
-      else if ((t -= fr.height) < fr.width) { x = fr.right - t; y = fr.bottom; }
-      else { t -= fr.width; x = fr.left; y = fr.bottom - t; }
-      // pull the corners in so the outline follows the rounded edge
-      const cx = MathUtils.clamp(x, fr.left + rad, fr.right - rad), cy = MathUtils.clamp(y, fr.top + rad, fr.bottom - rad);
-      const dx = x - cx, dy = y - cy, dl = Math.hypot(dx, dy);
-      if (dl > rad) { x = cx + (dx / dl) * rad; y = cy + (dy / dl) * rad; }
-      toLocal(x, y, pts, (nText + i) * 3);
-    }
-  }
-  // the rest are faint rows of data inside the panel, the content it is about to show
-  const rest = n - nText - nFrame;
-  const box = (frame ?? text).getBoundingClientRect();
-  const left = box.left + 28, right = box.right - 28, top = rect.bottom + 28, bottom = Math.min(box.bottom - 24, top + ih * 1.2);
-  for (let i = 0; i < rest; i++) {
-    const k = (nText + nFrame + i) * 3;
-    if (bottom - top < 30) { toLocal(rect.left + r() * rect.width, rect.top + r() * rect.height, pts, k); dim[nText + nFrame + i] = 0.25; continue; }
-    const rows = Math.floor((bottom - top) / 22);
-    const row = Math.floor(r() * rows);
-    const len = 0.35 + 0.6 * ((row * 0.618) % 1);
-    toLocal(left + r() * (right - left) * len, top + row * 22, pts, k);
-    dim[nText + nFrame + i] = 0.22;
-  }
-  return { local: true, pts, dim, anchor: text, anchorTop: rect.top };
 }

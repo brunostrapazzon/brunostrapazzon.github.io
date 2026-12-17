@@ -15,7 +15,8 @@ import {
 } from "three";
 import { build } from "../objects";
 import { buildGround } from "./ground";
-import { addWindows, buildRoads, buildTraffic, onStreet, streetPlan, type Area } from "./city";
+import { DAY, addWindows, buildRoads, buildTraffic, onStreet, streetPlan, type Area } from "./city";
+import { themeTree } from "./theme";
 import { buildParts } from "./parts";
 import { BUILD, makeBuildable } from "./build";
 import { matsFor, type Models } from "./models";
@@ -81,6 +82,8 @@ export interface Board {
   setFogColor(c: Color): void;
   /** how much the arcs of light show (0..1): they read from above, and only get in the way from low down */
   setArcs(k: number): void;
+  /** the dark board or the light one (the projects' own objects and colours stay as they are) */
+  setTheme(light: boolean): void;
   tick(dt: number, t: number): void;
 }
 
@@ -153,7 +156,8 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   // ---------- the ground, the shadow catcher, and the silkscreen ----------
   const ground = buildGround(TOP, new Vector2(CX, CZ), new Vector2(W / 2, D / 2));
   group.add(ground.mesh);
-  const shade = new Mesh(new PlaneGeometry(W, D), new ShadowMaterial({ opacity: 0.55 }));
+  const shadeMat = new ShadowMaterial({ opacity: 0.55 });
+  const shade = new Mesh(new PlaneGeometry(W, D), shadeMat);
   shade.rotation.x = -Math.PI / 2;
   shade.position.set(CX, TOP + 0.008, CZ);
   shade.receiveShadow = true;
@@ -219,6 +223,8 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       rings.push({ mat, base: new Color(c.ring) });
       const ring = new Mesh(new BoxGeometry(c.w * 0.86, 0.04, c.d * 0.86), mat);
       ring.position.set(c.x, TOP + c.h + 0.02, c.z);
+      // the landmarks' colours are the projects' and the principles': they stay in both themes
+      ring.userData.keepTheme = true;
       const inner = new Mesh(new BoxGeometry(c.w * 0.78, 0.06, c.d * 0.78), bodyTop);
       inner.position.set(c.x, TOP + c.h + 0.04, c.z);
       group.add(ring, inner);
@@ -236,6 +242,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       obj.position.set(c.x, TOP + c.h + 1.5, c.z);
       obj.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).castShadow = true; });
       obj.userData.home = obj.position.clone();
+      obj.userData.keepTheme = true;
       obj.userData.spin = r() * 6;
       group.add(obj);
       objs.push(obj);
@@ -329,6 +336,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     return new QuadraticBezierCurve3(A, mid, Bp);
   });
   const arcMat = new LineBasicMaterial({ color: "#7f9aff", transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false });
+  let arcBase = 0.5, arcK = 1;
   const arcLines = curves.map((c) => new Line(new BufferGeometry().setFromPoints(c.getPoints(64)), arcMat));
   group.add(...arcLines);
   const NA = curves.length * 4;
@@ -388,8 +396,20 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     },
     setFog(density) { ground.uniforms.uFog.value = density; roads.uniforms.uFog.value = density; },
     setFogColor(c) { ground.uniforms.uFogColor.value.copy(c); roads.uniforms.uFogColor.value.copy(c); },
+    setTheme(light) {
+      themeTree(group, light);
+      ground.setTheme(light);
+      roads.setTheme(light);
+      traffic.setTheme(light);
+      DAY.value = light ? 1 : 0;
+      // shadows on a pale board are a soft grey, not a black
+      shadeMat.opacity = light ? 0.3 : 0.55;
+      arcBase = light ? 0.75 : 0.5;
+      arcMat.opacity = arcBase * arcK;
+    },
     setArcs(k) {
-      arcMat.opacity = 0.5 * k;
+      arcK = k;
+      arcMat.opacity = arcBase * k;
       const on = k > 0.01;
       arcDots.visible = on;
       for (const l of arcLines) l.visible = on;

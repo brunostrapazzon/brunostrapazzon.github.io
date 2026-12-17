@@ -2,6 +2,7 @@
 // scattered vias and a bright line along the border, so from above it reads as one printed circuit board.
 // Around it is the floor of the case, dark and plain, fading into the fog.
 import { BoxGeometry, Color, Group, Mesh, MeshBasicMaterial, PlaneGeometry, ShaderMaterial, Vector2 } from "three";
+import { EXPOSURE, shown } from "./theme";
 
 const vert = /* glsl */ `
 varying vec3 vW;
@@ -13,7 +14,7 @@ void main() {
 
 const frag = /* glsl */ `
 uniform float uFog;
-uniform vec3 uFogColor, uBase, uTrace, uHot;
+uniform vec3 uFogColor, uBase, uTrace, uHot, uGrid;
 uniform vec2 uCenter, uHalf;
 varying vec3 vW;
 
@@ -26,7 +27,7 @@ void main() {
   vec3 col = uBase;
   // a fine grid, one unit
   vec2 gf = abs(fract(p + 0.5) - 0.5);
-  col += vec3(0.010, 0.014, 0.030) * max(line(gf.x, 0.004), line(gf.y, 0.004));
+  col += uGrid * max(line(gf.x, 0.004), line(gf.y, 0.004));
   // vias scattered over the board: small rings
   vec2 c = floor(p / 1.5), l = p - (c + 0.5) * 1.5;
   float via = step(h21(c + 2.7), 0.05) * line(length(l) - 0.1, 0.03);
@@ -45,7 +46,7 @@ void main() {
 export function buildGround(y: number, center: Vector2, half: Vector2) {
   const uniforms = {
     uFog: { value: 0.02 }, uFogColor: { value: new Color("#06080f") }, uBase: { value: new Color("#0b1020") },
-    uTrace: { value: new Color("#22398f") }, uHot: { value: new Color("#4d72ff") },
+    uTrace: { value: new Color("#22398f") }, uHot: { value: new Color("#4d72ff") }, uGrid: { value: new Color(0.010, 0.014, 0.030) },
     uCenter: { value: center }, uHalf: { value: half },
   };
   const group = new Group();
@@ -65,5 +66,16 @@ export function buildGround(y: number, center: Vector2, half: Vector2) {
   side.userData.buildGlow = 0.4;
   floor.userData.noBuild = true;
   group.add(top, side, floor);
-  return { mesh: group, uniforms };
+  // the light board: pale solder mask, its grid a shade darker, the vias and the plated edge in the page's blue
+  const light = { base: shown("#d3d9e6", EXPOSURE), trace: shown("#93a6dc", EXPOSURE), hot: new Color("#3d63ff").multiplyScalar(0.8) };
+  const darkCols = { base: uniforms.uBase.value.clone(), trace: uniforms.uTrace.value.clone(), hot: uniforms.uHot.value.clone(), grid: uniforms.uGrid.value.clone() };
+  return {
+    mesh: group, uniforms,
+    setTheme(on: boolean) {
+      uniforms.uBase.value.copy(on ? light.base : darkCols.base);
+      uniforms.uTrace.value.copy(on ? light.trace : darkCols.trace);
+      uniforms.uHot.value.copy(on ? light.hot : darkCols.hot);
+      if (on) uniforms.uGrid.value.copy(light.base).multiplyScalar(-0.07); else uniforms.uGrid.value.copy(darkCols.grid);
+    },
+  };
 }

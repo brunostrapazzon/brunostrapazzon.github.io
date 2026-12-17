@@ -22,14 +22,33 @@ const homeIndex = `${t.home}#${lang === "pt" ? "projetos" : "projects"}`;
 const onBoard = boardProjects.some((q) => q.slug === p.slug);
 const app = appOf[p.slug] && !p.demo ? appOf[p.slug] : null;
 const poster = onBoard ? `/xp/district-${p.slug}` : `/generated/covers/${p.slug}`;
+// the district's still has a version for each theme (the scene is drawn in the page's theme)
+const posterLight = onBoard ? `/xp/district-${p.slug}-light` : poster;
 const stage = JSON.stringify([{ kind: p.object, color: p.color, slug: p.slug, href: path, title: x.title }]);
 ---
 <Base lang={lang} title={`${x.title} · Bruno Strapazzon`} description={x.summary} path={path} altPath={altPath} ogImage={`/generated/og/${p.slug}-${lang}.png`} ogAlt={`${x.title}: ${x.headline}`}>
-  <link slot="head" rel="preload" as="image" type="image/webp" imagesrcset={`${poster}-800.webp 800w, ${poster}-1600.webp 1600w`} imagesizes={onBoard ? "100vw" : "(min-width: 1440px) 1320px, 94vw"} fetchpriority="high" />
+  {onBoard ? (
+    <>
+      <link slot="head" rel="preload" as="image" type="image/webp" media="(prefers-color-scheme: dark)" imagesrcset={`${poster}-800.webp 800w, ${poster}-1600.webp 1600w`} imagesizes="100vw" fetchpriority="high" />
+      <link slot="head" rel="preload" as="image" type="image/webp" media="(prefers-color-scheme: light)" imagesrcset={`${posterLight}-800.webp 800w, ${posterLight}-1600.webp 1600w`} imagesizes="100vw" fetchpriority="high" />
+    </>
+  ) : (
+    <link slot="head" rel="preload" as="image" type="image/webp" imagesrcset={`${poster}-800.webp 800w, ${poster}-1600.webp 1600w`} imagesizes="(min-width: 1440px) 1320px, 94vw" fetchpriority="high" />
+  )}
   <article class={onBoard ? "has-scene" : undefined} style={`--pc:${p.color};--po:${p.onColor}`}>
     {onBoard && (
       <div class="p-scene" data-districts={JSON.stringify(districts(lang))} data-marks={JSON.stringify(landmarks(lang))} data-slug={p.slug} aria-hidden="true">
-        <img class="p-poster" src={`${poster}-1600.webp`} srcset={`${poster}-800.webp 800w, ${poster}-1600.webp 1600w`} sizes="100vw" alt="" width="1600" height="900" fetchpriority="high" />
+        <img class="p-poster" src={`${poster}-1600.webp`} srcset={`${poster}-800.webp 800w, ${poster}-1600.webp 1600w`} sizes="100vw" alt="" width="1600" height="900" fetchpriority="high" data-light={`${posterLight}-800.webp 800w, ${posterLight}-1600.webp 1600w`} />
+        <script is:inline>
+          // the still in the page's theme (the header's choice, or the system's), and again if it changes
+          (function () {
+            var img = document.currentScript.previousElementSibling, r = document.documentElement, dark = img.getAttribute("srcset"), q = matchMedia("(prefers-color-scheme: dark)");
+            var set = function () { var t = r.getAttribute("data-theme"); var l = t ? t === "light" : !q.matches; var s = l ? img.getAttribute("data-light") : dark; if (img.getAttribute("srcset") !== s) img.setAttribute("srcset", s); };
+            set();
+            new MutationObserver(set).observe(r, { attributes: true, attributeFilter: ["data-theme"] });
+            q.addEventListener("change", set);
+          })();
+        </script>
         <canvas class="p-gl"></canvas>
       </div>
     )}
@@ -121,7 +140,7 @@ const stage = JSON.stringify([{ kind: p.object, color: p.color, slug: p.slug, hr
   <script>
     // the district scene starts at the first sign of a person, or a few seconds after load
     const root = document.querySelector<HTMLElement>(".p-scene");
-    // while the scene's opening is under the header, the header takes its dark colours
+    // while the scene's opening is under the header, the header is see-through over it
     const hero = document.querySelector<HTMLElement>(".has-scene .p-hero");
     if (hero && "IntersectionObserver" in window) new IntersectionObserver((es) => document.documentElement.classList.toggle("on-xp", es[0].isIntersecting), { rootMargin: "-64px 0px 0px 0px" }).observe(hero);
     if (root) {

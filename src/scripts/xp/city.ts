@@ -7,6 +7,7 @@ import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Mesh, MeshBasicMaterial, Object3D,
   ShaderMaterial, Vector3, type MeshToonMaterial,
 } from "three";
+import { EXPOSURE, shown } from "./theme";
 
 export const ROAD_W = 2.2;
 export interface Seg { a: Vector3; b: Vector3; len: number; along: "x" | "z"; bus?: boolean }
@@ -121,7 +122,7 @@ void main() {
   float dist = length(vW - cameraPosition);
   float near = 1.0 - 0.92 * smoothstep(55.0, 140.0, dist);
   vec3 col = uAsphalt;
-  col = mix(col, mix(uCurb, uLit, lit) * near, curb * mix(0.3, 1.0, near));
+  col = mix(col, mix(uCurb, uLit, lit), curb * mix(0.3, 1.0, near) * near);
   col += uLane * dash * (0.32 + lit * 0.5) * near;
   float f = 1.0 - exp(-pow(uFog * dist, 2.0));
   gl_FragColor = vec4(mix(col, uFogColor, f), 1.0);
@@ -153,9 +154,9 @@ void main() {
   float dist = length(vW - cameraPosition);
   float near = 1.0 - 0.92 * smoothstep(55.0, 140.0, dist);
   vec3 col = uAsphalt;
-  col = mix(col, mix(uCurb, uLit, lit) * 0.55 * near, ring);
+  col = mix(col, mix(uCurb, uLit, lit) * 0.55, ring * near);
   col = mix(col, vec3(0.006, 0.008, 0.016), hole);
-  col = mix(col, mix(uCurb, uLit, lit) * near, curb * mix(0.3, 1.0, near));
+  col = mix(col, mix(uCurb, uLit, lit), curb * mix(0.3, 1.0, near) * near);
   float f = 1.0 - exp(-pow(uFog * dist, 2.0));
   gl_FragColor = vec4(mix(col, uFogColor, f), 1.0);
 }`;
@@ -203,7 +204,17 @@ export function buildRoads(all: Seg[]) {
   crossings.frustumCulled = false;
   mesh.userData.buildGlow = crossings.userData.buildGlow = 0.3;
   mesh.add(crossings);
-  return { mesh, uniforms };
+  // daylight: pale grey asphalt a shade under the board, kerbs in the page's blue, white lines, an amber avenue
+  const dark = Object.fromEntries(Object.entries(uniforms).map(([k, u]) => [k, u.value instanceof Color ? u.value.clone() : null]));
+  const light: Record<string, Color> = {
+    uAsphalt: shown("#c4ccdc", EXPOSURE), uCurb: new Color("#3d63ff"), uLane: new Color(0.5, 0.52, 0.58), uLit: new Color("#e8920c"),
+  };
+  return {
+    mesh, uniforms,
+    setTheme(on: boolean) {
+      for (const k of Object.keys(light)) (uniforms[k as keyof typeof uniforms].value as Color).copy(on ? light[k] : dark[k]!);
+    },
+  };
 }
 
 // ---------------------------------------------------------------- traffic: points of light on the traces
@@ -211,6 +222,8 @@ export function buildTraffic(segs: Seg[], count: number, r: () => number) {
   const geo = new BoxGeometry(0.34, 0.08, 0.16);
   const mesh = new InstancedMesh(geo, new MeshBasicMaterial({ toneMapped: false }), count);
   const head = new Color(1.0, 1.05, 1.25), tail = new Color(1.5, 0.12, 0.1);
+  // in daylight the cars are dark: navy one way, red the other
+  const headDay = new Color("#1b2552"), tailDay = new Color("#c4261c");
   const total = segs.reduce((s, x) => s + x.len, 0);
   const pick = () => { let t = r() * total, i = 0; while (i < segs.length - 1 && t > segs[i].len) { t -= segs[i].len; i++; } return i; };
   const cars = Array.from({ length: count }, (_, i) => {
@@ -235,13 +248,19 @@ export function buildTraffic(segs: Seg[], count: number, r: () => number) {
     }
     mesh.instanceMatrix.needsUpdate = true;
   }
-  return { mesh, tick };
+  function setTheme(on: boolean) {
+    cars.forEach((c, i) => mesh.setColorAt(i, c.lane > 0 ? (on ? headDay : head) : (on ? tailDay : tail)));
+    mesh.instanceColor!.needsUpdate = true;
+  }
+  return { mesh, tick, setTheme };
 }
 
 /** Lit windows on the sides of every chip body, sized in world units so tall and short buildings match. */
+export const DAY = { value: 0 };
 export function addWindows(mat: MeshToonMaterial, groundY: number) {
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uGround = { value: groundY };
+    sh.uniforms.uDay = DAY;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vCityW; varying vec3 vCityN;")
       .replace("#include <project_vertex>", `#include <project_vertex>
@@ -252,7 +271,7 @@ export function addWindows(mat: MeshToonMaterial, groundY: number) {
         #endif
         vCityN = objectNormal;`);
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uGround; varying vec3 vCityW; varying vec3 vCityN;")
+      .replace("#include <common>", "#include <common>\nuniform float uGround, uDay; varying vec3 vCityW; varying vec3 vCityN;")
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         if (abs(vCityN.y) < 0.5) {
           vec2 q = vec2(abs(vCityN.x) > 0.5 ? vCityW.z : vCityW.x, vCityW.y - uGround);
@@ -261,7 +280,9 @@ export function addWindows(mat: MeshToonMaterial, groundY: number) {
           float h = fract(sin(dot(cell + floor(vCityW.xz * 0.37) * 7.0, vec2(12.9898, 78.233))) * 43758.5453);
           float lit = step(0.84, h) * step(0.14, q.y);
           vec3 wc = mix(vec3(1.0, 0.7, 0.4), vec3(0.55, 0.72, 1.0), step(0.55, fract(h * 7.13)));
-          totalEmissiveRadiance += wc * win * lit * 0.6;
+          // by day the windows are panes of glass a shade darker than the walls, none of them lit
+          diffuseColor.rgb *= 1.0 - 0.32 * win * uDay;
+          totalEmissiveRadiance += wc * win * lit * 0.6 * (1.0 - uDay);
         }`);
   };
   mat.needsUpdate = true;

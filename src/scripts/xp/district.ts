@@ -1,7 +1,8 @@
 import { reduced } from "../motion";
 // A project page as a scene: the endless board fills the screen behind the page, starting close on
 // this project's district. As the page scrolls, the camera circles the district and rises, so the
-// rest of the board opens up around it; the text scrolls over in glass panels.
+// rest of the board opens up around it; the text scrolls over in glass panels. Like the home page, it follows
+// the page's theme, live.
 import {
   ACESFilmicToneMapping, Color, DirectionalLight, FogExp2, HemisphereLight, MathUtils, PCFShadowMap,
   PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
@@ -12,7 +13,8 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { loadModels } from "./models";
 import { BOARD_Y, buildBoard, type District } from "./board";
-import { buildSky, HORIZON } from "./sky";
+import { buildSky } from "./sky";
+import { EXPOSURE, onTheme, sceneColors } from "./theme";
 
 /** hands the main thread back to the browser between the heavy steps of building the scene */
 const pause = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -31,17 +33,19 @@ export async function start(root: HTMLElement) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = EXPOSURE;
   renderer.shadowMap.enabled = !small;
   renderer.shadowMap.type = PCFShadowMap;
 
   const scene = new Scene();
-  scene.background = new Color("#06080f");
-  scene.fog = new FogExp2(HORIZON.clone(), 0.024);
+  const bg = new Color();
+  scene.background = bg;
+  scene.fog = new FogExp2(new Color(), 0.024);
   const sky = buildSky();
   scene.add(sky.mesh);
   const camera = new PerspectiveCamera(36, 1, 0.3, 420);
-  scene.add(new HemisphereLight(0x9fb4ff, 0x0a0c14, 1.1));
+  const hemi = new HemisphereLight(0x9fb4ff, 0x0a0c14, 1.1);
+  scene.add(hemi);
   const sun = new DirectionalLight(0xffffff, 2.6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -55,7 +59,6 @@ export async function start(root: HTMLElement) {
   await pause();
   const board = buildBoard(districts, JSON.parse(root.dataset.marks!), await models, { lite: small });
   board.setFog(0.024);
-  board.setFogColor(HORIZON);
   scene.add(board.group);
   sun.target.position.set(d.x, BOARD_Y, d.z);
   sun.position.set(d.x + 12, BOARD_Y + 29, d.z + 10);
@@ -66,6 +69,22 @@ export async function start(root: HTMLElement) {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
+  // the theme: as on the home page (see experience.ts)
+  function setTheme(l: boolean) {
+    const c = sceneColors(l);
+    bg.copy(c.bg);
+    (scene.fog as FogExp2).color.copy(c.horizon);
+    board.setFogColor(c.horizon);
+    sky.setTheme(l);
+    board.setTheme(l);
+    hemi.color.set(l ? 0xf2f5ff : 0x9fb4ff);
+    hemi.groundColor.set(l ? 0x8c95ab : 0x0a0c14);
+    hemi.intensity = l ? 1.5 : 1.1;
+    bloom.enabled = !l;
+    skip = false;
+    wakeUntil = performance.now() + 1000;
+  }
+
   const look = new Vector2(), lookTo = new Vector2();
   if (!reduce) addEventListener("pointermove", (e) => { if (Number.isFinite(e.clientX)) lookTo.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, { passive: true });
   let target = 0, prog = 0, lastScroll = performance.now();
@@ -74,7 +93,7 @@ export async function start(root: HTMLElement) {
   readScroll();
   prog = target;
 
-  let offX = 0, offY = 0;
+  let offX = 0, offY = 0, skip = false;
   function resize() {
     const w = innerWidth, h = innerHeight;
     renderer.setSize(w, h, false);
@@ -91,7 +110,8 @@ export async function start(root: HTMLElement) {
   resize();
 
   const pos = new Vector3(), aim = new Vector3();
-  let last = performance.now(), skip = false;
+  let last = performance.now();
+  setTheme(onTheme(setTheme));
   const t0 = last;
   function frame(now: number) {
     requestAnimationFrame(frame);

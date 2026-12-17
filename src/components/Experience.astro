@@ -62,7 +62,7 @@ const s = lang === "pt"
 </section>
 
 <script>
-  // While the opening is under the header, the header (and the dock) switch to its dark colours.
+  // While the opening is under the header, the header is see-through over it (and the dock is hidden on phones).
   const xp = document.querySelector<HTMLElement>(".xp");
   if (xp && "IntersectionObserver" in window) {
     new IntersectionObserver((es) => document.documentElement.classList.toggle("on-xp", es[0].isIntersecting), { rootMargin: "-64px 0px 0px 0px" }).observe(xp);
@@ -73,7 +73,10 @@ const s = lang === "pt"
     const img = new Image();
     // phones get the small file: it is a soft placeholder, and decoding the large one costs time on slow CPUs
     const big = screen.width > 600 && (devicePixelRatio > 1.3 || screen.height > 800);
-    img.src = big ? "/xp/face-poster-820.webp" : "/xp/face-poster-420.webp";
+    // in the page's theme: light points on the dark scene, or dark ones on the light scene
+    const t = document.documentElement.dataset.theme;
+    const light = t ? t === "light" : !matchMedia("(prefers-color-scheme: dark)").matches;
+    img.src = `/xp/face-poster${light ? "-light" : ""}-${big ? 820 : 420}.webp`;
     img.decode().then(() => {
       poster.width = img.naturalWidth; poster.height = img.naturalHeight;
       poster.getContext("2d")?.drawImage(img, 0, 0);

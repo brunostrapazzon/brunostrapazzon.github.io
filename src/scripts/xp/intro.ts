@@ -144,6 +144,7 @@ export function buildIntro(o: {
   const v = new Vector3(), still = new Vector2(), yaw = new Matrix4(), pitch = new Matrix4();
   return {
     points: m.points,
+    setInk: m.setInk,
     /** the layout changed (the window was resized): the formation is drawn again */
     relayout() { relayout = true; },
     /** `look`: where the mouse is (-1..1 across and down the screen), already smoothed */

@@ -2,7 +2,10 @@
 // traces of the board, which forms where they land. The points that leave first (the bottom of the bust)
 // land closest to the centre, the last ones (the top of the head) at the board's edge, so the board grows
 // outwards behind them. All motion runs in the vertex shader.
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, Points, ShaderMaterial, Vector2, Vector3 } from "three";
+import {
+  AddEquation, AdditiveBlending, BufferAttribute, BufferGeometry, Color, CustomBlending, OneFactor, OneMinusSrcColorFactor, Points, ShaderMaterial,
+  Vector2, Vector3, ZeroFactor,
+} from "three";
 import { BUILD, buildGlsl } from "./build";
 import { TRAIL, stirGlsl } from "./trail";
 
@@ -10,7 +13,7 @@ const vert = /* glsl */ `
 ${buildGlsl}
 ${stirGlsl}
 float flight(vec3 b) { return 0.22 + 0.13 * clamp(max(abs(b.x), abs(b.z)) / 84., 0., 1.); }
-uniform float uTime, uIntro, uFall, uPR, uScale, uVis, uStir, uPhoto, uGain;
+uniform float uTime, uIntro, uFall, uPR, uScale, uVis, uStir, uPhoto, uGain, uInk;
 uniform vec2 uLook;
 uniform vec3 uFacePos;
 attribute vec3 aScatter, aBoard;
@@ -54,7 +57,8 @@ void main(){
   // a face drawn as a photograph (uPhoto): small points, each in its own tone, until they fall
   vPh = uPhoto * (1. - e);
   float size = mix(0.9 + aLum * 1.9 + aRand.y * 0.6, 0.9 + aLum * 2.4, vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
-  gl_PointSize = min(size * (1. + st.z * 0.7) * uPR * (9. / -mv.z), 48. * uPR);
+  // (as ink the photograph's points are wider and fainter, so they run together into tone instead of specks)
+  gl_PointSize = min(size * (1. + st.z * 0.7) * (1. + uInk * vPh * 0.8) * uPR * (9. / -mv.z), 48. * uPR);
 
   vLum = aLum;
   vLand = e;
@@ -74,19 +78,41 @@ void main(){
 }`;
 
 const frag = /* glsl */ `
-uniform vec3 uColA, uColB;
-uniform float uTime, uGain, uLevel;
+uniform vec3 uColA, uColB, uInkA, uInkB;
+uniform float uTime, uGain, uLevel, uInk;
 varying float vLum, vAlpha, vScan, vLand, vPh;
 void main(){
   float r = length(gl_PointCoord - .5);
   // as a photograph the points are soft, wide splats that run together into one lit surface
   float m = mix(smoothstep(.5, .05, r), exp(-r * r * 18.), vPh);
+  // on a light ground (uInk) the points are ink: each takes away a share of the light behind it (the blending
+  // multiplies by 1 − this colour), so together they darken the paper as together they light the dark scene up.
+  // uInkA/B say how much of each channel the ink holds back: navy as a photograph, blue falling. As a photograph
+  // the dark parts (hair, brows, eyes) take the most, the light skin a wash
+  if (uInk > .5) {
+    m = mix(m, exp(-r * r * 7.), vPh);
+    float ink = mix(.55 + vScan * .9, .1 + pow(1. - vLum, 1.8) * 1.8 + vScan * .3, vPh);
+    gl_FragColor = vec4(clamp(mix(uInkB, uInkA, vPh) * m * vAlpha * ink * mix(3., 1.6, vPh) * mix(uLevel, uGain, vPh), 0., 1.), 1.);
+    return;
+  }
   vec3 c = mix(uColA, uColB, smoothstep(.15, .9, vLum));
   // as a photograph, shade follows the tone all the way down: dark hair, brows and eyes stay dark
   c *= mix(.55 + vScan * 1.8 + vLum * .45, .03 + pow(vLum, 1.25) * 1.3 + vScan * 1.2, vPh);
   // uLevel: how bright each point is otherwise (falling, on the board), lower when there are many
   gl_FragColor = vec4(c * m * vAlpha * mix(uLevel, uGain, vPh), 1.);
 }`;
+
+/** light adds up (the dark theme); ink holds light back (the light theme): dst × (1 − src) */
+export function inkBlend(mat: ShaderMaterial, on: boolean) {
+  mat.blending = on ? CustomBlending : AdditiveBlending;
+  mat.blendEquation = AddEquation;
+  mat.blendSrc = ZeroFactor;
+  mat.blendDst = OneMinusSrcColorFactor;
+  // (the alpha stays as it is: the canvas is see-through where its alpha is 0)
+  mat.blendEquationAlpha = AddEquation;
+  mat.blendSrcAlpha = ZeroFactor;
+  mat.blendDstAlpha = OneFactor;
+}
 
 export interface Hologram {
   points: Points;
@@ -98,6 +124,8 @@ export interface Hologram {
   model: Float32Array;
   /** how many of them are the photo's (the first ones); the rest are the sides and back of the head */
   front: number;
+  /** light added on the dark scene, or ink laid on the light one */
+  setInk(on: boolean): void;
 }
 
 /** the shader's law: when each point leaves the face, from its height and its random delay */
@@ -168,6 +196,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     uTime: { value: 0 }, uVis: { value: 1 }, uIntro: { value: 0 }, uFall: { value: 0 }, uPR: { value: Math.min(devicePixelRatio, 2) },
     uScale: { value: scale }, uLook: { value: new Vector2() }, uFacePos: { value: facePos },
     uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") },
+    uInk: { value: 0 }, uInkA: { value: new Color(1, 0.95, 0.8) }, uInkB: { value: new Color(1, 0.5, 0) },
   };
   const mat = new ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending });
   const points = new Points(g, mat);
@@ -177,6 +206,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     uniforms,
     model: pos,
     front,
+    setInk(on) { uniforms.uInk.value = on ? 1 : 0; inkBlend(mat, on); },
     update({ time, intro, fall, look }) {
       uniforms.uTime.value = time; uniforms.uIntro.value = intro; uniforms.uFall.value = fall;
       (uniforms.uLook.value as Vector2).copy(look);

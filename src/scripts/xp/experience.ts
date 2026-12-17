@@ -2,10 +2,11 @@ import { reduced } from "../motion";
 // The home page as one continuous scene. The face hologram falls apart into points, and the motherboard
 // forms where they land, from the centre out; the camera rises to see the whole board from above, then comes
 // down into it, where the board reads as a city, and flies over the district of each project with a page.
-// It keeps going, section by section: a high view of the whole board for the project list (pointing at a
-// project there glides the camera to its district), three processors for "how I work", along a bus that
-// lights up with the timeline, and to a core chip where the face comes back together for contact.
-// Scroll drives everything; the camera follows Catmull-Rom curves through the stops.
+// For the sections that are read (the projects, how I work, the timeline, about) it holds a high view of the
+// whole board, out of focus behind the text (pointing at a project in the list glides the camera to its
+// district and brings it into focus); at the contact the board fades away and the face comes back together.
+// Scroll drives everything; the camera follows Catmull-Rom curves through the stops. The scene follows the
+// page's theme, live: the night board, or a pale one in daylight.
 import {
   ACESFilmicToneMapping, CatmullRomCurve3, Raycaster, Color, DirectionalLight, FogExp2, HemisphereLight, MathUtils, PCFShadowMap,
   PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
@@ -18,10 +19,10 @@ import { loadModels } from "./models";
 import { BOARD, BOARD_Y, ZONES, buildBoard, type District, type Landmarks } from "./board";
 import { BUILD, BUILD_DONE } from "./build";
 import { buildHologram } from "./hologram";
-import { buildMorph, sampleFormation, type Formation } from "./morph";
 import { buildIntro } from "./intro";
 import { fadeTrail, followPointer } from "./trail";
-import { buildSky, HORIZON } from "./sky";
+import { buildSky } from "./sky";
+import { EXPOSURE, onTheme, sceneColors } from "./theme";
 
 interface Stop { y: number; pos: Vector3; look: Vector3 }
 /** hands the main thread back to the browser between the heavy steps of building the scene */
@@ -43,11 +44,12 @@ export async function start(root: HTMLElement) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = EXPOSURE;
   renderer.shadowMap.enabled = !small;
   renderer.shadowMap.type = PCFShadowMap;
 
-  const bg = new Color("#06080f");
+  // the background and the haze at the horizon, set by the theme (see setTheme)
+  const bg = new Color(), haze = new Color();
   const scene = new Scene();
   scene.background = bg;
   scene.fog = new FogExp2(bg, 0.02);
@@ -55,7 +57,8 @@ export async function start(root: HTMLElement) {
   scene.add(sky.mesh);
   const camera = new PerspectiveCamera(38, 1, 0.3, 420);
 
-  scene.add(new HemisphereLight(0x9fb4ff, 0x0a0c14, 1.1));
+  const hemi = new HemisphereLight(0x9fb4ff, 0x0a0c14, 1.1);
+  scene.add(hemi);
   const sun = new DirectionalLight(0xffffff, 2.6);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -87,18 +90,13 @@ export async function start(root: HTMLElement) {
   const LEVEL = Math.min(1, Math.sqrt(19000 / holo.front));
   holo.uniforms.uLevel.value = LEVEL;
 
-  // ---------- the hologram's points become the page's information ----------
-  // (the face's points only: the back of the head stays with the hologram, the information and the intro are
-  // made of the photo's points as before)
-  const boardPts = (holo.points.geometry.getAttribute("aBoard").array as Float32Array).subarray(0, holo.front * 3);
+  // ---------- the intro: the face, large, and the name, made of points; the page opens from it at the first scroll ----------
+  // (the face's points only: the back of the head stays with the hologram)
   const lumArr = (holo.points.geometry.getAttribute("aLum").array as Float32Array).subarray(0, holo.front);
   const faceModel = holo.model.subarray(0, holo.front * 3);
-  const morph = reduce ? null : buildMorph(boardPts, lumArr, Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1));
-  if (morph) { morph.uniforms.uLevel.value = LEVEL; scene.add(morph.points); }
-  // the intro: the face, large, and the name, made of points; the page opens from it at the first scroll
   const introName = root.querySelector<HTMLElement>(".xp-intro-name");
   let introSeq: ReturnType<typeof buildIntro> | null = null;
-  if (morph && introName && document.documentElement.classList.contains("intro")) {
+  if (!reduce && introName && document.documentElement.classList.contains("intro")) {
     const face = new Float32Array(faceModel.length);
     for (let i = 0; i < face.length; i += 3) {
       face[i] = FACE.x + faceModel[i] * FACE_SCALE; face[i + 1] = FACE.y + faceModel[i + 1] * FACE_SCALE; face[i + 2] = FACE.z + faceModel[i + 2] * FACE_SCALE;
@@ -111,12 +109,6 @@ export async function start(root: HTMLElement) {
   // and its points react to where the mouse passes
   if (!reduce) followPointer();
   await pause();
-  const onBoardFormation: Formation = { local: false, pts: boardPts };
-  const order = ["projects", "principles", "path", "about"] as const;
-  type Part = (typeof order)[number] | "board";
-  let active: Part = "board";
-  const shift = new Vector2();
-  let morphAlpha = 1;
 
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
@@ -156,11 +148,9 @@ export async function start(root: HTMLElement) {
   // ---------- the stops after the opening, anchored to the sections ----------
   const story = (name: string) => document.querySelector<HTMLElement>(`[data-story="${name}"]`);
   const sections = { projects: story("projects"), principles: story("principles"), path: story("path"), about: story("about"), contact: story("contact") };
-  // keyboard users reaching a section before its points arrive see it at once
-  Object.values(sections).forEach((el) => el?.addEventListener("focusin", () => el.classList.add("formed")));
   let stops: Stop[] = [];
   let posCurve: CatmullRomCurve3, lookCurve: CatmullRomCurve3;
-  let xpTop = 0, xpRange = 1, pathA = 0, pathB = 1, prinA = 0, prinB = 1, contactA = 0, contactB = 1;
+  let xpTop = 0, xpRange = 1, pathA = 0, pathB = 1, prinA = 0, prinB = 1, contactA = 0, contactB = 1, readA = 0, readB = 1;
   const top = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
   function layout() {
     const ih = innerHeight;
@@ -169,27 +159,19 @@ export async function start(root: HTMLElement) {
     const s: Stop[] = xpKeys.map((k) => ({ y: xpTop + k.p * xpRange, pos: k.pos, look: k.look }));
     const add = (y: number, pos: Vector3, look: Vector3) => s.push({ y, pos, look });
     const { projects, principles, path, about, contact } = sections;
-    if (projects) {
-      const t = top(projects), h = projects.offsetHeight;
-      add(t - ih * 0.1, V(0, B + 30, 26), V(0, B, -4));
-      add(t + h - ih * 0.7, V(-8, B + 24, 4), V(-2, B, -18));
+    // the sections that are read: one still, high view of the whole board (the overview's, framed for the
+    // screen in resize), held from the project list to the end of "about"
+    const read = [projects, principles, path, about].filter((el): el is HTMLElement => !!el);
+    if (read.length) {
+      const first = read[0], last = read[read.length - 1];
+      readA = top(first) - ih * 0.1;
+      readB = top(last) + last.offsetHeight - ih * 0.5;
+      add(readA, overview[0].pos, overview[0].look);
+      add(Math.max(readA + 1, readB), overview[0].pos, overview[0].look);
     }
-    if (principles) {
-      const t = top(principles), h = principles.offsetHeight;
-      prinA = t - ih * 0.4; prinB = t + h - ih * 0.5;
-      add(prinA, V(0, B + 9, -12), V(0, B + 1.5, -30));
-      add(prinB, V(4, B + 6.5, -17), V(0, B + 1.6, -30));
-    }
-    if (path) {
-      const t = top(path), h = path.offsetHeight;
-      pathA = t - ih * 0.35; pathB = t + h - ih * 0.55;
-      add(pathA, V(-38, B + 5.5, -38), V(-29, B + 0.6, -50));
-      add(pathB, V(38, B + 5.5, -38), V(29, B + 0.6, -50));
-    }
-    if (about) {
-      const t = top(about);
-      add(t - ih * 0.3, V(0, B + 18, -38), V(0, B, -62));
-    }
+    // the processors and the timeline's milestones still light up as their sections are read
+    if (principles) { const t = top(principles); prinA = t - ih * 0.4; prinB = t + principles.offsetHeight - ih * 0.5; }
+    if (path) { const t = top(path); pathA = t - ih * 0.35; pathB = t + path.offsetHeight - ih * 0.55; }
     if (contact) {
       const t = top(contact);
       contactA = t - ih * 1.1; contactB = t - ih * 0.25;
@@ -202,8 +184,6 @@ export async function start(root: HTMLElement) {
     posCurve = new CatmullRomCurve3(s.map((x) => x.pos), false, "centripetal");
     lookCurve = new CatmullRomCurve3(s.map((x) => x.look), false, "centripetal");
   }
-
-  const rebuildDim = (yy: number) => 0.6 * MathUtils.smoothstep(yy, contactA, contactB);
 
   // smootherstep blended with linear: eases into each stop without stopping dead between them
   const ease = (t: number) => MathUtils.lerp(t, t * t * t * (t * (t * 6 - 15) + 10), 0.7);
@@ -268,6 +248,15 @@ export async function start(root: HTMLElement) {
   // coming back with the browser's back button restores this page as it was left: lift the veil
   addEventListener("pageshow", () => { veil.classList.remove("on"); dive = null; });
 
+  // ---------- reading: the board out of focus behind the text ----------
+  // one layer over the scene, its blur fixed: only its opacity changes, from the projects to the end of "about"
+  // (the gaps between the sections included)
+  const blur = document.createElement("div");
+  blur.className = "xp-blur";
+  blur.setAttribute("aria-hidden", "true");
+  document.body.append(blur);
+  let blurO = -1;
+
   // ---------- pointing at a project in the list: the glass frosts over and the camera glides to its district ----------
   // a short wait before each move, so sweeping the pointer across the list does not drag the camera along
   let listSlug: string | null = null, listTimer = 0;
@@ -275,7 +264,7 @@ export async function start(root: HTMLElement) {
   const aimAt = (slug: string | null, wait: number) => {
     clearTimeout(listTimer);
     listTimer = window.setTimeout(() => {
-      listSlug = slug && sections.projects?.classList.contains("formed") ? slug : null;
+      listSlug = slug;
       document.documentElement.classList.toggle("list-focus", !!listSlug);
     }, wait);
   };
@@ -300,8 +289,11 @@ export async function start(root: HTMLElement) {
   if (!reduce) addEventListener("pointermove", (e) => { if (Number.isFinite(e.clientX)) lookTo.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, { passive: true });
 
   let offX = 0, offY = 0, listOffX = 0;
+  // frames to draw even when nothing seems to move (after a theme change or a resize, under the blur too)
+  let redraw = 0;
   function resize() {
     const w = innerWidth, h = innerHeight;
+    redraw = 3;
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
     bloom.resolution.set(small ? w / 2 : w, small ? h / 2 : h);
@@ -349,6 +341,24 @@ export async function start(root: HTMLElement) {
     else bloom.enabled = false;
     return true;
   }
+
+  // ---------- the theme: the night board, or the pale one in daylight ----------
+  function setTheme(l: boolean) {
+    redraw = 3;
+    const c = sceneColors(l);
+    bg.copy(c.bg); haze.copy(c.horizon);
+    sky.setTheme(l);
+    board.setTheme(l);
+    holo.setInk(l);
+    introSeq?.setInk(l);
+    // daylight: a white sky over a pale ground; no glow (it would wash the pale board out)
+    hemi.color.set(l ? 0xf2f5ff : 0x9fb4ff);
+    hemi.groundColor.set(l ? 0x8c95ab : 0x0a0c14);
+    hemi.intensity = l ? 1.5 : 1.1;
+    bloom.enabled = !l && level < 2;
+    wakeUntil = performance.now() + 3000;
+  }
+  setTheme(onTheme(setTheme));
 
   let last = performance.now(), skip = false, introBusy = false;
   // reduced motion: nothing moves by itself, so the scene draws only for a few seconds after the visitor does
@@ -436,9 +446,11 @@ export async function start(root: HTMLElement) {
     // the arcs of light between the landmarks come in as the camera rises over the board: from low down,
     // during the fall, they would cut across the screen
     board.setArcs(reduce ? 1 : MathUtils.smoothstep(xp, 0.4, 0.5));
+    // at the contact the board fades into the background, leaving only the face as it comes back together
+    const faceOnly = MathUtils.smoothstep(rebuild, 0.05, 0.7);
     // before the first point lands there is no board at all: it is not drawn (nor its shadows), which keeps
-    // the intro and the face light to render
-    board.group.visible = BUILD.uBuildR.value > -BUILD.uBuildW.value + 0.01;
+    // the intro and the face light to render; nor once it has faded away for the contact
+    board.group.visible = BUILD.uBuildR.value > -BUILD.uBuildW.value + 0.01 && faceOnly < 0.999;
 
     // while the face is shown up close (the intro, the opening, the contact) the glow is softer, so the face
     // stays sharp enough to be recognised
@@ -448,12 +460,15 @@ export async function start(root: HTMLElement) {
     let fogD = MathUtils.lerp(0.02, 0.13, 1 - MathUtils.smoothstep(xp, 0.12, 0.32));
     // high above the board the fog thins out, so the whole board is seen clearly
     fogD = MathUtils.lerp(fogD, 0.3 / Math.max(above, 1), MathUtils.smoothstep(above, 30, 90));
+    // and at the contact it closes in completely: the board is gone, the face is alone on the background
+    fogD = MathUtils.lerp(fogD, 0.6, faceOnly);
     (scene.fog as FogExp2).density = fogD;
     board.setFog(fogD);
-    // the horizon glow comes up as the face falls; in the opening the background stays black behind the face
-    const glow = MathUtils.smoothstep(xp, 0.15, 0.4) * (1 - rebuildDim(y));
+    // the horizon glow comes up as the face falls; in the opening the background stays plain behind the face,
+    // and again at the contact
+    const glow = MathUtils.smoothstep(xp, 0.15, 0.4) * (1 - faceOnly);
     sky.uniforms.uGlow.value = glow;
-    (scene.fog as FogExp2).color.copy(bg).lerp(HORIZON, glow);
+    (scene.fog as FogExp2).color.copy(bg).lerp(haze, glow);
     board.setFogColor((scene.fog as FogExp2).color);
     sky.mesh.position.copy(camera.position);
     // shadows follow what the camera looks at
@@ -468,50 +483,23 @@ export async function start(root: HTMLElement) {
     board.setFocus(pr >= 0 && pr <= 1 ? Math.min(2, Math.floor(pr * 3)) : -1, 0.5 + 0.5 * Math.sin(time * 3));
     board.tick(reduce ? 0 : dt, reduce ? 0 : time);
 
-    // which formation the points should hold: the title of the section being read, or the board
-    if (morph) {
-      camera.updateMatrixWorld();
-      const ih = innerHeight;
-      let want: Part = "board";
-      for (const k of order) { const el = sections[k]; if (el && el.getBoundingClientRect().top < ih * 0.7) want = k; }
-      const atContact = !!sections.contact && sections.contact.getBoundingClientRect().top < ih * 1.9;
-      if (atContact) want = "board";
-      if (want !== active) {
-        active = want;
-        const el = want === "board" ? null : sections[want];
-        const title = el?.querySelector<HTMLElement>(".sec-title");
-        const f = el && title ? sampleFormation(title, el.querySelector<HTMLElement>(":scope > .wrap"), morph.n, camera) : onBoardFormation;
-        morph.to(f, time, camera.matrixWorld);
-        // the content does not wait for the points: it shows a moment after the section comes in
-        if (el) setTimeout(() => el.classList.add("formed"), 250);
-        // sections above the one being read count as read: their content stays shown
-        // at the contact, every section is above: even one scrolled past too fast to form
-        const idx = atContact ? order.length : order.indexOf(want as (typeof order)[number]);
-        order.forEach((k, i) => { if (i < idx) sections[k]?.classList.add("formed"); });
-      }
-      // a formation on screen follows its title as the page scrolls
-      shift.set(0, 0);
-      const f = morph.formation;
-      if (f.local && f.anchor) shift.y = -((f.anchor.getBoundingClientRect().top - f.anchorTop!) / ih) * 2 * 10 * Math.tan(MathUtils.degToRad(camera.fov / 2));
-      morph.update(time, camera, shift);
-      const pr = morph.progress(time);
-      const resting = active === "board" && pr >= 1;
-      morph.points.visible = !resting;
-      holo.uniforms.uVis.value = (resting ? 1 : 0) * (iv ? iv.holo : 1);
-      holo.points.visible = (holo.uniforms.uVis.value as number) > 0;
-      // the panel appears once the title is spelled out; then the points fade back behind the glass
-      const here = active !== "board" ? sections[active] : null;
-      // the spelled-out title holds for a moment on its own before the panel forms around it
-      if (here && morph.rested(time) > 0.7) here.classList.add("formed");
-      // the content no longer waits for the points; they dim behind it soon after they rest
-      const settled = !!here && here.classList.contains("formed") && morph.rested(time) > 0.5;
-      const fadeTo = settled ? 0.28 : 1;
-      morphAlpha += (fadeTo - morphAlpha) * (1 - Math.exp(-dt * (settled ? 1.6 : 6)));
-      morph.uniforms.uAlpha.value = morphAlpha;
+    holo.uniforms.uVis.value = iv ? iv.holo : 1;
+    holo.points.visible = (holo.uniforms.uVis.value as number) > 0;
+
+    // reading: the board out of focus from the projects to "about"; a project pointed at in the list comes into focus
+    const blurIn = MathUtils.smoothstep(y, readA - innerHeight * 0.85, readA - innerHeight * 0.1);
+    // (it clears as the board fades away for the contact, so the face comes back sharp)
+    const blurOut = 1 - MathUtils.smoothstep(y, contactA + innerHeight * 0.15, contactA + innerHeight * 0.55);
+    const bo = Math.min(blurIn, blurOut) * (1 - listW);
+    if (Math.abs(bo - blurO) > 0.002) {
+      blurO = bo;
+      blur.style.opacity = bo.toFixed(3);
+      blur.style.visibility = bo < 0.005 ? "hidden" : "visible";
     }
     // which district is under the pointer: its ring lights up and the cursor says it can be opened
+    // (only where the board is seen in focus: not behind the reading, nor at the contact)
     let over: string | null = null;
-    if (pointer && !dive) {
+    if (pointer && !dive && bo < 0.5 && faceOnly <= 0) {
       ndc.set((pointer.x / innerWidth) * 2 - 1, -(pointer.y / innerHeight) * 2 + 1);
       ray.setFromCamera(ndc, camera);
       const hit = ray.intersectObjects(openable.map((p) => p.target), false)[0];
@@ -535,6 +523,9 @@ export async function start(root: HTMLElement) {
       const o = 1 - MathUtils.smoothstep(Math.abs(xp - p.key), 0.05 * panelFit, 0.07 * panelFit);
       setVis(p.el, o, (1 - o) * 16);
     }
+    // a board fully out of focus behind still text does not need drawing: the last frame stays under the blur
+    if (redraw > 0) redraw--;
+    else if (bo > 0.995 && idle && !introBusy) return;
     composer.render();
   }
   // the intro samples the name's letters: their font must be in
@@ -546,7 +537,6 @@ export async function start(root: HTMLElement) {
   await pause();
   composer.render();
   await pause();
-  if (morph) document.documentElement.classList.add("morph-live");
   // reduced motion: a short opening with the still face; the rest of the page cuts between views
   if (reduce) root.classList.add("xp-short");
   // the opening grows tall once it is live; anyone already further down keeps their place
