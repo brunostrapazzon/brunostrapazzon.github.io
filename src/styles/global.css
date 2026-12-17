@@ -842,15 +842,15 @@ html.gl-lost .xp-poster.on { opacity: 0.85; }
 }
 html[data-motion="reduce"] .row-thumb img { transition: none; }
 
-/* principles on the home page: dark cards marked by their colour on the top edge, no glow */
+/* principles on the home page: the section is already a panel over the scene, so they are columns under a rule in their colour, not cards */
 main:has(> .xp) .principle {
-  --tone: color-mix(in srgb, var(--pc) 72%, #ffffff);
-  background: color-mix(in srgb, var(--pc) 10%, #0b1020);
-  color: #eef1f8; border: 1px solid color-mix(in srgb, var(--pc) 34%, transparent); border-top: 3px solid var(--pc);
+  min-height: 0; padding: clamp(18px, 1.8vw, 24px) 0 0; border-radius: 0; background: none; overflow: visible;
+  color: var(--ink); border-top: 3px solid var(--pc);
 }
-main:has(> .xp) .principle h3 { color: #fff; }
-main:has(> .xp) .principle p { color: #c3cae0; }
-main:has(> .xp) .principle a { color: var(--tone); }
+main:has(> .xp) .principle p { color: var(--ink-2); }
+/* the link keeps the text colour (yellow would not read on the light panel); its underline carries the card's colour */
+main:has(> .xp) .principle a { color: var(--ink); background-image: linear-gradient(var(--pc), var(--pc)); background-size: 100% 2px; }
+@media (hover: hover) { main:has(> .xp) .principle a:hover { background-size: 0% 2px; } }
 
 /* the footer closes the scene in dark glass instead of a solid band */
 body:has(.xp) .site-footer, body:has(.has-scene) .site-footer { background: rgb(9 13 28 / 0.86); backdrop-filter: blur(12px); border-top: 1px solid rgb(255 255 255 / 0.08); color: #c3cae0; }
