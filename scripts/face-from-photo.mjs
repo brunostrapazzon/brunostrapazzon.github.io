@@ -8,7 +8,7 @@
 //
 //   node scripts/face-from-photo.mjs photo.jpg [--grid 5] [--depth depth.bin | --scan head.obj --rotate-y deg --align cx,cy,sx,sy]
 //        [--face x,y,rx,ry] [--nose x,y] [--chin row] [--crop top,bottom] [--height 3.12] [--fade 0]
-//        [--mask person.png] [--save-mask out.png] [--facing 0.55] [--jitter 0]
+//        [--mask person.png] [--save-mask out.png] [--facing 0.55] [--jitter 0] [--shell head-full.obj]
 //
 // --grid      the spacing of the points, in photo pixels (default 5)
 // --depth     a depth map of the photo (scripts/depth-from-photo.mjs) that gives the depth and the outline;
@@ -29,6 +29,9 @@
 //          on the wall; --save-mask writes the outline found
 // --jitter how far each point strays from its place on the grid, as a share of a cell (0 keeps the halftone
 //          grid; about 0.9 scatters the points evenly with no rows or columns showing)
+// --shell  a whole head (the scan with its back and top rounded into a skull, shots/holograma/round_head.py), placed
+//          as --scan is: its sides and back, behind the photo, go to public/xp/face-back.bin, each point with the
+//          direction its surface faces (--shell-density: how many, against the photo's own, default 0.3)
 // --facing how much dimmer the surfaces turning away from the viewer are (default 0.55; lower for a scan's
 //          real depth, which turns much more of the face away than the cushion does)
 import { readFileSync, writeFileSync } from "node:fs";
@@ -142,6 +145,8 @@ const shaped = (x, y) => {
 // with a scan: its surface drawn into the photo's pixels (the nearest wins), trusted over the head and the
 // neck; the cushion takes over towards the outline and on the shoulders, where scan and photo part
 const Z = new Float32Array(W * H).fill(-1e9);
+// how the scan was placed (its middle and its turn), kept for the whole head of --shell
+let PLACE = null;
 if (SCAN) {
   const [cx, cy, sx, sy] = ALIGN;
   const V = [], F = [];
@@ -154,6 +159,7 @@ if (SCAN) {
   for (const p of V) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); }
   const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, c = Math.cos((ROT * Math.PI) / 180), sn = Math.sin((ROT * Math.PI) / 180);
   for (const p of V) { const X = p[0] - mx, Zz = p[2] - mz; p[0] = X * c + Zz * sn; p[2] = -X * sn + Zz * c; }
+  PLACE = { mx, mz, c, sn };
   for (const f of F) {
     const [A, B, Cc] = f.map((i) => [cx + sx * V[i][0], cy - sy * V[i][1], V[i][2] * sx]);
     const d = (B[1] - Cc[1]) * (A[0] - Cc[0]) + (Cc[0] - B[0]) * (A[1] - Cc[1]); if (!d) continue;
@@ -282,6 +288,66 @@ for (let row = 0; TOP + row * SY < BOTTOM; row++) {
     pts.push([JITTER ? xf : x, JITTER ? yf : y, smooth(x, y), lum]);
   }
 }
+// ---------- --shell: the sides and the back of the head ----------
+// The photo covers only the front of the head. A whole head (the same scan with its back and top rounded into a
+// skull in Blender, shots/holograma/round_head.py) is placed exactly as the scan was, its depth taken through the
+// same scale and easing as the front's, and its surface is sampled wherever it lies behind the photo's points.
+// Those points take the tone of the hair (the skin's lower down the neck), and each keeps the direction its
+// surface faces, so the hologram can hide the ones turned away from the camera: written to face-back.bin.
+const SHELL = arg("shell");
+const [SHELL_DENSITY] = opt("shell-density", [0.3]);
+const back = [];
+if (SHELL) {
+  if (!PLACE) { console.error("--shell needs --scan"); process.exit(1); }
+  const [cx, cy, sx, sy] = ALIGN, { mx, mz, c, sn } = PLACE;
+  const V = [], F = [];
+  for (const l of readFileSync(SHELL, "utf8").split("\n")) {
+    const p = l.trim().split(/\s+/);
+    if (p[0] === "v") V.push(p.slice(1, 4).map(Number));
+    else if (p[0] === "f") { const f = p.slice(1).map((t) => +t.split("/")[0] - 1); for (let i = 1; i < f.length - 1; i++) F.push([f[0], f[i], f[i + 1]]); }
+  }
+  // to the photo's pixels, depth in pixels too, eased like the front's (smooth())
+  const P = V.map((p) => {
+    const X = p[0] - mx, Zz = p[2] - mz;
+    const x = X * c + Zz * sn, z = -X * sn + Zz * c;
+    return [cx + sx * x, cy - sy * p[1], dMean + 0.75 * (z * sx + off - dMean)];
+  });
+  let hx = 0, hy = 0, hz = 0; for (const p of P) { hx += p[0]; hy += p[1]; hz += p[2]; } hx /= P.length; hy /= P.length; hz /= P.length;
+  // the tones: the hair's, from the front points above the brows; the skin's, from the cheeks
+  const mean = (f) => { let a = 0, n = 0; for (const p of pts) if (f(p)) { a += p[3]; n++; } return n ? a / n : 0.3; };
+  const HAIR = mean((p) => p[1] < FY - FRY * 0.85), SKIN = mean((p) => Math.abs(p[0] - FX) < FRX * 0.6 && Math.abs(p[1] - FY) < FRY * 0.3);
+  const cell = GRID * SY, MARGIN = GRID * 2.2;
+  let kept = 0;
+  for (const [i, j, k] of F) {
+    const A = P[i], B = P[j], C = P[k];
+    const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const area = Math.hypot(...n) / 2; if (!area) continue;
+    // outward: away from the middle of the head
+    const m = [(A[0] + B[0] + C[0]) / 3 - hx, (A[1] + B[1] + C[1]) / 3 - hy, (A[2] + B[2] + C[2]) / 3 - hz];
+    if (n[0] * m[0] + n[1] * m[1] + n[2] * m[2] < 0) { n[0] = -n[0]; n[1] = -n[1]; n[2] = -n[2]; }
+    const nl = Math.hypot(...n);
+    let want = (area / cell) * SHELL_DENSITY;
+    while (want > 0) {
+      if (want < 1 && rand() + 0.5 > want) break;
+      want--;
+      let a = rand() + 0.5, b = rand() + 0.5; if (a + b > 1) { a = 1 - a; b = 1 - b; }
+      const x = A[0] + a * u[0] + b * v[0], y = A[1] + a * u[1] + b * v[1], z = A[2] + a * u[2] + b * v[2];
+      if (y >= CHIN + 40) continue;
+      const xi = Math.round(x), yi = Math.round(y);
+      // in front of (or level with) the photo's own surface: the photo already draws it
+      if (xi >= 0 && xi < W && yi >= TOP && fg[yi * W + xi] && z > smooth(xi, yi) - MARGIN) continue;
+      // hair down to the nape, then the skin of the neck
+      const skin = ss(FY + FRY * 0.55, FY + FRY * 0.95, y);
+      const grain = 0.75 + 0.5 * (rand() + 0.5);
+      const lum = Math.min(1, (HAIR * (1 - skin) + SKIN * 0.8 * skin) * grain);
+      // the normal in the hologram's axes (y up, z towards the viewer; depth eased by 0.75)
+      back.push([x, y, z, lum, n[0] / nl, -n[1] / nl, n[2] / nl / 0.75]);
+      kept++;
+    }
+  }
+}
+
 // placed as the hologram expects: the head's top at 1.23, the crop --height tall, centred on the face, depth about
 // the head's middle (the hologram takes 0.45 off z)
 let yTop = Infinity; for (const p of pts) yTop = Math.min(yTop, p[1]);
@@ -296,3 +362,14 @@ pts.forEach(([x, y, z, l], i) => {
 });
 writeFileSync(join(ROOT, "public", "xp", "face.bin"), Buffer.from(qv.buffer));
 console.log(`${pts.length} points -> public/xp/face.bin`);
+if (SHELL) {
+  // face-back.bin: int16 x, y, z, brightness (as face.bin), then the surface's direction (x, y, z * 32767) and 0
+  const qb = new Int16Array(back.length * 8);
+  back.forEach(([x, y, z, l, nx, ny, nz], i) => {
+    const nn = Math.hypot(nx, ny, nz) || 1;
+    qb.set([Math.round((x - FX) * sc * 8000), Math.round((1.23 - (y - yTop) * sc) * 8000), Math.round(((z - zc) * sc + 0.45) * 8000),
+      Math.round(l * 32767), Math.round((nx / nn) * 32767), Math.round((ny / nn) * 32767), Math.round((nz / nn) * 32767), 0], i * 8);
+  });
+  writeFileSync(join(ROOT, "public", "xp", "face-back.bin"), Buffer.from(qb.buffer));
+  console.log(`${back.length} points -> public/xp/face-back.bin`);
+}

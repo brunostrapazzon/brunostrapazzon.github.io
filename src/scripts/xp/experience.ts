@@ -76,7 +76,7 @@ export async function start(root: HTMLElement) {
   const CORE_FACE = new Vector3(ZONES.core[0], B + 6.6, ZONES.core[1]);
   const facePos = FACE.clone();
   const FACE_SCALE = 1.36;
-  const holo = await buildHologram("/xp/face.bin", facePos, FACE_SCALE, (n) => board.sample(n), 1);
+  const holo = await buildHologram("/xp/face.bin", facePos, FACE_SCALE, (n) => board.sample(n), 1, "/xp/face-back.bin");
   scene.add(holo.points);
   // the points are drawn as a photograph too (each in its own tone), for the moments they are the face
   const FACE_GAIN = 0.7;
@@ -84,23 +84,26 @@ export async function start(root: HTMLElement) {
   // (the opening's face is further away and smaller than the intro's, so its points are drawn a little brighter)
   holo.uniforms.uGain.value = FACE_GAIN * 1.4;
   // and the same points, falling and on the board, as bright together as the old, sparser face's were
-  const LEVEL = Math.min(1, Math.sqrt(19000 / (holo.model.length / 3)));
+  const LEVEL = Math.min(1, Math.sqrt(19000 / holo.front));
   holo.uniforms.uLevel.value = LEVEL;
 
   // ---------- the hologram's points become the page's information ----------
-  const boardPts = holo.points.geometry.getAttribute("aBoard").array as Float32Array;
-  const lumArr = holo.points.geometry.getAttribute("aLum").array as Float32Array;
+  // (the face's points only: the back of the head stays with the hologram, the information and the intro are
+  // made of the photo's points as before)
+  const boardPts = (holo.points.geometry.getAttribute("aBoard").array as Float32Array).subarray(0, holo.front * 3);
+  const lumArr = (holo.points.geometry.getAttribute("aLum").array as Float32Array).subarray(0, holo.front);
+  const faceModel = holo.model.subarray(0, holo.front * 3);
   const morph = reduce ? null : buildMorph(boardPts, lumArr, Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1));
   if (morph) { morph.uniforms.uLevel.value = LEVEL; scene.add(morph.points); }
   // the intro: the face, large, and the name, made of points; the page opens from it at the first scroll
   const introName = root.querySelector<HTMLElement>(".xp-intro-name");
   let introSeq: ReturnType<typeof buildIntro> | null = null;
   if (morph && introName && document.documentElement.classList.contains("intro")) {
-    const face = new Float32Array(holo.model.length);
+    const face = new Float32Array(faceModel.length);
     for (let i = 0; i < face.length; i += 3) {
-      face[i] = FACE.x + holo.model[i] * FACE_SCALE; face[i + 1] = FACE.y + holo.model[i + 1] * FACE_SCALE; face[i + 2] = FACE.z + holo.model[i + 2] * FACE_SCALE;
+      face[i] = FACE.x + faceModel[i] * FACE_SCALE; face[i + 1] = FACE.y + faceModel[i + 1] * FACE_SCALE; face[i + 2] = FACE.z + faceModel[i + 2] * FACE_SCALE;
     }
-    introSeq = buildIntro({ model: holo.model, lum: lumArr, face, name: introName, nName: small ? 3000 : 6000, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
+    introSeq = buildIntro({ model: faceModel, lum: lumArr, face, name: introName, nName: small ? 3000 : 6000, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
     scene.add(introSeq.points);
   }
   // the hologram follows the pointer; after the intro, it starts to only gently

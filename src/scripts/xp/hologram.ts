@@ -16,13 +16,16 @@ uniform vec3 uFacePos;
 attribute vec3 aScatter, aBoard;
 attribute vec4 aRand;
 attribute float aLum;
+// the sides and back of the head: the direction the surface faces (zero for the photo's own points, always drawn)
+attribute vec3 aNrm;
 varying float vLum, vAlpha, vScan, vLand, vPh;
 mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
 mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
 void main(){
   vec3 f = position;
   // the face follows the pointer, a little: it keeps looking out at the visitor
-  f = rotY(uLook.x * 0.3) * rotX(-uLook.y * 0.16) * f;
+  mat3 look = rotY(uLook.x * 0.3) * rotX(-uLook.y * 0.16);
+  f = look * f;
   // (a faint drift; much fainter when the points draw the photograph, or its grid would blur)
   f += 0.01 * (1. - 0.85 * uPhoto) * vec3(sin(uTime*1.3 + aRand.z*40.), cos(uTime*1.1 + aRand.z*27.), sin(uTime*0.7 + aRand.z*9.));
   vec3 face = uFacePos + f * uScale;
@@ -60,6 +63,12 @@ void main(){
   vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * bust * uVis;
   // once the board around a landed point is built, the point sinks into it and stays as a faint spark
   vAlpha *= 1. - e * 0.7 * smoothstep(0.4, 1., buildK(aBoard.xz, 0.));
+  // a point on the back of the head shows only while its side of the head is turned to the camera, as it would on
+  // a solid head (the hologram is drawn without depth, so the back would otherwise lie over the face); falling, all show
+  if (dot(aNrm, aNrm) > 0.25) {
+    float facing = dot(normalize(mat3(modelViewMatrix) * (look * aNrm)), normalize(-mv.xyz));
+    vAlpha *= mix(smoothstep(0.1, 0.5, facing), 1., e);
+  }
   float band = mod(uTime * 0.55, 1.6) * 3.6 - 2.2;
   vScan = smoothstep(0.12, 0., abs(f.y - band)) * (1. - e) * (1. - 0.75 * vPh) + fly * 0.9 + st.z * 0.32;
 }`;
@@ -87,6 +96,8 @@ export interface Hologram {
   reach(fall: number): number;
   /** the face's own points (x, y, z per point), before it is placed and scaled */
   model: Float32Array;
+  /** how many of them are the photo's (the first ones); the rest are the sides and back of the head */
+  front: number;
 }
 
 /** the shader's law: when each point leaves the face, from its height and its random delay */
@@ -96,18 +107,34 @@ const flight = (x: number, z: number) => 0.22 + 0.13 * Math.min(1, Math.max(Math
 /** distance from the centre as the board's front measures it: a square, like the board's grid */
 const square = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z));
 
-export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, every = 1): Promise<Hologram> {
-  const buf = await fetch(url).then((r) => r.arrayBuffer());
+export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, every = 1, backUrl?: string): Promise<Hologram> {
+  const [buf, backBuf] = await Promise.all([
+    fetch(url).then((r) => r.arrayBuffer()),
+    // the back of the head is an extra: without it the face is drawn as before
+    backUrl ? fetch(backUrl).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : null,
+  ]);
   const all = new Int16Array(buf);
   // phones keep every second point
   const q = every === 1 ? all : all.filter((_, k) => Math.floor(k / 4) % every === 0);
-  const n = q.length / 4;
+  const front = q.length / 4;
+  // face-back.bin: x, y, z, brightness as face.bin, then the surface's direction and a 0
+  const ball = backBuf ? new Int16Array(backBuf) : new Int16Array(0);
+  const qb = every === 1 ? ball : ball.filter((_, k) => Math.floor(k / 8) % every === 0);
+  const n = front + qb.length / 8;
   const pos = new Float32Array(n * 3), lum = new Float32Array(n), scat = new Float32Array(n * 3), rnd = new Float32Array(n * 4);
+  const nrm = new Float32Array(n * 3);
   let s = 99;
   const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   for (let i = 0; i < n; i++) {
-    pos[i * 3] = q[i * 4] / 8000; pos[i * 3 + 1] = q[i * 4 + 1] / 8000; pos[i * 3 + 2] = q[i * 4 + 2] / 8000 - 0.45;
-    lum[i] = q[i * 4 + 3] / 32767;
+    if (i < front) {
+      pos[i * 3] = q[i * 4] / 8000; pos[i * 3 + 1] = q[i * 4 + 1] / 8000; pos[i * 3 + 2] = q[i * 4 + 2] / 8000 - 0.45;
+      lum[i] = q[i * 4 + 3] / 32767;
+    } else {
+      const j = (i - front) * 8;
+      pos[i * 3] = qb[j] / 8000; pos[i * 3 + 1] = qb[j + 1] / 8000; pos[i * 3 + 2] = qb[j + 2] / 8000 - 0.45;
+      lum[i] = qb[j + 3] / 32767;
+      nrm.set([qb[j + 4] / 32767, qb[j + 5] / 32767, qb[j + 6] / 32767], i * 3);
+    }
     const th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), rad = 7 + r() * 9;
     scat[i * 3] = facePos.x + Math.sin(ph) * Math.cos(th) * rad;
     scat[i * 3 + 1] = facePos.y + Math.cos(ph) * rad * 0.6;
@@ -117,6 +144,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(pos, 3));
   g.setAttribute("aLum", new BufferAttribute(lum, 1));
+  g.setAttribute("aNrm", new BufferAttribute(nrm, 3));
   g.setAttribute("aScatter", new BufferAttribute(scat, 3));
   g.setAttribute("aRand", new BufferAttribute(rnd, 4));
   // the first points to leave land nearest the centre: sort the landing spots by distance, the points by departure
@@ -147,6 +175,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     points,
     uniforms,
     model: pos,
+    front,
     update({ time, intro, fall, look }) {
       uniforms.uTime.value = time; uniforms.uIntro.value = intro; uniforms.uFall.value = fall;
       (uniforms.uLook.value as Vector2).copy(look);
