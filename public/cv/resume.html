@@ -2,107 +2,254 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<title>Bruno Strapazzon, résumé</title>
+<meta name="author" content="Bruno Strapazzon">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Bruno Trevizan Strapazzon · Resume · Automation and Applied AI</title>
-<meta name="author" content="Bruno Trevizan Strapazzon">
-<meta name="keywords" content="Automation, Artificial Intelligence, Applied AI, Python, Large Language Models, LLM, Groq, OpenAI, Ollama, pytest, CI/CD, GitHub Actions, Anomaly detection, TCP/IP networking">
-<link rel="stylesheet" href="curriculo.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* palette approved on 16 Dec 2026; tint and soft are the same teal, lighter */
+    --color-ink: #1A1D23;        /* texto principal */
+    --color-graphite: #4E5562;   /* datas, locais, tecnologias e ícones */
+    --color-rule: #D7DBE0;       /* fios neutros */
+    --color-paper: #FFFFFF;      /* fundo */
+    --color-brand: #0E6E80;      /* único destaque: nome, títulos, marcadores e números */
+    --color-brand-soft: #A8CDD5; /* fios das seções */
+    --color-brand-tint: #EAF3F5; /* faixa do cabeçalho */
+
+    --font-body: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", Consolas, monospace;
+    --size-body: 10pt;
+    --size-small: 9pt;
+    --size-mono: 9pt;
+    --size-section: 9pt;
+    --size-name: 26pt;
+
+    --space-1: 1mm;
+    --space-2: 2mm;
+    --space-3: 3.2mm;
+    --space-4: 3.5mm;
+  }
+
+  @page { size: A4; margin: 12mm 14mm; }
+
+  * { box-sizing: border-box; }
+  html { background: var(--color-paper); }
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: var(--size-body);
+    line-height: 1.3;
+    color: var(--color-ink);
+    background: var(--color-paper);
+    font-variant-numeric: tabular-nums;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* na tela, a folha aparece com a largura de um A4 */
+  @media screen {
+    body { max-width: calc(182mm + 8mm); margin: 12mm auto; padding: 0 4mm; }
+  }
+
+  a { color: inherit; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  p { margin: 0; }
+  p, li, dd { text-wrap: pretty; }
+
+  .icon {
+    width: 3.2mm; height: 3.2mm; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .icon.solid { fill: currentColor; stroke: none; }
+
+  /* cabeçalho: faixa clara, nome à esquerda, contatos à direita */
+  .masthead {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-4);
+    padding: 4mm 6mm;
+    background: var(--color-brand-tint);
+    border-left: 1.4mm solid var(--color-brand);
+  }
+  h1 {
+    margin: 0;
+    font-size: var(--size-name);
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    color: var(--color-brand);
+  }
+  .role { margin: var(--space-1) 0 0; font-size: 11pt; font-weight: 500; }
+  .meta {
+    display: flex; align-items: center; gap: 1.5mm;
+    margin: var(--space-1) 0 0; color: var(--color-graphite); font-size: var(--size-small);
+  }
+  .contact {
+    display: grid; gap: 0.7mm;
+    margin: 0; padding: 0; list-style: none;
+    font-family: var(--font-mono); font-size: var(--size-mono);
+  }
+  .contact a { display: flex; align-items: center; gap: 1.8mm; }
+  .contact .icon { color: var(--color-graphite); }
+
+  section { margin-top: var(--space-4); }
+  h2 {
+    margin: 0 0 var(--space-2);
+    padding-bottom: 0.8mm;
+    border-bottom: 0.75pt solid var(--color-brand-soft);
+    font-size: var(--size-section);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-brand);
+  }
+
+  .entry + .entry { margin-top: 2.6mm; }
+  .entry-head {
+    display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3);
+  }
+  .entry-title { margin: 0; font-size: 10.5pt; font-weight: 600; }
+  .entry-title span { font-size: var(--size-body); font-weight: 400; color: var(--color-graphite); }
+  .when { flex: none; font-family: var(--font-mono); font-size: var(--size-mono); color: var(--color-graphite); }
+  .sub { color: var(--color-graphite); }
+  .stack {
+    margin-top: 0.4mm;
+    font-family: var(--font-mono); font-size: var(--size-mono); color: var(--color-graphite);
+  }
+
+  ul.points { margin: 0.6mm 0 0; padding-left: 4mm; }
+  ul.points li { margin-top: 0.3mm; }
+  ul.points li::marker { color: var(--color-brand); }
+
+  /* o elemento ousado: os números que dá para conferir */
+  .num { color: var(--color-brand); font-weight: 600; }
+
+  dl.skills { display: grid; grid-template-columns: max-content 1fr; gap: 0.8mm var(--space-3); margin: 0; }
+  dl.skills dt { font-weight: 600; }
+  dl.skills dd { margin: 0; }
+</style>
 </head>
 <body>
-<header>
-  <h1>Bruno Trevizan Strapazzon</h1>
-  <p class="role">Automation and Applied AI · Python · Large Language Models (LLMs)</p>
-  <div class="stitch" aria-hidden="true"></div>
-  <p class="contact">Paraí, RS, Brazil (UTC−3) · Open to remote work · +55 54 99983-8415 · <a href="mailto:strapazzonbruno@gmail.com">strapazzonbruno@gmail.com</a></p>
-  <p class="contact"><a href="https://brunostrapazzon.github.io/en/">brunostrapazzon.github.io/en</a> · <a href="https://www.linkedin.com/in/brunostrapazzon">linkedin.com/in/brunostrapazzon</a> · <a href="https://github.com/brunostrapazzon">github.com/brunostrapazzon</a></p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+  <symbol id="i-linkedin" viewBox="0 0 24 24"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.82-.26.82-.57l-.01-2.04c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .32.21.69.82.57A12 12 0 0 0 12 .3"/></symbol>
+</svg>
+
+<header class="masthead">
+  <div>
+    <h1>Bruno Strapazzon</h1>
+    <p class="role">Python automation and applied AI, intern or junior</p>
+    <p class="meta"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Paraí, Brazil. Remote, or hybrid in Porto Alegre. Available now.</p>
+  </div>
+  <ul class="contact">
+    <li><a href="tel:+5554999838415"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>+55 54 99983-8415</a></li>
+    <li><a href="mailto:strapazzonbruno@gmail.com"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>strapazzonbruno@gmail.com</a></li>
+    <li><a href="https://www.linkedin.com/in/brunostrapazzon"><svg class="icon solid" aria-hidden="true"><use href="#i-linkedin"/></svg>linkedin.com/in/brunostrapazzon</a></li>
+    <li><a href="https://github.com/brunostrapazzon"><svg class="icon solid" aria-hidden="true"><use href="#i-github"/></svg>github.com/brunostrapazzon</a></li>
+    <li><a href="https://brunostrapazzon.github.io/en/"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>brunostrapazzon.github.io</a></li>
+  </ul>
 </header>
 
 <section>
   <h2>Summary</h2>
-  <p class="summary">Computer Science student at FIAP, Brazil (scholarship through ENEM, the national university entrance exam), with 3 years of IT support and networking experience, looking for a first remote internship or junior role in automation or applied AI. I build Python systems whose AI you can check: deterministic rules and tests where a model could be wrong, metrics to know when it is right. I built <strong>NetDoctor</strong> from the support tickets I handle (279 automated tests, CI/CD, integration with Groq, OpenAI and Ollama) and worked on <strong>Citizen Assist AI</strong>, evaluated on 30 test questions (86.7% accuracy). English B2 (TOEFL ITP).</p>
-</section>
-
-<section class="skills">
-  <h2>Skills</h2>
-  <ul>
-    <li><strong>AI and data:</strong> Large Language Model (LLM) API integration (Groq, OpenAI, Ollama) · LLM output validation with fallback · evaluation with metrics (accuracy, coverage, abstention) · anomaly detection (Isolation Forest)</li>
-    <li><strong>Development and automation:</strong> Python · automated testing (pytest) · Git and GitHub · CI/CD (GitHub Actions) · PyInstaller · Streamlit · Windows command automation (netsh, ping, ipconfig)</li>
-    <li><strong>Algorithms and data structures:</strong> graphs and Dijkstra · inverted index · heap · trie · queue and stack · linear regression</li>
-    <li><strong>Infrastructure and support:</strong> TCP/IP networking · DHCP · DNS · Wi-Fi · routers · Windows · customer support</li>
-  </ul>
+  <p>Computer Science student at FIAP and IT assistant since 2023. I build automations and AI tools in Python and back the code with automated tests. Anything that has to give the same answer every time lives in rules and tested code, and metrics show when the AI gets it right.</p>
 </section>
 
 <section>
-  <h2>Projects</h2>
-  <div class="item">
-    <h3>NetDoctor <span class="what">· network diagnosis with verifiable AI</span></h3>
-    <p class="meta">Personal project · 2026 · <a href="https://github.com/brunostrapazzon/NetDoctor">github.com/brunostrapazzon/NetDoctor</a></p>
-    <ul>
-      <li>Automated the triage of “my internet isn’t working” tickets: a Windows app that tests the connection in about 10 seconds and explains the cause in plain Portuguese, with a client report and a technical report for support staff.</li>
-      <li>Diagnosis by <strong>deterministic rules</strong> with 10 possible outcomes; the language model (Groq, OpenAI or local Ollama) only rewrites the explanation and never decides.</li>
-      <li><strong>Validated AI output</strong> (format, 1 to 3 actions, length limit), with automatic fallback to built-in offline text on error, timeout or invalid response.</li>
-      <li><strong>Privacy enforced by tests:</strong> the AI receives only a closed list of fields; network name, IPs and MAC never leave the machine.</li>
-      <li><strong>279 automated tests</strong> on real Windows output in Portuguese and English; a GitHub Actions CI/CD pipeline tests, builds the executable (PyInstaller) and publishes the release.</li>
-    </ul>
-  </div>
-  <div class="item">
-    <h3>Citizen Assist AI <span class="what">· an assistant that abstains instead of guessing</span></h3>
-    <p class="meta">FIAP Global Solution · 2026 · team of 3 · <a href="https://github.com/brunostrapazzon/CITIZEN-ASSIST-AI">github.com/brunostrapazzon/CITIZEN-ASSIST-AI</a></p>
-    <ul>
-      <li>Guides citizens on public services using only official sources, in pure Python and offline: inverted-index search with typo correction, related topics through a graph and paths between topics with Dijkstra.</li>
-      <li>Automated evaluation on 30 test questions: <strong>86.7% accuracy</strong>, <strong>87.5% correct abstention</strong> when the knowledge base has no answer, 0 technical failures and 0.08 ms per query.</li>
-      <li>The evaluation exposed confidently wrong answers in the first version; the second learned to abstain or offer options with a low-confidence warning.</li>
-    </ul>
-  </div>
-  <div class="item">
-    <h3>EV ChargeOps <span class="what">· metering and billing for electric car charging</span></h3>
-    <p class="meta">Enterprise Challenge GoodWe + FIAP · 2026 · team of 3</p>
-    <ul>
-      <li>Prototype that reads the charger over Modbus, links each session to a unit by RFID and uses <strong>anomaly detection (Isolation Forest)</strong> to block suspicious readings before billing. In tests with simulated data, it blocked all 12 problem sessions without blocking any normal one.</li>
-    </ul>
-  </div>
-  <div class="item">
-    <h3>Other academic projects <span class="what">· FIAP · 2026</span></h3>
-    <ul>
-      <li><strong>ARES-VII Monitoring</strong> (team of 3): telemetry from a simulated Mars mission, alert prioritization with a queue and a stack, and energy reserve forecasting with a hand-written linear regression, in pure Python.</li>
-      <li><strong>SCIC Aurora Siger:</strong> latency analysis, forecasting, alert prioritization with a heap and prefix search with a trie.</li>
-    </ul>
-  </div>
+  <h2>Skills</h2>
+  <dl class="skills">
+    <dt>AI and data</dt><dd>LLM APIs (Anthropic, Groq, OpenAI, Ollama), tool calling, MCP, evals, scikit-learn, SQL</dd>
+    <dt>Engineering</dt><dd>Python, pytest, mypy, ruff, FastAPI, SQLAlchemy, Git, GitHub Actions, Docker, PyInstaller</dd>
+    <dt>Infrastructure</dt><dd>TCP/IP networking, DHCP, DNS, Wi-Fi, Windows</dd>
+    <dt>Languages</dt><dd>Portuguese (native), English B2 (TOEFL ITP, 2024)</dd>
+  </dl>
 </section>
 
 <section>
   <h2>Experience</h2>
-  <div class="item">
-    <h3>IT Assistant <span class="what">· AC Informática</span></h3>
-    <p class="meta">Paraí, RS, Brazil · Oct. 2023 – present · formal employment since Feb. 2024</p>
-    <p class="note">Local representative of an internet provider that also offers network infrastructure and technical support.</p>
-    <ul>
-      <li>Technical support and networking for the provider’s clients: <strong>about 100 clients served</strong> and <strong>20 networks configured</strong> in businesses, homes and condominiums.</li>
-      <li>Diagnosed connection tickets, separating Wi-Fi, router or DNS faults from provider outages.</li>
-      <li>Maintained laptops, computers and printers; managed clients’ internal networks.</li>
-      <li>Turned the most common ticket triage into NetDoctor, which automates it.</li>
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">IT Assistant <span>· AC Informática, Paraí, Brazil</span></h3>
+      <span class="when">Oct 2023 – present</span>
+    </div>
+    <p class="sub">Authorized agent for an internet service provider.</p>
+    <ul class="points">
+      <li>Supported <span class="num">more than 100 customers</span>, set up <span class="num">20 networks</span> and maintain computers and printers.</li>
+      <li>Spotted the most common problem in support tickets and built NetDoctor to automate the triage. I use it on my own in my support work.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Projects</h2>
+
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">NetDoctor <span>· personal project, 2026</span></h3>
+      <a class="when" href="https://github.com/brunostrapazzon/NetDoctor">github.com/brunostrapazzon/NetDoctor</a>
+    </div>
+    <p class="sub">Windows network diagnosis in <span class="num">about 10 seconds</span>.</p>
+    <p class="stack">Python · pytest · PyInstaller · GitHub Actions · Groq / OpenAI / Ollama</p>
+    <ul class="points">
+      <li>Fixed rules decide the cause, and the AI only rewrites the explanation. Its output is validated, with a default text if it fails. Tests make sure the network name, IPs and MAC never leave the computer.</li>
+      <li><span class="num">279 tests</span>. GitHub Actions runs them, builds the executable and publishes each release.</li>
+    </ul>
+  </div>
+
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">finbot <span>· personal project, 2026</span></h3>
+      <a class="when" href="https://github.com/brunostrapazzon/finbot">github.com/brunostrapazzon/finbot</a>
+    </div>
+    <p class="sub">Personal finance assistant on Telegram, with an API and an MCP server.</p>
+    <p class="stack">Python · FastAPI · SQLAlchemy · MCP · Claude / Groq / Ollama · PostgreSQL</p>
+    <ul class="points">
+      <li>The AI picks the tool (tool calling), but every number comes from tested SQL. Each amount in the reply is checked, and the text is thrown away if one doesn't match.</li>
+      <li>The first eval found a real bug. After the fix, accuracy went from <span class="num">29% to 93%</span> (13 of 14) on a local model.</li>
+      <li>For unusual-spending detection, a simple rule scored <span class="num">98% F1</span> against 93% for an Isolation Forest. CI fails if that number drops, and the suite of <span class="num">496 tests</span> runs on SQLite and PostgreSQL.</li>
+    </ul>
+  </div>
+
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">Citizen Assist AI <span>· FIAP Global Solution, team of 3, 2026</span></h3>
+      <a class="when" href="https://github.com/brunostrapazzon/CITIZEN-ASSIST-AI">github.com/brunostrapazzon/CITIZEN-ASSIST-AI</a>
+    </div>
+    <p class="sub">Public-services assistant with no language model, built to decline rather than guess.</p>
+    <p class="stack">Pure Python · inverted index · typo correction · topic graph · Dijkstra</p>
+    <ul class="points">
+      <li>On 30 test questions: <span class="num">86.7% accuracy</span> and <span class="num">87.5% correct refusals</span> when the answer wasn't in the data.</li>
+    </ul>
+  </div>
+
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">EV ChargeOps <span>· GoodWe + FIAP Enterprise Challenge, team of 3</span></h3>
+      <span class="when">2026</span>
+    </div>
+    <p class="sub">Splits the EV charging bill in apartment buildings, with anomaly detection.</p>
+    <p class="stack">Python · Modbus · RFID · Isolation Forest</p>
+    <ul class="points">
+      <li>In tests with simulated data, it blocked all <span class="num">12 faulty sessions</span> without blocking a single normal one.</li>
     </ul>
   </div>
 </section>
 
 <section>
   <h2>Education</h2>
-  <div class="item">
-    <h3>Bachelor’s in Computer Science <span class="what">· FIAP (online)</span></h3>
-    <p class="meta">2026 – 2029 (expected) · ENEM scholarship</p>
-    <p class="note">Team projects from the course: Citizen Assist AI (Global Solution), EV ChargeOps (Enterprise Challenge with GoodWe), ARES-VII and SCIC Aurora Siger.</p>
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">BSc in Computer Science <span>· FIAP (online)</span></h3>
+      <span class="when">Feb 2026 – Dec 2029 (expected)</span>
+    </div>
+    <p>Scholarship through ENEM, Brazil's national exam. <span class="num">Weighted average 9.6/10</span> in the first year. Bronze medals at OBMEP, the Brazilian Math Olympiad, in 2023 and 2025.</p>
   </div>
 </section>
 
-<section class="skills">
-  <h2>Certifications, languages and awards</h2>
-  <ul>
-    <li><strong>Certifications:</strong> Programming Logic (FIAP, 2026) · Communication (FIAP, 2026) · Getting Started in Programming (Alura, 2026)</li>
-    <li><strong>Languages:</strong> Portuguese (native) · English B2 (TOEFL ITP, 2024)</li>
-    <li><strong>Awards:</strong> two bronze medals at OBMEP, the Brazilian Public Schools Mathematics Olympiad</li>
-    <li><strong>Volunteering:</strong> helped organize Copa Corte, an event that raised funds for my school.</li>
-  </ul>
-</section>
 </body>
 </html>

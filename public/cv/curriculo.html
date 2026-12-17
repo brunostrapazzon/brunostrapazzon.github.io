@@ -2,107 +2,254 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<title>Bruno Strapazzon, currículo</title>
+<meta name="author" content="Bruno Strapazzon">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Bruno Trevizan Strapazzon · Currículo · Automação e IA aplicada</title>
-<meta name="author" content="Bruno Trevizan Strapazzon">
-<meta name="keywords" content="Automação, Inteligência Artificial, IA aplicada, Python, Modelos de Linguagem, LLM, Groq, OpenAI, Ollama, pytest, CI/CD, GitHub Actions, Detecção de anomalias, Redes TCP/IP">
-<link rel="stylesheet" href="curriculo.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* paleta aprovada em 16/12/2026; tint e soft são o mesmo petróleo, mais claro */
+    --color-ink: #1A1D23;        /* texto principal */
+    --color-graphite: #4E5562;   /* datas, locais, tecnologias e ícones */
+    --color-rule: #D7DBE0;       /* fios neutros */
+    --color-paper: #FFFFFF;      /* fundo */
+    --color-brand: #0E6E80;      /* único destaque: nome, títulos, marcadores e números */
+    --color-brand-soft: #A8CDD5; /* fios das seções */
+    --color-brand-tint: #EAF3F5; /* faixa do cabeçalho */
+
+    --font-body: "IBM Plex Sans", "Segoe UI", Arial, sans-serif;
+    --font-mono: "IBM Plex Mono", Consolas, monospace;
+    --size-body: 10pt;
+    --size-small: 9pt;
+    --size-mono: 9pt;
+    --size-section: 9pt;
+    --size-name: 26pt;
+
+    --space-1: 1mm;
+    --space-2: 2mm;
+    --space-3: 3.2mm;
+    --space-4: 3.5mm;
+  }
+
+  @page { size: A4; margin: 12mm 14mm; }
+
+  * { box-sizing: border-box; }
+  html { background: var(--color-paper); }
+  body {
+    margin: 0;
+    font-family: var(--font-body);
+    font-size: var(--size-body);
+    line-height: 1.3;
+    color: var(--color-ink);
+    background: var(--color-paper);
+    font-variant-numeric: tabular-nums;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  /* na tela, a folha aparece com a largura de um A4 */
+  @media screen {
+    body { max-width: calc(182mm + 8mm); margin: 12mm auto; padding: 0 4mm; }
+  }
+
+  a { color: inherit; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  p { margin: 0; }
+  p, li, dd { text-wrap: pretty; }
+
+  .icon {
+    width: 3.2mm; height: 3.2mm; flex: none;
+    fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .icon.solid { fill: currentColor; stroke: none; }
+
+  /* cabeçalho: faixa clara, nome à esquerda, contatos à direita */
+  .masthead {
+    display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--space-4);
+    padding: 4mm 6mm;
+    background: var(--color-brand-tint);
+    border-left: 1.4mm solid var(--color-brand);
+  }
+  h1 {
+    margin: 0;
+    font-size: var(--size-name);
+    font-weight: 600;
+    line-height: 1.05;
+    letter-spacing: -0.01em;
+    color: var(--color-brand);
+  }
+  .role { margin: var(--space-1) 0 0; font-size: 11pt; font-weight: 500; }
+  .meta {
+    display: flex; align-items: center; gap: 1.5mm;
+    margin: var(--space-1) 0 0; color: var(--color-graphite); font-size: var(--size-small);
+  }
+  .contact {
+    display: grid; gap: 0.7mm;
+    margin: 0; padding: 0; list-style: none;
+    font-family: var(--font-mono); font-size: var(--size-mono);
+  }
+  .contact a { display: flex; align-items: center; gap: 1.8mm; }
+  .contact .icon { color: var(--color-graphite); }
+
+  section { margin-top: var(--space-4); }
+  h2 {
+    margin: 0 0 var(--space-2);
+    padding-bottom: 0.8mm;
+    border-bottom: 0.75pt solid var(--color-brand-soft);
+    font-size: var(--size-section);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-brand);
+  }
+
+  .entry + .entry { margin-top: 2.6mm; }
+  .entry-head {
+    display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3);
+  }
+  .entry-title { margin: 0; font-size: 10.5pt; font-weight: 600; }
+  .entry-title span { font-size: var(--size-body); font-weight: 400; color: var(--color-graphite); }
+  .when { flex: none; font-family: var(--font-mono); font-size: var(--size-mono); color: var(--color-graphite); }
+  .sub { color: var(--color-graphite); }
+  .stack {
+    margin-top: 0.4mm;
+    font-family: var(--font-mono); font-size: var(--size-mono); color: var(--color-graphite);
+  }
+
+  ul.points { margin: 0.6mm 0 0; padding-left: 4mm; }
+  ul.points li { margin-top: 0.3mm; }
+  ul.points li::marker { color: var(--color-brand); }
+
+  /* o elemento ousado: os números que dá para conferir */
+  .num { color: var(--color-brand); font-weight: 600; }
+
+  dl.skills { display: grid; grid-template-columns: max-content 1fr; gap: 0.8mm var(--space-3); margin: 0; }
+  dl.skills dt { font-weight: 600; }
+  dl.skills dd { margin: 0; }
+</style>
 </head>
 <body>
-<header>
-  <h1>Bruno Trevizan Strapazzon</h1>
-  <p class="role">Automação e IA aplicada · Python · Modelos de Linguagem (LLM)</p>
-  <div class="stitch" aria-hidden="true"></div>
-  <p class="contact">Paraí, RS · Disponível para trabalho remoto · +55 (54) 99983-8415 · <a href="mailto:strapazzonbruno@gmail.com">strapazzonbruno@gmail.com</a></p>
-  <p class="contact"><a href="https://brunostrapazzon.github.io">brunostrapazzon.github.io</a> · <a href="https://www.linkedin.com/in/brunostrapazzon">linkedin.com/in/brunostrapazzon</a> · <a href="https://github.com/brunostrapazzon">github.com/brunostrapazzon</a></p>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></symbol>
+  <symbol id="i-linkedin" viewBox="0 0 24 24"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path d="M12 .3a12 12 0 0 0-3.8 23.38c.6.12.82-.26.82-.57l-.01-2.04c-3.34.72-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.74.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5 1 .1-.78.42-1.31.76-1.61-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.14-.3-.54-1.52.1-3.18 0 0 1-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.28-1.55 3.29-1.23 3.29-1.23.64 1.66.24 2.88.12 3.18a4.65 4.65 0 0 1 1.23 3.22c0 4.61-2.8 5.63-5.48 5.92.42.36.81 1.1.81 2.22l-.01 3.29c0 .32.21.69.82.57A12 12 0 0 0 12 .3"/></symbol>
+</svg>
+
+<header class="masthead">
+  <div>
+    <h1>Bruno Strapazzon</h1>
+    <p class="role">Automação e IA aplicada em Python, estágio ou júnior</p>
+    <p class="meta"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Paraí, RS. Vaga remota, ou híbrida em Porto Alegre. Início imediato.</p>
+  </div>
+  <ul class="contact">
+    <li><a href="tel:+5554999838415"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg>(54) 99983-8415</a></li>
+    <li><a href="mailto:strapazzonbruno@gmail.com"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>strapazzonbruno@gmail.com</a></li>
+    <li><a href="https://www.linkedin.com/in/brunostrapazzon"><svg class="icon solid" aria-hidden="true"><use href="#i-linkedin"/></svg>linkedin.com/in/brunostrapazzon</a></li>
+    <li><a href="https://github.com/brunostrapazzon"><svg class="icon solid" aria-hidden="true"><use href="#i-github"/></svg>github.com/brunostrapazzon</a></li>
+    <li><a href="https://brunostrapazzon.github.io"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>brunostrapazzon.github.io</a></li>
+  </ul>
 </header>
 
 <section>
   <h2>Resumo</h2>
-  <p class="summary">Estudante de Ciência da Computação na FIAP (bolsista pelo ENEM) com 3 anos de suporte de TI e redes, em busca da primeira vaga remota, de estágio ou júnior, em automação ou IA aplicada. Desenvolvo em Python sistemas em que a IA dá para conferir: regras determinísticas e testes onde um modelo poderia errar, métricas para saber quando ele acerta. Criei o <strong>NetDoctor</strong> a partir dos chamados que atendo (279 testes automatizados, CI/CD e integração com Groq, OpenAI e Ollama) e participei do <strong>Citizen Assist AI</strong>, avaliado com 30 perguntas de teste (86,7% de acerto). Inglês B2 (TOEFL ITP).</p>
-</section>
-
-<section class="skills">
-  <h2>Competências</h2>
-  <ul>
-    <li><strong>IA e dados:</strong> integração com APIs de Modelos de Linguagem (LLM: Groq, OpenAI, Ollama) · validação de saída de LLM com fallback · avaliação com métricas (acerto, cobertura, abstenção) · detecção de anomalias (Isolation Forest)</li>
-    <li><strong>Desenvolvimento e automação:</strong> Python · testes automatizados (pytest) · Git e GitHub · CI/CD (GitHub Actions) · PyInstaller · Streamlit · automação de comandos do Windows (netsh, ping, ipconfig)</li>
-    <li><strong>Algoritmos e estruturas de dados:</strong> grafos e Dijkstra · índice invertido · heap · trie · fila e pilha · regressão linear</li>
-    <li><strong>Infraestrutura e suporte:</strong> redes TCP/IP · DHCP · DNS · Wi-Fi · roteadores · Windows · atendimento ao cliente</li>
-  </ul>
+  <p>Estudante de Ciência da Computação na FIAP e assistente de TI desde 2023. Construo automações e ferramentas com IA em Python e cubro o código com testes automatizados. O que precisa dar sempre o mesmo resultado fica em regras e código testado, e métricas mostram quando a IA acerta.</p>
 </section>
 
 <section>
-  <h2>Projetos</h2>
-  <div class="item">
-    <h3>NetDoctor <span class="what">· diagnóstico de rede com IA verificável</span></h3>
-    <p class="meta">Projeto pessoal · 2026 · <a href="https://github.com/brunostrapazzon/NetDoctor">github.com/brunostrapazzon/NetDoctor</a></p>
-    <ul>
-      <li>Automatizei a triagem dos chamados de “internet não funciona”: app para Windows que testa a conexão em cerca de 10 segundos e explica a causa em português simples, com relatório para o cliente e laudo técnico para o suporte.</li>
-      <li>Diagnóstico por <strong>regras determinísticas</strong> com 10 resultados possíveis; o modelo de linguagem (Groq, OpenAI ou Ollama local) só reescreve a explicação, nunca decide.</li>
-      <li><strong>Saída da IA validada</strong> (formato, de 1 a 3 ações, limite de tamanho), com troca automática para o texto offline em caso de erro, demora ou resposta inválida.</li>
-      <li><strong>Privacidade garantida por teste:</strong> a IA recebe só uma lista fechada de campos; nome da rede, IPs e MAC nunca saem da máquina.</li>
-      <li><strong>279 testes automatizados</strong> com saídas reais do Windows em português e inglês; pipeline de CI/CD no GitHub Actions testa, gera o executável (PyInstaller) e publica o release.</li>
-    </ul>
-  </div>
-  <div class="item">
-    <h3>Citizen Assist AI <span class="what">· assistente que se abstém em vez de chutar</span></h3>
-    <p class="meta">FIAP Global Solution · 2026 · equipe de 3 · <a href="https://github.com/brunostrapazzon/CITIZEN-ASSIST-AI">github.com/brunostrapazzon/CITIZEN-ASSIST-AI</a></p>
-    <ul>
-      <li>Orienta o cidadão sobre serviços públicos usando só fontes oficiais, em Python puro e offline: busca com índice invertido e correção de digitação, assuntos relacionados por grafo e trilhas entre temas com Dijkstra.</li>
-      <li>Avaliação automática com 30 perguntas de teste: <strong>86,7% de acerto</strong>, <strong>87,5% de abstenção correta</strong> quando a base não tem a resposta, 0 falhas técnicas e 0,08 ms por consulta.</li>
-      <li>A avaliação revelou respostas erradas dadas com confiança na primeira versão; a segunda passou a se abster ou a oferecer opções com aviso de baixa confiança.</li>
-    </ul>
-  </div>
-  <div class="item">
-    <h3>EV ChargeOps <span class="what">· medição e cobrança de recarga de carros elétricos</span></h3>
-    <p class="meta">Enterprise Challenge GoodWe + FIAP · 2026 · equipe de 3</p>
-    <ul>
-      <li>Protótipo que lê o carregador via Modbus, associa a sessão à unidade por RFID e usa <strong>detecção de anomalias (Isolation Forest)</strong> para barrar medições suspeitas antes da cobrança. Nos testes com dados simulados, barrou as 12 sessões com problema sem bloquear nenhuma normal.</li>
-    </ul>
-  </div>
-  <div class="item">
-    <h3>Outros projetos acadêmicos <span class="what">· FIAP · 2026</span></h3>
-    <ul>
-      <li><strong>Monitoramento ARES-VII</strong> (equipe de 3): telemetria de uma missão simulada em Marte, priorização de alertas com fila e pilha e previsão da reserva de energia com regressão linear feita à mão, em Python puro.</li>
-      <li><strong>SCIC Aurora Siger:</strong> análise de latência, previsão, priorização de alertas com heap e busca por prefixo com trie.</li>
-    </ul>
-  </div>
+  <h2>Habilidades</h2>
+  <dl class="skills">
+    <dt>IA e dados</dt><dd>APIs de LLM (Anthropic, Groq, OpenAI, Ollama), tool calling, MCP, evals, scikit-learn, SQL</dd>
+    <dt>Engenharia</dt><dd>Python, pytest, mypy, ruff, FastAPI, SQLAlchemy, Git, GitHub Actions, Docker, PyInstaller</dd>
+    <dt>Infraestrutura</dt><dd>Redes TCP/IP, DHCP, DNS, Wi-Fi, Windows</dd>
+    <dt>Idiomas</dt><dd>Português nativo. Inglês B2 (TOEFL ITP, 2024)</dd>
+  </dl>
 </section>
 
 <section>
   <h2>Experiência</h2>
-  <div class="item">
-    <h3>Assistente de TI <span class="what">· AC Informática</span></h3>
-    <p class="meta">Paraí, RS · out. 2023 – atual · CLT desde fev. 2024</p>
-    <p class="note">Representante de provedor de internet que também faz infraestrutura de redes e assistência técnica.</p>
-    <ul>
-      <li>Suporte técnico e redes para clientes do provedor: <strong>cerca de 100 clientes atendidos</strong> e <strong>20 redes configuradas</strong> em empresas, casas e condomínios.</li>
-      <li>Diagnóstico de chamados de conexão, separando falhas de Wi-Fi, roteador ou DNS de falhas da operadora.</li>
-      <li>Manutenção de notebooks, computadores e impressoras; gestão de redes internas de clientes.</li>
-      <li>Transformei a triagem mais comum dos chamados no NetDoctor, que a automatiza.</li>
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">Assistente de TI <span>· AC Informática, Paraí (RS)</span></h3>
+      <span class="when">out. 2023 – atual</span>
+    </div>
+    <p class="sub">Empresa que representa um provedor de internet.</p>
+    <ul class="points">
+      <li>Atendi <span class="num">mais de 100 clientes</span> em suporte técnico, configurei <span class="num">20 redes</span> e faço manutenção de computadores e impressoras.</li>
+      <li>Identifiquei o problema mais repetido nos chamados e criei o NetDoctor para automatizar a triagem. Uso a ferramenta por conta própria nos atendimentos.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Projetos</h2>
+
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">NetDoctor <span>· projeto pessoal, 2026</span></h3>
+      <a class="when" href="https://github.com/brunostrapazzon/NetDoctor">github.com/brunostrapazzon/NetDoctor</a>
+    </div>
+    <p class="sub">Diagnóstico de rede para Windows em <span class="num">cerca de 10 segundos</span>.</p>
+    <p class="stack">Python · pytest · PyInstaller · GitHub Actions · Groq / OpenAI / Ollama</p>
+    <ul class="points">
+      <li>Regras fixas decidem a causa; a IA só reescreve a explicação, com saída validada e texto padrão se falhar. Testes garantem que nome da rede, IPs e MAC não saem do computador.</li>
+      <li>Tem <span class="num">279 testes</span>, e o GitHub Actions testa, gera o executável e publica cada versão.</li>
+    </ul>
+  </div>
+
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">finbot <span>· projeto pessoal, 2026</span></h3>
+      <a class="when" href="https://github.com/brunostrapazzon/finbot">github.com/brunostrapazzon/finbot</a>
+    </div>
+    <p class="sub">Assistente de finanças pessoais no Telegram, com API e servidor MCP.</p>
+    <p class="stack">Python · FastAPI · SQLAlchemy · MCP · Claude / Groq / Ollama · PostgreSQL</p>
+    <ul class="points">
+      <li>A IA escolhe a ferramenta (tool calling), mas todo número sai de SQL testado. Cada valor em reais da resposta é conferido, e o texto é descartado se algum não bater.</li>
+      <li>O primeiro eval achou um defeito real. Corrigido, o acerto subiu de <span class="num">29% para 93%</span> (13 de 14) num modelo local.</li>
+      <li>Na detecção de gastos fora do padrão, uma regra simples teve <span class="num">F1 de 98%</span>, contra 93% de um Isolation Forest. O CI reprova se o número cair, e a suíte de <span class="num">496 testes</span> roda em SQLite e PostgreSQL.</li>
+    </ul>
+  </div>
+
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">Citizen Assist AI <span>· Global Solution FIAP, equipe de 3, 2026</span></h3>
+      <a class="when" href="https://github.com/brunostrapazzon/CITIZEN-ASSIST-AI">github.com/brunostrapazzon/CITIZEN-ASSIST-AI</a>
+    </div>
+    <p class="sub">Assistente de serviços públicos sem modelo de linguagem, que prefere não responder a chutar.</p>
+    <p class="stack">Python puro · índice invertido · correção de digitação · grafo de assuntos · Dijkstra</p>
+    <ul class="points">
+      <li>Em 30 perguntas de teste: <span class="num">86,7% de acerto</span> e <span class="num">87,5% de recusa correta</span> quando a resposta não estava na base.</li>
+    </ul>
+  </div>
+
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">EV ChargeOps <span>· Enterprise Challenge GoodWe + FIAP, equipe de 3</span></h3>
+      <span class="when">2026</span>
+    </div>
+    <p class="sub">Divisão da conta de recarga de carros elétricos em condomínios, com detecção de anomalias.</p>
+    <p class="stack">Python · Modbus · RFID · Isolation Forest</p>
+    <ul class="points">
+      <li>Em testes com dados simulados, barrou as <span class="num">12 sessões com problema</span> sem bloquear nenhuma normal.</li>
     </ul>
   </div>
 </section>
 
 <section>
   <h2>Formação</h2>
-  <div class="item">
-    <h3>Bacharelado em Ciência da Computação <span class="what">· FIAP (online)</span></h3>
-    <p class="meta">2026 – 2029 (previsão) · Bolsista pelo ENEM</p>
-    <p class="note">Projetos em equipe do curso: Citizen Assist AI (Global Solution), EV ChargeOps (Enterprise Challenge com a GoodWe), ARES-VII e SCIC Aurora Siger.</p>
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">Bacharelado em Ciência da Computação <span>· FIAP (online)</span></h3>
+      <span class="when">fev. 2026 – dez. 2029 (previsão)</span>
+    </div>
+    <p>Bolsista pelo ENEM, <span class="num">média ponderada 9,6</span> no primeiro ano. Bronze na OBMEP em 2023 e 2025.</p>
   </div>
 </section>
 
-<section class="skills">
-  <h2>Certificações, idiomas e prêmios</h2>
-  <ul>
-    <li><strong>Certificações:</strong> Lógica de Programação (FIAP, 2026) · Comunicação (FIAP, 2026) · Começando em Programação (Alura, 2026)</li>
-    <li><strong>Idiomas:</strong> português nativo · inglês B2 (TOEFL ITP, 2024)</li>
-    <li><strong>Prêmios:</strong> duas medalhas de bronze na OBMEP (Olimpíada Brasileira de Matemática das Escolas Públicas)</li>
-    <li><strong>Voluntariado:</strong> ajudei a organizar a Copa Corte, evento que arrecadou recursos para o meu colégio.</li>
-  </ul>
-</section>
 </body>
 </html>
