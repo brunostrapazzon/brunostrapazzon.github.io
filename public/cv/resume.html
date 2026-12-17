@@ -5,6 +5,7 @@
 <title>Bruno Strapazzon, résumé</title>
 <meta name="author" content="Bruno Strapazzon">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, noai, noimageai">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
@@ -127,6 +128,11 @@
   dl.skills { display: grid; grid-template-columns: max-content 1fr; gap: 0.8mm var(--space-3); margin: 0; }
   dl.skills dt { font-weight: 600; }
   dl.skills dd { margin: 0; }
+  @media screen and (max-width: 640px) {
+    .masthead { grid-template-columns: 1fr; }
+    .entry-head { flex-wrap: wrap; }
+    .when { overflow-wrap: anywhere; }
+  }
 </style>
 </head>
 <body>
@@ -151,7 +157,7 @@
     <li><a href="mailto:strapazzonbruno@gmail.com"><svg class="icon" aria-hidden="true"><use href="#i-mail"/></svg>strapazzonbruno@gmail.com</a></li>
     <li><a href="https://www.linkedin.com/in/brunostrapazzon"><svg class="icon solid" aria-hidden="true"><use href="#i-linkedin"/></svg>linkedin.com/in/brunostrapazzon</a></li>
     <li><a href="https://github.com/brunostrapazzon"><svg class="icon solid" aria-hidden="true"><use href="#i-github"/></svg>github.com/brunostrapazzon</a></li>
-    <li><a href="https://brunostrapazzon.github.io/en/"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>brunostrapazzon.github.io</a></li>
+    <li><a href="https://brunostrapazzon.github.io/en/"><svg class="icon" aria-hidden="true"><use href="#i-globe"/></svg>brunostrapazzon.github.io/en</a></li>
   </ul>
 </header>
 

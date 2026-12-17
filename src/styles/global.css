@@ -849,7 +849,10 @@ main:has(> .xp) .principle {
 }
 main:has(> .xp) .principle p { color: var(--ink-2); }
 /* the link keeps the text colour (yellow would not read on the light panel); its underline carries the card's colour */
-main:has(> .xp) .principle a { color: var(--ink); background-image: linear-gradient(var(--pc), var(--pc)); background-size: 100% 2px; }
+main:has(> .xp) .principle a {
+  --line-c: color-mix(in srgb, var(--pc) 55%, var(--ink)); /* at least 3:1 on both panels, yellow included */
+  color: var(--ink); background-image: linear-gradient(var(--line-c), var(--line-c)); background-size: 100% 2px; background-position: 0 calc(100% - 10px);
+}
 @media (hover: hover) { main:has(> .xp) .principle a:hover { background-size: 0% 2px; } }
 
 /* the footer closes the scene in dark glass instead of a solid band */
