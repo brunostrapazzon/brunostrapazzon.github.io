@@ -219,10 +219,6 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
   display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 14px; border-radius: 999px;
   background: var(--surface); border: 1px solid var(--line); font-weight: 550; color: var(--ink);
 }
-.pill-live::before {
-  content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--green);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 25%, transparent);
-}
 
 /* The 3D stage sits behind and in front of the name; its fallback is the coloured shapes. */
 .stage { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
@@ -295,8 +291,6 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
 .principle h3 { font-size: clamp(1.5rem, 1rem + 1.4vw, 2.25rem); font-stretch: 110%; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
 .principle p { font-size: var(--t-m); max-width: 40ch; }
 .principle a { color: inherit; font-weight: 650; font-size: var(--t-s); justify-self: start; display: inline-flex; align-items: center; min-height: 44px; }
-.principle .shape { position: absolute; z-index: -1; right: -28px; top: -28px; width: 140px; height: 140px; border-radius: 40%; font-size: 0; background: color-mix(in srgb, var(--po) 14%, transparent); transition: transform 0.8s var(--spring); }
-@media (hover: hover) { .principle:hover .shape { transform: rotate(45deg) scale(1.15); } }
 @media (max-width: 899px) { .principles { grid-template-columns: 1fr; } .principle { min-height: 0; } }
 
 /* ---------- about ---------- */
@@ -848,24 +842,15 @@ html.gl-lost .xp-poster.on { opacity: 0.85; }
 }
 html[data-motion="reduce"] .row-thumb img { transition: none; }
 
-/* principles on the home page: dark processor cards lit in their colour, like the chips in the scene */
+/* principles on the home page: dark cards marked by their colour on the top edge, no glow */
 main:has(> .xp) .principle {
   --tone: color-mix(in srgb, var(--pc) 72%, #ffffff);
-  background: linear-gradient(170deg, color-mix(in srgb, var(--pc) 26%, #0b1020) 0%, #0b1020 62%);
-  color: #eef1f8; border: 1px solid color-mix(in srgb, var(--pc) 50%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--pc) 70%, transparent), 0 24px 60px -28px color-mix(in srgb, var(--pc) 70%, transparent);
+  background: color-mix(in srgb, var(--pc) 10%, #0b1020);
+  color: #eef1f8; border: 1px solid color-mix(in srgb, var(--pc) 34%, transparent); border-top: 3px solid var(--pc);
 }
 main:has(> .xp) .principle h3 { color: #fff; }
 main:has(> .xp) .principle p { color: #c3cae0; }
 main:has(> .xp) .principle a { color: var(--tone); }
-/* the card's number: a small label in its own colour, not a headline */
-main:has(> .xp) .principle .shape {
-  width: auto; height: auto; right: clamp(22px, 2.4vw, 32px); top: clamp(22px, 2.4vw, 30px); border-radius: 0; background: none;
-  font: 700 0.9375rem/1 var(--display); letter-spacing: 0.02em; font-variant-numeric: tabular-nums;
-  color: var(--tone); user-select: none; pointer-events: none;
-}
-main:has(> .xp) .principle h3 { padding-right: 2.5rem; }
-@media (hover: hover) { main:has(> .xp) .principle:hover .shape { transform: none; } }
 
 /* the footer closes the scene in dark glass instead of a solid band */
 body:has(.xp) .site-footer, body:has(.has-scene) .site-footer { background: rgb(9 13 28 / 0.86); backdrop-filter: blur(12px); border-top: 1px solid rgb(255 255 255 / 0.08); color: #c3cae0; }

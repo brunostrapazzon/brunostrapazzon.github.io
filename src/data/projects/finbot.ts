@@ -7,9 +7,9 @@ const pinned = `${repo}/blob/316a73ed981a81f12524608574a4690dfa97ef23`;
 export default {
   slug: "finbot",
   order: 2,
-  hue: 292,
-  color: "#A66BFF",
-  onColor: "#16002E",
+  hue: 192,
+  color: "#1FB5D6",
+  onColor: "#00222B",
   object: "coins",
   page: true,
   slot: 3,

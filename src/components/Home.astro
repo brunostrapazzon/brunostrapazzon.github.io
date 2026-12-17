@@ -80,7 +80,6 @@ const jsonLd = {
           const p = bySlug[it.ref];
           return (
             <article class="principle" data-reveal="pop" style={`--pc:${cardColors[i].c};--po:${cardColors[i].o}`}>
-              <span class="shape" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
               <h3>{it.h}</h3>
               <p>{it.p}</p>
               {p && <a class="link" href={`${t.projectBase}${p.slug}/`}>{p[lang].title}</a>}
