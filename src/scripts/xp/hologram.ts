@@ -118,7 +118,8 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
   const q = every === 1 ? all : all.filter((_, k) => Math.floor(k / 4) % every === 0);
   const front = q.length / 4;
   // face-back.bin: x, y, z, brightness as face.bin, then the surface's direction and a 0
-  const ball = backBuf ? new Int16Array(backBuf) : new Int16Array(0);
+  // (a truncated or wrong file is left out: 8 int16 per point)
+  const ball = backBuf && backBuf.byteLength % 16 === 0 ? new Int16Array(backBuf) : new Int16Array(0);
   const qb = every === 1 ? ball : ball.filter((_, k) => Math.floor(k / 8) % every === 0);
   const n = front + qb.length / 8;
   const pos = new Float32Array(n * 3), lum = new Float32Array(n), scat = new Float32Array(n * 3), rnd = new Float32Array(n * 4);

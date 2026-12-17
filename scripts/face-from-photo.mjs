@@ -29,7 +29,7 @@
 //          on the wall; --save-mask writes the outline found
 // --jitter how far each point strays from its place on the grid, as a share of a cell (0 keeps the halftone
 //          grid; about 0.9 scatters the points evenly with no rows or columns showing)
-// --shell  a whole head (the scan with its back and top rounded into a skull, shots/holograma/round_head.py), placed
+// --shell  a whole head (the scan with its back and top rounded into a skull, scripts/blender/round-head.py), placed
 //          as --scan is: its sides and back, behind the photo, go to public/xp/face-back.bin, each point with the
 //          direction its surface faces (--shell-density: how many, against the photo's own, default 0.3)
 // --facing how much dimmer the surfaces turning away from the viewer are (default 0.55; lower for a scan's
@@ -290,7 +290,7 @@ for (let row = 0; TOP + row * SY < BOTTOM; row++) {
 }
 // ---------- --shell: the sides and the back of the head ----------
 // The photo covers only the front of the head. A whole head (the same scan with its back and top rounded into a
-// skull in Blender, shots/holograma/round_head.py) is placed exactly as the scan was, its depth taken through the
+// skull in Blender, scripts/blender/round-head.py) is placed exactly as the scan was, its depth taken through the
 // same scale and easing as the front's, and its surface is sampled wherever it lies behind the photo's points.
 // Those points take the tone of the hair (the skin's lower down the neck), and each keeps the direction its
 // surface faces, so the hologram can hide the ones turned away from the camera: written to face-back.bin.
@@ -317,7 +317,6 @@ if (SHELL) {
   const mean = (f) => { let a = 0, n = 0; for (const p of pts) if (f(p)) { a += p[3]; n++; } return n ? a / n : 0.3; };
   const HAIR = mean((p) => p[1] < FY - FRY * 0.85), SKIN = mean((p) => Math.abs(p[0] - FX) < FRX * 0.6 && Math.abs(p[1] - FY) < FRY * 0.3);
   const cell = GRID * SY, MARGIN = GRID * 2.2;
-  let kept = 0;
   for (const [i, j, k] of F) {
     const A = P[i], B = P[j], C = P[k];
     const u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
@@ -336,14 +335,13 @@ if (SHELL) {
       if (y >= CHIN + 40) continue;
       const xi = Math.round(x), yi = Math.round(y);
       // in front of (or level with) the photo's own surface: the photo already draws it
-      if (xi >= 0 && xi < W && yi >= TOP && fg[yi * W + xi] && z > smooth(xi, yi) - MARGIN) continue;
+      if (xi >= 0 && xi < W && yi >= TOP && yi < BOTTOM && fg[yi * W + xi] && z > smooth(xi, yi) - MARGIN) continue;
       // hair down to the nape, then the skin of the neck
       const skin = ss(FY + FRY * 0.55, FY + FRY * 0.95, y);
       const grain = 0.75 + 0.5 * (rand() + 0.5);
       const lum = Math.min(1, (HAIR * (1 - skin) + SKIN * 0.8 * skin) * grain);
-      // the normal in the hologram's axes (y up, z towards the viewer; depth eased by 0.75)
-      back.push([x, y, z, lum, n[0] / nl, -n[1] / nl, n[2] / nl / 0.75]);
-      kept++;
+      // the normal in the hologram's axes (y up, z towards the viewer; the depth is already eased in P)
+      back.push([x, y, z, lum, n[0] / nl, -n[1] / nl, n[2] / nl]);
     }
   }
 }
