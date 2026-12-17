@@ -83,6 +83,7 @@ void main(){
 #ifdef TWIN
   // (the twins leave the face as it falls: on the board there are as many points as on the dark ground)
   vAlpha *= 1. - e;
+  if (e >= 1.) gl_PointSize = 0.;
 #endif
   float band = mod(uTime * 0.55, 1.6) * 3.6 - 2.2;
   vScan = smoothstep(0.12, 0., abs(f.y - band)) * (1. - e) * (1. - 0.75 * vPh) + fly * 0.9 + st.z * 0.32;
@@ -214,6 +215,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
   const mat = new ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending });
   const points = new Points(g, mat);
   points.frustumCulled = false;
+  let ink = false;
   // the twins: the same points again, a little to one side, drawn only on the light ground (same uniforms)
   const twinMat = new ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, defines: { TWIN: "" }, transparent: true, depthWrite: false });
   const twin = new Points(g, twinMat);
@@ -225,9 +227,11 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     uniforms,
     model: pos,
     front,
-    setInk(on) { uniforms.uInk.value = on ? 1 : 0; inkBlend(mat, on); inkBlend(twinMat, on); twin.visible = on; },
+    setInk(on) { ink = on; uniforms.uInk.value = on ? 1 : 0; inkBlend(mat, on); inkBlend(twinMat, on); twin.visible = on; },
     update({ time, intro, fall, look }) {
       uniforms.uTime.value = time; uniforms.uIntro.value = intro; uniforms.uFall.value = fall;
+      // (once every point has landed the twins are all gone: they are not drawn at all)
+      twin.visible = ink && fall < 1;
       (uniforms.uLook.value as Vector2).copy(look);
     },
     reach(fall) {

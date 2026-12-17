@@ -60,6 +60,7 @@ void main() {
 #ifdef TWIN
   // (only the face, once in place, has twins)
   vDim *= vPh;
+  if (vPh <= 0.0) gl_PointSize = 0.0;
 #endif
 }`;
 const frag = /* glsl */ `
