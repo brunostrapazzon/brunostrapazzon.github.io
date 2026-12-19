@@ -164,9 +164,10 @@ void main(){
   // on a light ground (uInk) each point paints over the paper: as a photograph in its own tone (see paintGlsl),
   // falling in blue
   if (uInk > .5) {
-    m = mix(m, exp(-r * r * uPaint.w), vPh);
-    float a = m * vAlpha * mix(.55 + vScan * .9, uPaint.z, vPh);
-    gl_FragColor = vec4(mix(uDot, faceTone(vSoft), vPh), clamp(a, 0., 1.));
+    // (a soft disc, cut round at its edge; its fades applied after, so they keep their share)
+    m = mix(m, exp(-r * r * uPaint.w) * smoothstep(.5, .4, r), vPh);
+    float a = clamp(m * mix(.55 + vScan * .9, uPaint.z, vPh), 0., 1.) * vAlpha;
+    gl_FragColor = vec4(mix(uDot, faceTone(vSoft), vPh), a);
     return;
   }
   vec3 c = mix(uColA, uColB, smoothstep(.15, .9, vLum));
@@ -253,8 +254,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
   // (the photograph's own points, softened; the back of the head keeps its tones)
   const soft = softLum(pos, lum, front);
   g.setAttribute("aSoft", new BufferAttribute(soft, 1));
-  const keep = new Float32Array(n).fill(1);
-  keep.set(bustKeep(pos, front));
+  const keep = bustKeep(pos, n);
   g.setAttribute("aKeep", new BufferAttribute(keep, 1));
   g.setAttribute("aNrm", new BufferAttribute(nrm, 3));
   g.setAttribute("aScatter", new BufferAttribute(scat, 3));

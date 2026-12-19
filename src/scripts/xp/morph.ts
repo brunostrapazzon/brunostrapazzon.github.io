@@ -77,9 +77,9 @@ void main() {
   // on a light ground the points paint over the paper, as the hologram's (see hologram.ts): the face in the
   // photograph's own tones, the name in blue
   if (uInk > 0.5) {
-    m = mix(m, exp(-r * r * uPaint.w), vPh);
-    float a = m * uAlpha * vDim * mix(2.0 + vFly + vHot, uPaint.z, vPh);
-    gl_FragColor = vec4(mix(uDot, faceTone(vSoft), vPh), clamp(a, 0.0, 1.0));
+    m = mix(m, exp(-r * r * uPaint.w) * smoothstep(0.5, 0.4, r), vPh);
+    float a = clamp(m * mix(2.0 + vFly + vHot, uPaint.z, vPh), 0.0, 1.0) * uAlpha * vDim;
+    gl_FragColor = vec4(mix(uDot, faceTone(vSoft), vPh), a);
     return;
   }
   vec3 c = mix(uColA, uColB, smoothstep(0.15, 0.9, vLum + vHot * 0.5));
