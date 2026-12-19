@@ -79,8 +79,6 @@ export async function start(root: HTMLElement) {
   const CORE_FACE = new Vector3(ZONES.core[0], B + 6.6, ZONES.core[1]);
   const facePos = FACE.clone();
   const FACE_SCALE = 1.36;
-  // how much of the face its points cover on a desktop screen, where the ink was set (see uInkK in hologram.ts)
-  const INK_COVER = 3.2e-7;
   const holo = await buildHologram("/xp/face.bin", facePos, FACE_SCALE, (n) => board.sample(n), 1, "/xp/face-back.bin");
   scene.add(holo.points);
   // the points are drawn as a photograph too (each in its own tone), for the moments they are the face
@@ -103,7 +101,7 @@ export async function start(root: HTMLElement) {
     for (let i = 0; i < face.length; i += 3) {
       face[i] = FACE.x + faceModel[i] * FACE_SCALE; face[i + 1] = FACE.y + faceModel[i + 1] * FACE_SCALE; face[i + 2] = FACE.z + faceModel[i + 2] * FACE_SCALE;
     }
-    introSeq = buildIntro({ model: faceModel, lum: lumArr, face, faceScale: FACE_SCALE, ratio: () => renderer.getPixelRatio(), name: introName, nName: small ? 3000 : 6000, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
+    introSeq = buildIntro({ model: faceModel, lum: lumArr, soft: holo.soft.subarray(0, holo.front), keep: holo.keep.subarray(0, holo.front), face, faceScale: FACE_SCALE, name: introName, nName: small ? 3000 : 6000, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
     scene.add(introSeq.points);
   }
   // the hologram follows the pointer; after the intro, it starts to only gently
@@ -303,9 +301,6 @@ export async function start(root: HTMLElement) {
     camera.aspect = w / h;
     camera.fov = w / h < 0.8 ? 56 : 38;
     camera.updateProjectionMatrix();
-    // as ink, each of the hologram's points holds back less where the face is small for its points (see hologram.ts)
-    const cover = ((holo.uniforms.uPR.value as number) / (FACE_SCALE * camera.projectionMatrix.elements[5] * renderer.domElement.height / 2)) ** 2;
-    holo.uniforms.uInkK.value = Math.min(1, Math.sqrt(INK_COVER / cover));
     // shift the framing, not the camera: wide screens put the face right of centre, tall screens higher up
     offX = w / h > 1.1 ? -0.17 * w : 0;
     // a district pointed at in the list sits right of centre, behind the quieter end of the rows

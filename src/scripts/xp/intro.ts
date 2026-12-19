@@ -18,8 +18,6 @@ const D = 7;
 const NECK = -0.8;
 /** how far a point's twin sits from it (the light ground draws the face with twice the points), in the model's units */
 const JIT = 0.024;
-/** how much of the face its points cover on a desktop screen, where the ink was set (see uInkK) */
-const INK_COVER = 1.4e-5;
 
 export interface IntroView {
   /** the rest of the opening (0 hidden, 1 shown) */
@@ -39,6 +37,8 @@ const DONE: IntroView = { hero: 1, offset: 1, holo: 1, look: 1, busy: false };
 export function buildIntro(o: {
   /** the face model (x, y, z per point) and the brightness of each point */
   model: Float32Array; lum: Float32Array;
+  /** and its tone as painted on the light ground, and how much of it is painted (see softLum and bustKeep in hologram.ts) */
+  soft: Float32Array; keep: Float32Array;
   /** where each of the hologram's points is in the scene, its face formed and still */
   face: Float32Array;
   /** the hologram's scale, which the face lands in */
@@ -46,8 +46,6 @@ export function buildIntro(o: {
   /** the name's text, laid out by the page; its letters are filled with points */
   name: HTMLElement;
   nName: number; pr: number;
-  /** the canvas's pixels per CSS pixel */
-  ratio: () => number;
   /** how bright each of the face's points is, drawn as a photograph (dense faces need less) */
   gain: number;
 }) {
@@ -56,7 +54,10 @@ export function buildIntro(o: {
   const lum = new Float32Array(n);
   lum.set(o.lum);
   lum.fill(0.85, nFace);
-  const m = buildMorph(new Float32Array(n * 3), lum, o.pr);
+  const soft = new Float32Array(lum), keep = new Float32Array(n).fill(1);
+  soft.set(o.soft);
+  keep.set(o.keep);
+  const m = buildMorph(new Float32Array(n * 3), lum, o.pr, soft, keep);
   // the face's points (the first ones) turn together, towards the mouse
   m.uniforms.uNFace.value = nFace;
   // drawn as a photograph, like the hologram it hands over to
@@ -114,9 +115,6 @@ export function buildIntro(o: {
     // the head turns about its own middle
     m.uniforms.uPivot.value.set(0, midY, -D + zMid * k);
     m.uniforms.uJit.value = JIT * k;
-    // as ink, each point holds back less where the face is small for its points (see hologram.ts)
-    const cover = (o.pr / ((k / unit) * o.ratio())) ** 2;
-    m.uniforms.uInkK.value = Math.min(1, Math.sqrt(INK_COVER / cover));
     return { local: true, pts, dim };
   }
 
