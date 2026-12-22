@@ -1,7 +1,8 @@
 import { reduced } from "../motion";
 // The home page as one continuous scene. The face hologram falls apart into points, and the motherboard
 // forms where they land, from the centre out; the camera rises to see the whole board from above, then comes
-// down into it, where the board reads as a city, and flies over the district of each project with a page.
+// down to its front edge, where the board reads as a city, and drives up its avenue towards the processor, always
+// forwards and level, turning only its head to the district of each project with a page as it stops there.
 // For the sections that are read (the projects, how I work, the timeline, about) it holds a high view of the
 // whole board, out of focus behind the text (pointing at a project in the list glides the camera to its
 // district and brings it into focus); at the contact the board fades away and the face comes back together.
@@ -9,9 +10,10 @@ import { reduced } from "../motion";
 // page's theme, live: the night board, or a pale one in daylight.
 import { CatmullRomCurve3, MathUtils, Raycaster, Vector2, Vector3 } from "three";
 import { loadModels } from "./models";
-import { BOARD, BOARD_Y, ZONES, buildBoard, type District, type Landmarks } from "./board";
+import { BOARD_Y, STAND, buildBoard, type District, type Landmarks } from "./board";
 import { BUILD, BUILD_DONE } from "./build";
 import { LENS, buildHologram } from "./hologram";
+import { BOARD, ZONES } from "./plan";
 import { buildIntro } from "./intro";
 import { TRAIL, fadeTrail, followPointer } from "./trail";
 import { watchQuality } from "./quality";
@@ -89,24 +91,34 @@ export async function start(root: HTMLElement) {
   // the whole motherboard from straight above (framed in resize), then down into the city
   const overview = [{ p: 0.5, pos: V(0, 0, 0), look: V(0, 0, 0) }, { p: 0.57, pos: V(0, 0, 0), look: V(0, 0, 0) }];
   xpKeys.push(...overview);
-  let portrait = false;
   // the opening stops at the districts of the projects with a page
   const tour = districts.filter((d) => d.stop);
-  const span = 0.9 - 0.62, n = tour.length;
+  const FIRST = 0.66, LAST = 0.9, span = LAST - FIRST, n = tour.length;
+  // the avenue's own views (their height and how far before each project, for the screen, in resize): the camera
+  // stays over the middle of the road and only its look goes to the side
+  const drive: { key: (typeof xpKeys)[number]; z: number; look: [number, number, number]; high: number }[] = [];
+  const road = (p: number, z: number, lx: number, ly: number, lz: number, high = 0) => {
+    const key = { p, pos: V(0, 0, 0), look: V(0, 0, 0) };
+    xpKeys.push(key);
+    drive.push({ key, z, look: [lx, ly, lz], high });
+  };
+  // down over the front edge, looking up the avenue
+  road(0.615, (tour[0]?.z ?? 20) + 22, 0, 0, 24, 9);
   const panelKeys: number[] = [];
   tour.forEach((d, i) => {
-    const p = n > 1 ? 0.62 + (span * i) / (n - 1) : 0.7;
-    const side = d.x > 4 ? -1 : d.x < -4 ? 1 : 0.2;
-    const pos = V(d.x + side * 4.5, B + 5.2, d.z + 8.8), look = V(d.x, B + 1.3, d.z);
-    // two keys with the same view: the camera rests on each district for a moment
-    xpKeys.push({ p: p - 0.025, pos, look }, { p: p + 0.025, pos: pos.clone(), look: look.clone() });
+    const p = n > 1 ? FIRST + (span * i) / (n - 1) : 0.75, rest = 0.014;
+    // two keys with the same view: the camera rests at each district for a moment
+    road(p - rest, d.z, d.x * 0.62, 1.5, d.z);
+    road(p + rest, d.z, d.x * 0.62, 1.5, d.z);
     panelKeys.push(p);
+    // and between two of them it looks ahead, up the road, already leaning to the next one's side
+    const next = tour[i + 1];
+    if (next) road(p + span / (n - 1) / 2, (d.z + next.z) / 2, next.x * 0.25, 1.3, next.z - 12, 0.3);
   });
   // a panel's window is ±0.07 of the opening; with stops closer than twice that, it shrinks to half the gap
   const panelFit = n > 1 ? Math.min(1, span / (n - 1) / 0.14) : 1;
-  // the opening ends looking out over the board to the horizon, where it fades into the fog
-  const horizon = { p: 1.0, pos: V(0, B + 7, 26), look: V(0, B + 1.2, -40) };
-  xpKeys.push(horizon);
+  // the opening ends at the top of the avenue, before the processor
+  road(1, -25, 0, 0.4, ZONES.core[1] + 4, 3);
 
   // ---------- the stops after the opening, anchored to the sections ----------
   const story = (name: string) => document.querySelector<HTMLElement>(`[data-story="${name}"]`);
@@ -284,7 +296,7 @@ export async function start(root: HTMLElement) {
   function diveTo(slug: string, href: string) {
     const d = districts.find((x) => x.slug === slug);
     if (!d || reduce || dive) { location.href = href; return; }
-    dive = { t0: performance.now(), from: camera.position.clone(), fromLook: camLook.clone(), to: V(d.x + 2.4, B + 4.6, d.z + 6.4), toLook: V(d.x, B + 1.8, d.z) };
+    dive = { t0: performance.now(), from: camera.position.clone(), fromLook: camLook.clone(), to: V(d.x * 0.6, B + 4.6, d.z + 6.4), toLook: V(d.x, B + 1.8, d.z) };
     veil.classList.add("on");
     setTimeout(() => { location.href = href; }, 950);
   }
@@ -363,17 +375,19 @@ export async function start(root: HTMLElement) {
     // a district pointed at in the list sits right of centre, behind the quieter end of the rows
     listOffX = w / h > 1.1 ? -0.2 * w : 0;
     offY = w / h < 0.8 ? 0.2 * h : w / h < 1.1 ? 0.12 * h : 0;
-    // on tall screens the horizon view looks further down, so the city fills the screen instead of the sky
-    horizon.look.set(0, w / h < 0.8 ? B - 3 : w / h < 1.1 ? B - 1 : B + 1.2, w / h < 0.8 ? -22 : -40);
-    // frame the whole board from above; on a tall screen the view turns so the board's long side runs down it
-    portrait = w / h < 0.8;
+    // the avenue, a little higher and further back on tall screens, where the view is narrower
+    const tall = w / h < 0.8, eye = tall ? 6.4 : 5.4, back = tall ? STAND + 2.5 : STAND;
+    for (const { key, z, look: [lx, ly, lz], high } of drive) {
+      key.pos.set(0, B + eye + high, z + back);
+      key.look.set(tall ? lx * 1.3 : lx, B + ly, lz);
+    }
+    // the whole board from above: it stands, as the screen of a phone does, so it is never turned
     const t = Math.tan(MathUtils.degToRad(camera.fov / 2)), a = w / h;
     const bw = BOARD.x1 - BOARD.x0, bd = BOARD.z1 - BOARD.z0, cx = (BOARD.x0 + BOARD.x1) / 2, cz = (BOARD.z0 + BOARD.z1) / 2;
-    const [across, along] = portrait ? [bd, bw] : [bw, bd];
-    const hgt = Math.max(across / (2 * t * a), along / (2 * t)) * (portrait ? 1.06 : 1.2);
+    const hgt = Math.max(bw / (2 * t * a), bd / (2 * t)) * (tall ? 1.06 : 1.16);
     overview.forEach((o, i) => {
       const k = i === 0 ? 1 : 0.9;
-      o.pos.set(cx + (portrait ? hgt * 0.1 * k : 0), B + hgt * k, cz + (portrait ? 0 : hgt * 0.1 * k));
+      o.pos.set(cx, B + hgt * k, cz + hgt * 0.1 * k);
       o.look.set(cx, B, cz);
     });
     layout();
@@ -442,7 +456,7 @@ export async function start(root: HTMLElement) {
     listW1 += ((ld ? 1 : 0) - listW1) * kl;
     listW += (listW1 - listW) * kl;
     if (ld) {
-      listTo.set(ld.x + 3.5, B + 8.5, ld.z + 13.5); listToLook.set(ld.x, B + 1.4, ld.z);
+      listTo.set(ld.x * 0.4, B + 8.5, ld.z + 13.5); listToLook.set(ld.x, B + 1.4, ld.z);
       if (listW < 0.01) { listPos1.copy(listTo); listPos.copy(listTo); listLook1.copy(listToLook); listLook.copy(listToLook); }
     }
     listPos1.lerp(listTo, kl); listPos.lerp(listPos1, kl);
@@ -455,12 +469,9 @@ export async function start(root: HTMLElement) {
     }
     camera.position.copy(camPos);
     const drift = MathUtils.smoothstep(xp, 0.3, 0.45) * (1 - MathUtils.smoothstep(y, contactA, contactB));
-    camera.position.x += look.x * 0.8 * drift;
+    camera.position.x += look.x * 0.5 * drift;
     camera.position.y += -look.y * 0.4 * drift;
     const above = camera.position.y - B;
-    // turned for tall screens while high above the board, upright again on the way down
-    const turn = portrait ? MathUtils.smoothstep(above, 50, 140) : 0;
-    camera.up.set(-turn, 1 - turn, 0).normalize();
     camera.lookAt(camLook);
     camera.updateMatrixWorld(); // (the intro places its points by it)
     // the intro runs first; it says how far the opening around it has appeared
@@ -497,9 +508,6 @@ export async function start(root: HTMLElement) {
       BUILD.uBuildR.value = fallOpen >= 1 ? BUILD_DONE : MathUtils.lerp(front, 112, MathUtils.smoothstep(fallOpen, 0.9, 1));
       sun.shadow.intensity = MathUtils.smoothstep(fallOpen, 0.86, 1);
     }
-    // the arcs of light between the landmarks come in as the camera rises over the board: from low down,
-    // during the fall, they would cut across the screen
-    board.setArcs(reduce ? 1 : MathUtils.smoothstep(xp, 0.4, 0.5));
     // at the contact the board fades into the background, leaving only the face as it comes back together
     const faceOnly = MathUtils.smoothstep(rebuild, 0.05, 0.7);
     // before the first point lands there is no board at all: it is not drawn (nor its shadows), which keeps
@@ -571,6 +579,11 @@ export async function start(root: HTMLElement) {
       const o = Math.min(inn, out) * (iv && waits ? iv.hero : 1);
       setVis(s.el, o, (1 - o) * 14, waits && s.el === heroEl && inn * out > 0.02);
     }
+    // the project the camera stops at (or the one pointed at in the list): its way to the processor lights up
+    tour.forEach((d, i) => {
+      const at = 1 - MathUtils.smoothstep(Math.abs(xp - panelKeys[i]), 0.02, 0.05);
+      board.setRoute(d.slug, Math.max(at, d.slug === listSlug ? listW : 0));
+    });
     for (const p of panels) {
       // each panel holds for a while, then gives way before the next stop (the window narrows with more stops,
       // so it is gone by the halfway point and two panels never show at once)

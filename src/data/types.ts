@@ -37,7 +37,7 @@ export interface Project {
   onColor: string;
   /** Which 3D object stands for the project (see src/scripts/objects.ts); unknown names get the default. */
   object: string;
-  /** Board slot (index into `slots` in districts.ts) the district keeps when projects are added; without it, the next free slot. */
+  /** Board slot (index into `slots` in slots.ts) the district keeps when projects are added; without it, the next free slot. */
   slot?: number;
   /** true: has its own case-study page; false: the index links straight to `repo`. */
   page: boolean;

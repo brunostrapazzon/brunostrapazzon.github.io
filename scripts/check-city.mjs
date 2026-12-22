@@ -2,8 +2,8 @@
 import {
   BOARD, CAP, CHOKES, CHOKE_STEP, COOLER, DIMMS, HOLES, LOT, MILESTONE, PARTS, PRINCIPLE, SATA, SMD, STREETS, ZONES, planCity, rowRect,
 } from "../src/scripts/xp/plan.ts";
+import { slots as lots } from "../src/data/slots.ts";
 
-const lots = [[-8, 32], [-8, 0], [8, -16], [8, 16], [8, 32], [-8, -16], [-8, 16], [8, 0]]; // as in src/data/districts.ts
 const problems = [];
 const check = (ok, what) => { if (!ok) problems.push(what); };
 
