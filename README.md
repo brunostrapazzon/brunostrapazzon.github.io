@@ -68,7 +68,7 @@ a foto é clara ali. A profundidade estimada da foto dá o volume e o contorno. 
 escaneamento 3D no lugar dela (`--scan`, veja o comentário no início do script).
 
 Com um escaneamento da cabeça, o holograma ganha também as laterais e a nuca (`public/xp/face-back.bin`). No Blender,
-`head.py` refaz o escaneamento como uma malha fechada e limpa, encaixada no contorno da foto, e `export-head.py`
+`head.py` refaz o escaneamento como uma malha fechada e limpa, com os dois lados iguais e na largura da foto, e `export-head.py`
 grava o OBJ que o gerador lê (o lugar da cabeça na foto, `--align` e o x de `--center`, fica também no topo de `head.py`):
 
 ```sh

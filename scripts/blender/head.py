@@ -1,8 +1,10 @@
 # Blender: the head of the hologram, rebuilt from a phone scan as one clean, closed mesh.
 # A scan (KIRI Engine, Polycam) comes with a good face but no crown, a fringe thrown forward like a peak over a hollow
-# forehead, a ragged neck and triangles of every size. Here it is turned to face the camera, cut at the neck, its
-# forehead and crown remade as one smooth dome from the brows up, rebuilt as one closed surface, its hair evened out, and its outline fitted to the photo's, so the sides and the back of the head meet the photo with
-# no step. Then it is retopologised into even quads, with the fine relief and the colours baked into two textures.
+# forehead, one side of the head wider than the other, a ragged neck and triangles of every size. Here it is turned to
+# face the camera, squared on the face's own middle, cut at the neck, its two sides made alike, its forehead and crown
+# remade as one smooth dome from the brows up, rebuilt as one closed surface, its hair evened out, and its outline
+# fitted to the photo's, so the sides and the back of the head meet the photo with no step. Then it is retopologised
+# into even quads, with the fine relief and the colours baked into two textures.
 #
 #   blender -b --factory-startup --python scripts/blender/head.py -- scan.obj mask.png out.blend [yaw] [voxel]
 #
@@ -21,6 +23,7 @@ SCAN, MASK, OUT = args[:3]
 YAW = math.radians(float(args[3]) if len(args) > 3 else -26)
 # where the head sits on the photo, as in face-from-photo.mjs: pixel = (CX + SX * (x - MX), CY - SY * y)
 CX, CY, SX, SY, MX = 834.0, 1469.3, 1712, 1820, 0.081835
+FACE = 800                                               # the photo's column down the middle of the face
 VOXEL = float(args[4]) if len(args) > 4 else 0.0014      # how fine the rebuilt surface is (0.003 for a quick look)
 FACES, NECK = 20000, 0.41
 EYES = (CY - 418) / SY                                               # the height of the eyes on the photo
@@ -73,6 +76,30 @@ V = coords(me); top = V[:, 2].max()
 mid = np.median(V[V[:, 2] > top - 0.3][:, :2], 0)
 R = np.array([[math.cos(YAW), -math.sin(YAW)], [math.sin(YAW), math.cos(YAW)]])
 V[:, :2] = (V[:, :2] - mid) @ R.T + mid
+# squared on the face's own middle: the plane that best lays the face over its mirror image (found by laying it over
+# again and again, each point against the nearest one) goes upright, at the middle of the photo's face
+MID = MX + (FACE - CX) / SX
+me.calc_loop_triangles()
+whole = np.empty(len(me.loop_triangles) * 3, np.int64); me.loop_triangles.foreach_get("vertices", whole)
+tree = BVHTree.FromPolygons(V.tolist(), whole.reshape(-1, 3).tolist())
+# the tip of the nose, the point nearest the camera
+tip = V[(np.abs(V[:, 2] - EYES + 0.05) < 0.03) & (np.abs(V[:, 0] - MID) < 0.04)][:, 1].min()
+face = V[(V[:, 2] > EYES - 0.13) & (V[:, 2] < EYES + 0.03) & (np.abs(V[:, 0] - MID) < 0.07) & (V[:, 1] < tip + 0.10)]
+face = face[:: max(1, len(face) // 4000)]
+n, d = np.array([1.0, 0, 0]), MID
+for _ in range(40):
+    m = face - 2 * ((face @ n) - d)[:, None] * n
+    near = [tree.find_nearest(Vector(q)) for q in m]
+    c, off = np.array([h[0] for h in near]), np.array([h[3] for h in near]); ok = off <= np.quantile(off, 0.85)
+    a, b = face[ok], c[ok]; m = (a.mean(0) + b.mean(0)) / 2; h = (a - m).T @ (b - m)
+    n = np.linalg.eigh(h + h.T)[1][:, 0]; n *= -1 if n[0] < 0 else 1; d = n @ m
+turn = np.array(Vector(n).rotation_difference(Vector((1, 0, 0))).to_matrix())
+at = np.array([0, tip + 0.03, EYES]); at[0] = (d - n[1:] @ at[1:]) / n[0]
+lid_at = V[:, 2] > top - 0.006                                        # (the flat lid the scanner closes the cut top with)
+V = (V - at) @ turn.T + [MID, at[1], at[2]]
+top = V[lid_at][:, 2].min()                                           # (leaning now: its lowest side)
+print("SQUARED turn", round(math.degrees(math.atan2(n[1], n[0])), 2), "lean", round(math.degrees(math.atan2(n[2], n[0])), 2), "left over", (np.median(off) * 1000).round(2), "mm at the scan's size")
+def flip(p): return p * [-1, 1, 1] + [2 * MID, 0, 0]
 set_coords(me, V)
 # the scan's own surface and colours, kept to colour the new one
 image = next(i for i in bpy.data.images if i.size[0] > 0)
@@ -82,8 +109,8 @@ me.calc_loop_triangles()
 tri_loops = np.empty(len(me.loop_triangles) * 3, np.int64); me.loop_triangles.foreach_get("loops", tri_loops); tri_loops = tri_loops.reshape(-1, 3)
 tri_verts = np.empty(len(me.loop_triangles) * 3, np.int64); me.loop_triangles.foreach_get("vertices", tri_verts); tri_verts = tri_verts.reshape(-1, 3)
 uv = np.empty(len(me.loops) * 2); me.uv_layers[0].data.foreach_get("uv", uv); uv = uv.reshape(-1, 2)
-# (without the flat lid the scanner closes the cut top with: it carries no colour of the head)
-keep = V[tri_verts][:, :, 2].min(1) < top - 0.006
+# (without the lid: it carries no colour of the head)
+keep = ~lid_at[tri_verts].all(1)
 tri_verts, tri_loops = tri_verts[keep], tri_loops[keep]
 print("TOP", round(top, 4), "CROWN", round(CROWN, 4))
 scan_bvh = BVHTree.FromPolygons(V.tolist(), tri_verts.tolist())
@@ -105,6 +132,30 @@ for v in bm.verts:                       # the largest piece: scans float bits a
     if len(part) > len(best): best = part
 best = set(best)
 bmesh.ops.delete(bm, geom=[v for v in bm.verts if v not in best], context="VERTS")
+# the two sides made alike, halfway between them (the scan has one too wide and one too narrow; the photo is in the
+# middle). The better captured side, to the right on the photo, gives the detail of both: the face point by point, the
+# rest moved by an even drift, so the ear goes across whole
+bm.faces.ensure_lookup_table(); both = BVHTree.FromBMesh(bm)
+bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(MID, 0, 0), plane_no=(1, 0, 0), clear_inner=True, dist=1e-6)
+P = np.array([v.co[:] for v in bm.verts]); other = [both.find_nearest(Vector(q)) for q in flip(P)]
+far = np.array([o[3] for o in other]); gap = flip(np.array([o[0] for o in other])) - P
+some = np.random.default_rng(1).permutation(len(P))[:3000]; drift = np.empty_like(P)
+trust = ss(0.08, 0.05, far[some]) + 1e-6
+for i in range(0, len(P), 4000):
+    g = np.exp(-((P[i:i + 4000, None] - P[None, some]) ** 2).sum(2) / (2 * 0.022 ** 2)) * trust + 1e-12
+    drift[i:i + 4000] = g @ gap[some] / g.sum(1)[:, None]
+w = (ss(tip + 0.17, tip + 0.11, P[:, 1]) * ss(0.02, 0.01, far))[:, None]
+# (the edge where the halves meet stays on the middle, and nothing crosses it)
+edge = np.abs(P[:, 0] - MID) < 1e-5; move = 0.5 * (gap * w + drift * (1 - w))
+move[:, 0] *= ss(0, 0.02, P[:, 0] - MID); P += move
+P[:, 0] = np.where(edge, MID, np.maximum(P[:, 0], MID + 1e-4))
+for v, q in zip(bm.verts, P): v.co = q
+half = bmesh.ops.duplicate(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:])["geom"]
+for v in half:
+    if isinstance(v, bmesh.types.BMVert): v.co.x = 2 * MID - v.co.x
+bmesh.ops.reverse_faces(bm, faces=[f for f in half if isinstance(f, bmesh.types.BMFace)])
+bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(v.co.x - MID) < 1e-5], dist=1e-5)
+print("SEAM", edge.sum(), "points, left open", sum(e.is_boundary and all(abs(v.co.x - MID) < 1e-5 for v in e.verts) for e in bm.edges))
 bmesh.ops.holes_fill(bm, edges=[e for e in bm.edges if e.is_boundary], sides=0)
 bmesh.ops.triangulate(bm, faces=bm.faces[:])
 
@@ -193,7 +244,10 @@ def colour(p, crown_z):
         t0, t1, t2 = uv[tri_loops[t]]; s = t0 * u + t1 * v + t2 * (1 - u - v)
         out[i] = px[min(H - 1, max(0, int(s[1] * H))), min(W - 1, max(0, int(s[0] * W)))]
     return out
+# (each side of the face has its own; the rest of the left takes the right's, whose shape it has)
 COL = colour(P0, lid_z)
+left = np.nonzero((P0[:, 0] < MID) & (P0[:, 2] < -0.89))[0]; w = ss(-0.89, -0.92, P0[left, 2])[:, None]
+COL[left] += (colour(P0[left] * [-1, 1, 1] + [2 * MID, 0, 0], lid_z) - COL[left]) * w
 # (mirrored over a dome, one lock spreads into a wide stripe: the crown keeps only a hint of them)
 lid = ss(lid_z - 0.012, lid_z + 0.012, P0[:, 1])[:, None]
 COL += (np.median(COL[lid[:, 0] > 0.5], 0) - COL) * 0.7 * lid
@@ -211,8 +265,9 @@ passes = (0.0013 / VOXEL) ** 2                                        # (the fin
 x, y, z = P0.T
 behind = ss(-0.95, -1.01, z) * ss(0.40, 0.46, y)                     # behind the ears, above the nape
 above = ss(EYES + 0.075, EYES + 0.11, y)                             # from the hairline up
-seam = np.exp(-(((y - rim_z) / 0.026) ** 2))
-temple = ss(EYES - 0.002, EYES + 0.016, y) * ss(rim_z + 0.04, rim_z + 0.01, y) * ss(-0.868, -0.895, z)    # and the slit where the side hair hangs over the skin     # where the dome was joined on
+seam = np.exp(-(((y - rim_z) / 0.026) ** 2))                         # where the dome was joined on
+temple = ss(EYES - 0.002, EYES + 0.016, y) * ss(rim_z + 0.04, rim_z + 0.01, y) * ss(-0.868, -0.895, z)  # and the slit where the side hair hangs over the skin
+nape = ss(-1.0, -1.05, z) * ss(0.405, 0.42, y) * ss(0.51, 0.48, y)   # and the tuft that sticks out under the back of the head
 P = relax(P0, E, np.clip(np.maximum.reduce([behind, above * 0.7, seam, temple]), 0, 1), int(90 * passes))
 P = relax(P, E, np.full(len(P), 0.35), 2)
 
@@ -224,7 +279,24 @@ r = (np.abs(d[:, 0] / AX) ** EX + np.abs(d[:, 1] / np.where(d[:, 1] > 0, AY, 0.1
 pull = ss(-0.98, -1.07, P[:, 2]) * ss(0.41, 0.49, P[:, 1]) * ss(rim_z + 0.02, rim_z - 0.01, P[:, 1])
 P += (C + d / np.maximum(r, 1e-6)[:, None] - P) * (0.85 * pull)[:, None]
 P = shrink(P, 0.7 * np.clip(np.maximum.reduce([pull, seam, temple, above * 0.6]), 0, 1), int(110 * passes))
-P = shrink(P, 0.9 * temple, int(320 * passes))
+P = shrink(P, 0.9 * np.maximum(temple, nape), int(320 * passes))
+
+# ---------- the face's width, height by height, as on the photo ----------
+# Half the photo's own width there (both sides alike: the narrower one, for locks of hair stick out), in one smooth
+# curve down the head: one for the cheeks and the jaw, one for the ears further back, each easing into the other.
+rows = np.arange(400, 700, 10); g = np.exp(-0.5 * (np.arange(-15, 16) / 4) ** 2); g /= g.sum()
+photo_w = np.array([min(FACE - on[0], on[-1] - FACE) / SX for on in (np.nonzero(mp[row])[0] for row in rows)])
+row = CY - SY * P[:, 1]; side = np.abs(P[:, 0] - MID)
+def widen(z0, z1, name):
+    own = np.array([side[(np.abs(row - r) < 11) & (P[:, 2] < z0) & (P[:, 2] > z1)].max() for r in rows]); k = photo_w / own
+    print("WIDTH", name, dict(zip(rows[::4].tolist(), k[::4].round(2).tolist())))
+    k = np.convolve(np.concatenate([[k[0]] * 15, k, [k[-1]] * 15]), g, "valid").clip(0.75, 1.2)
+    return np.interp(row, rows, k), np.interp(row, rows, own)
+(k0, w0), (k1, w1) = widen(0, -0.92, "face"), widen(-0.96, -1.04, "ears")
+back = ss(-0.92, -0.985, P[:, 2]); ears = ss(620, 560, row)          # (under the ears the jaw's own goes all the way back)
+back = back * ears; k, wide = k0 + (k1 - k0) * back, w0 + (w1 - w0) * back
+k = 1 + (k - 1) * ss(320, 450, row) * ss(770, 680, row)
+P[:, 0] = MID + (P[:, 0] - MID) * (1 + (k - 1) * ss(0.25, 0.85, side / wide))
 
 # ---------- the outline fitted to the photo's ----------
 # Around the hair, seen from the front, the head reaches exactly as far as on the photo: each direction from the
@@ -237,7 +309,7 @@ def ring(v, s):
     k = np.exp(-0.5 * (np.arange(-30, 31) / s) ** 2); k /= k.sum()
     return np.convolve(np.concatenate([v[-30:], v, v[:30]]), k, "valid")
 up = np.sin(A); reach = ss(-0.12, 0.22, up)                          # the hair: from just above the ears round the top
-photo_r = ring(photo_r, 3.0)
+photo_r = ring(photo_r, 4.0)
 at = lambda v, a: np.interp(a, A, v, period=2 * math.pi)
 for it in range(4):
     u, v = CX + SX * (P[:, 0] - MX) - OX, OY - (CY - SY * P[:, 1])
@@ -251,6 +323,9 @@ for it in range(4):
     P[:, 1] = (CY - (OY - v * g)) / SY
     print("OUTLINE fit", it, "ratio", ratio.min().round(3), ratio.max().round(3))
 P = shrink(P, 0.6 * np.clip(np.maximum(pull, above), 0, 1), int(45 * passes))
+# (the step from the hair to the ears belongs to the front's outline: along the side it is eased)
+ledge = ss(EYES - 0.010, EYES + 0.008, P[:, 1]) * ss(EYES + 0.10, EYES + 0.05, P[:, 1]) * ss(-0.850, -0.885, P[:, 2])
+P = shrink(P, 0.9 * ledge, int(420 * passes))
 
 # ---------- the hair: a little thickness from the hairline up, and its own light and dark pressed in as strands ----------
 soft = relax(np.repeat(grey[:, None], 3, 1), E, np.ones(len(P)), 1)
@@ -269,11 +344,12 @@ for p in hi_me.polygons: p.use_smooth = True
 # ---------- even quads ----------
 low_me = hi_me.copy(); ob = bpy.data.objects.new("Cabeca", low_me); bpy.context.scene.collection.objects.link(ob); only(ob)
 low_me.name = "Cabeca"
-# (at ten times the size: the remesher takes edges under a tenth of a millimetre for broken ones)
-set_coords(low_me, coords(low_me) * 10)
+# (at a thousand times the size: the remesher takes edges under a tenth of a millimetre for broken ones, and the
+# smoothing leaves a few far shorter than that)
+set_coords(low_me, coords(low_me) * 1000)
 if "FINISHED" not in bpy.ops.object.quadriflow_remesh(target_faces=FACES, use_mesh_symmetry=False, use_preserve_sharp=False, use_preserve_boundary=False, seed=1):
     raise RuntimeError("quad remesh failed")
-set_coords(ob.data, coords(ob.data) / 10)
+set_coords(ob.data, coords(ob.data) / 1000)
 mod = ob.modifiers.new("encaixe", "SHRINKWRAP"); mod.target = hi; mod.wrap_method = "NEAREST_SURFACEPOINT"
 bpy.ops.object.modifier_apply(modifier=mod.name)
 low_me = ob.data
