@@ -431,7 +431,7 @@ for (let row = 0; TOP + (row - JITTER / 2) * SY < END; row++) {
     // the shirt: its shading alone, lit like the face: lightest over the collarbones, falling away round the shoulders,
     // with the cloth's own folds; the collar a band round the neck with its seam's shadow under it
     const nk = fromNeck[k], round = (0.45 + 0.55 * ss(0, 70, D[k])) * (1 - 0.55 * ss(FRX * 0.6, FRX * 3.2, Math.abs(x - FX)));
-    const shade = nk >= BAND && nk < BAND + SEAM ? 0 : Math.min(1, Math.max(0.08, (nk < BAND ? 0.74 : 0.6 + 0.16 * Math.exp(-(((nk - 85) / 45) ** 2))) * round + 0.24 * folds[k] * (0.35 + 0.65 * round)));
+    const shade = nk >= BAND && nk < BAND + SEAM ? 0 : Math.min(1, Math.max(0.08, (nk < BAND ? 0.7 : 0.58 + 0.16 * Math.exp(-(((nk - 85) / 45) ** 2))) * round + 0.3 * folds[k] * (0.35 + 0.65 * round)));
     if (!cloth[k] && lum < 0.02) continue;
     // the jaw's shadow on the neck: the face stands well in front just above
     const under = cloth[k] || y < CHIN - 60 ? 0 : ss(8, 60, smooth(x, Math.max(TOP, y - 34)) - smooth(x, y));

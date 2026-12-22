@@ -25,7 +25,7 @@ export const LENS = { uPx: { value: 1000 } };
 /** toneOf(lum): the shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .4 : .02 + .25 * pow(lum - 2., 1.4)) : mix(.4, .78, lum - 2.); }`;
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .48 : .04 + .3 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }`;
 /** hotOf(lum): what the mouse lights up gains less where it is already light, or the forehead would burn out */
 const hot = /* glsl */ `
 float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
