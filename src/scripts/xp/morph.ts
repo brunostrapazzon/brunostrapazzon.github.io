@@ -30,7 +30,7 @@ attribute vec4 aRand;
 attribute float aLum, aDim;
 // the face's points that go out of sight as it turns (see hologram.ts)
 attribute vec3 aNrm;
-varying float vLum, vFly, vDim, vHot, vPh, vPx, vCloth;
+varying float vLum, vFly, vDim, vHot, vPh, vPx;
 void main() {
   float tone = toneOf(aLum, uInk);
   vec3 b = aB;
@@ -72,7 +72,7 @@ void main() {
   gl_PointSize = vPx = min(px, 48.0 * uPR);
   // (the name is bright on the dark ground, so on the light one it is dark)
   vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : tone;
-  vFly = fly; vCloth = step(1.5, aLum);
+  vFly = fly;
   vDim = uInk > 0.5 ? cover : seen * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
 }`;
 const frag = /* glsl */ `
@@ -81,13 +81,13 @@ uniform float uAlpha, uGain, uLevel, uInk;
 ${inkDisc}
 ${inkTone}
 ${lit}
-varying float vLum, vFly, vDim, vHot, vPh, vPx, vCloth;
+varying float vLum, vFly, vDim, vHot, vPh, vPx;
 void main() {
   float r = length(gl_PointCoord - 0.5);
   // as a photograph the points are soft, wide splats that run together into one lit surface
   float m = mix(1.0 - smoothstep(0.05, 0.5, r), exp(-r * r * 18.0), vPh);
   if (uInk > 0.5) { gl_FragColor = vec4(inkTone(vLum), inkDisc(r, vPx) * min(1.0, uAlpha * vDim)); return; }
-  vec3 c = mix(mix(uColA, uColC, vPh), uColB, max(smoothstep(0.15, 0.9, vLum + vHot * 0.5), vCloth * vPh));
+  vec3 c = mix(mix(uColA, uColC, vPh), uColB, smoothstep(0.15, 0.9, vLum + vHot * 0.5));
   // as a photograph, shade follows the tone all the way down: dark hair, brows and eyes stay dark
   c *= mix(0.7 + vLum * 0.5 + vFly * 0.9 + vHot * 0.9, lit(vLum) + vHot * 0.6 * hotOf(vLum), vPh);
   gl_FragColor = vec4(c * m * uAlpha * vDim * mix(uLevel, uGain, vPh), 1.0);

@@ -329,6 +329,28 @@ P = shrink(P, 0.6 * np.clip(np.maximum(pull, above), 0, 1), int(45 * passes))
 ledge = ss(EYES - 0.010, EYES + 0.008, P[:, 1]) * ss(EYES + 0.10, EYES + 0.05, P[:, 1]) * ss(-0.850, -0.885, P[:, 2])
 P = shrink(P, 0.9 * ledge, int(420 * passes))
 
+# ---------- the ears, out from behind the cheeks ----------
+# The width taken from the photo so far is the ears', and the cheeks were stretched to it: seen from the front they hid
+# the ears, and the photo's own ears lay flat on them, like a mask that stood off the head as it turned. The cheeks are
+# drawn in to where the photo shows them end (EDGE: half the face's width at some rows, both sides alike), the ears
+# reach the outline, and the hair behind them stays just inside it.
+EDGE = ((420, 440, 460, 480, 500, 520, 540, 556), (189, 185.5, 180.5, 176, 174, 171.5, 169.5, 168))
+rows = np.arange(360, 760, 5.0); g = np.exp(-0.5 * (np.arange(-6, 7) / 2) ** 2); g /= g.sum()
+even = lambda v: np.convolve(np.pad(v, 6, "edge"), g, "valid")
+rim = even(np.array([min(FACE - on[0], on[-1] - FACE) for on in (np.nonzero(mp[int(r)])[0] for r in rows)], float))
+for it in range(3):
+    row, u, z = CY - SY * P[:, 1], CX + SX * (P[:, 0] - MX) - FACE, P[:, 2]; side = np.abs(u)
+    reach = lambda z0, z1: even(np.array([side[(np.abs(row - r) < 7) & (z < z0) & (z > z1)].max() for r in rows]))
+    at_row = lambda v: np.interp(row, rows, v)
+    face, ear = reach(0, -0.945), reach(-0.975, -1.006)
+    k = 1 + (at_row(np.minimum(np.interp(rows, *EDGE) / face, 1)) - 1) * ss(-0.985, -0.945, z) * ss(368, 436, row) * ss(585, 548, row) * ss(0.45, 0.95, side / at_row(face))
+    k *= 1 + (at_row(rim / ear) - 1) * ss(-0.955, -0.978, z) * ss(-1.028, -1.006, z) * ss(408, 430, row) * ss(556, 540, row) * ss(0.7, 0.95, side / at_row(ear))
+    room = at_row(rim) - np.interp(row, (400, 440, 540, 600), (0, 9, 9, 14))
+    k *= 1 + (np.minimum(1, room / np.maximum(side, 1)) - 1) * ss(-1.0, -1.03, z) * ss(-1.24, -1.12, z) * ss(395, 440, row) * ss(740, 660, row)
+    P[:, 0] += u * (k - 1) / SX
+row = CY - SY * P[:, 1]
+P = shrink(P, 0.7 * ss(360, 395, row) * ss(445, 425, row) * ss(-0.80, -0.86, P[:, 2]) * ss(-1.15, -1.05, P[:, 2]) * (1 - ss(422, 432, row) * ss(-0.95, -0.97, P[:, 2])), int(60 * passes))
+
 # ---------- the jaw, a little wider and squarer than the photo's ----------
 # The same curve as in face-from-photo.mjs, which moves the photo's points as much: strongest at the jaw's corners,
 # from under the mouth to under the chin. The mouth and the middle of the chin stay, and the neck follows less.

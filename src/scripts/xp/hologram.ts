@@ -25,7 +25,7 @@ export const LENS = { uPx: { value: 1000 } };
 /** toneOf(lum): the shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .32 : .17 * (lum - 2.)) : mix(.02, .26, lum - 2.); }`;
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .4 : .02 + .25 * pow(lum - 2., 1.4)) : mix(.4, .78, lum - 2.); }`;
 /** hotOf(lum): what the mouse lights up gains less where it is already light, or the forehead would burn out */
 const hot = /* glsl */ `
 float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
@@ -33,7 +33,7 @@ float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
  *  little light; the shirt's are all large, so that it is solid without being the brightest thing there */
 export const sizeGlsl = /* glsl */ `
 ${hot}
-float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 ? tone : .92) * 1.95) * FINE; }
+float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 ? tone : max(tone, .45)) * 1.95) * FINE; }
 // (they keep to the size the face has on the screen: apart they would fade, crowded they would glare)
 float photoReach(float px, float k) { return px * .00953 * k; }`;
 /** headTurn(y, look): the head turns on its neck towards the mouse, and the shoulders all but stay where they are.
@@ -47,7 +47,7 @@ mat3 headTurn(float y, vec2 look) { vec2 a = look * mix(.05, 1., smoothstep(-1.1
  *  photo's own points, whose direction only says when they hide, have no upward part). The hair gives up less: its edge
  *  is what closes the head; ink gives up nothing, for its dots only cover each other */
 export const seenGlsl = /* glsl */ `
-float seenAt(vec3 n, float k, float tone, float ink) { return smoothstep(.02, .22, k) * (n.y == 0. || ink > .5 ? 1. : min(1., mix(.25, 1., clamp(k, 0., 1.)) * mix(1.9, 1., smoothstep(.15, .33, tone)))); }`;
+float seenAt(vec3 n, float k, float tone, float ink) { return smoothstep(.02, .22, k) * (n.y == 0. || ink > .5 ? 1. : min(1., mix(.55, 1., clamp(k, 0., 1.)) * mix(1.9, 1., smoothstep(.15, .33, tone)))); }`;
 /** inkDot(lum, span, z): a dot's width in the canvas's pixels, for points `span` apart seen from z away */
 export const inkGlsl = /* glsl */ `
 uniform float uPx;
@@ -94,7 +94,7 @@ attribute float aLum;
 // the direction a point has to be seen from: where the surface faces, on the sides and back of the head; for the photo's
 // points, one that turns away as the head hides them (zero: always drawn)
 attribute vec3 aNrm;
-varying float vLum, vAlpha, vScan, vPh, vPx, vCloth;
+varying float vLum, vAlpha, vScan, vPh, vPx;
 void main(){
   float tone = toneOf(aLum, uInk);
   vec3 f = position;
@@ -144,7 +144,7 @@ void main(){
   }
   gl_PointSize = vPx = min(px, 48. * uPR);
 
-  vLum = tone; vCloth = step(1.5, aLum);
+  vLum = tone;
   vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * mix(show, 1., e) * uVis * cover;
   // once the board around a landed point is built, the point sinks into it and stays as a faint spark
   vAlpha *= 1. - e * 0.7 * smoothstep(0.4, 1., buildK(aBoard.xz, 0.));
@@ -158,14 +158,14 @@ uniform float uGain, uLevel, uInk;
 ${inkDisc}
 ${inkTone}
 ${lit}
-varying float vLum, vAlpha, vScan, vPh, vPx, vCloth;
+varying float vLum, vAlpha, vScan, vPh, vPx;
 void main(){
   float r = length(gl_PointCoord - .5);
   if (uInk > .5) { gl_FragColor = vec4(inkTone(vLum), inkDisc(r, vPx) * vAlpha); return; }
   // as a photograph the points are soft, wide splats that run together into one lit surface
   float m = mix(1. - smoothstep(.05, .5, r), exp(-r * r * 18.), vPh);
-  // (the photograph's shades are a paler blue than the falling points, and the shirt has none: it is white)
-  vec3 c = mix(mix(uColA, uColC, vPh), uColB, max(smoothstep(.15, .9, vLum), vCloth * vPh));
+  // (the photograph's shades are a paler blue than the falling points)
+  vec3 c = mix(mix(uColA, uColC, vPh), uColB, smoothstep(.15, .9, vLum));
   // as a photograph, shade follows the tone all the way down: dark hair, brows and eyes stay dark
   c *= mix(.55 + vScan * 1.8 + vLum * .45, lit(vLum) + vScan * 1.2 * hotOf(vLum), vPh);
   // uLevel: how bright each point is otherwise (falling, on the board), lower when there are many
