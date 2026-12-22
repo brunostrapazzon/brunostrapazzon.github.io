@@ -196,7 +196,7 @@ export function buildIntro(o: {
       m.update(time, camera, still);
       // the large face looks straight out at the visitor, turning only a little towards the mouse
       const k = MathUtils.smoothstep(time - tBegin, 1.5, 3.2);
-      m.uniforms.uTurn.value.set(look.x * 0.26 * k, -look.y * 0.16 * k);
+      m.uniforms.uTurn.value.set(look.x * 0.22 * k, -look.y * 0.14 * k);
       // the points react to the mouse once they are in place, not while they fly off
       m.uniforms.uStir.value = state === "leaving" ? 0 : 1;
       const p = m.progress(time);

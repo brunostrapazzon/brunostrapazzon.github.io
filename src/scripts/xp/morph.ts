@@ -138,7 +138,7 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, n
     // the same turn as the shader gives the face
     if (current.local && i < uniforms.uNFace.value) {
       const at = uniforms.uPivot.value, m = uniforms.uModel.value, t = uniforms.uTurn.value;
-      const k = MathUtils.lerp(0.05, 1, MathUtils.smoothstep(m.x + (bw.y - at.y) / m.y, -1, -0.5));
+      const k = MathUtils.lerp(0.05, 1, MathUtils.smoothstep(m.x + (bw.y - at.y) / m.y, -1.1, -0.35));
       bw.sub(at).applyAxisAngle(RIGHT, t.y * k).applyAxisAngle(UP, t.x * k).add(at);
     }
     if (current.local) bw.set(bw.x + shift.x, bw.y + shift.y, bw.z).applyMatrix4(cam);

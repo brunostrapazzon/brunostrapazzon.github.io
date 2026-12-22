@@ -70,7 +70,7 @@ export async function start(root: HTMLElement) {
     for (let i = 0; i < face.length; i += 3) {
       face[i] = FACE.x + faceModel[i] * FACE_SCALE; face[i + 1] = FACE.y + faceModel[i + 1] * FACE_SCALE; face[i + 2] = FACE.z + faceModel[i + 2] * FACE_SCALE;
     }
-    introSeq = buildIntro({ model: faceModel, lum: lumArr, nrm: nrmArr, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.25 : 0.26, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
+    introSeq = buildIntro({ model: faceModel, lum: lumArr, nrm: nrmArr, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.2 : 0.19, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
     scene.add(introSeq.points);
   }
   // the hologram follows the pointer; after the intro, it starts to only gently
@@ -157,7 +157,7 @@ export async function start(root: HTMLElement) {
     const header = 64, beside = w >= 960 && h > 240 && w - words > 240;
     // the bust's width, shoulder to shoulder, and its height, down to under the collar, in the scene's units
     const across = 3.6 * FACE_SCALE, tall = 2.45 * FACE_SCALE;
-    const scale = beside ? Math.min(((w - words) * 0.84) / across, ((h - header) * 0.76) / tall) : h / (2 * tan * 7.6);
+    const scale = beside ? Math.min(((w - words) * 0.9) / across, ((h - header) * 0.76) / tall) : h / (2 * tan * 7.6);
     contactX = endX = beside ? w / 2 - (words + w) / 2 : offX;
     contactY = endY = beside ? -header / 2 : offY;
     // (the bust's middle, a little over the model's own)
@@ -173,7 +173,7 @@ export async function start(root: HTMLElement) {
       endY = h / 2 - (header + bottom) / 2;
     }
     if (!beside && bottom - top > 120) {
-      const fit = Math.min((w * 0.95) / across, ((bottom - top) * 0.9) / tall);
+      const fit = Math.min((w * 0.95) / across, ((bottom - top) * 0.76) / tall);
       end.z = CORE_FACE.z + h / (2 * tan * fit);
       // (the bust's middle, in the gap's middle)
       end.y = CORE_FACE.y + 0.07 * FACE_SCALE;

@@ -388,10 +388,10 @@ for (let row = 0; TOP + (row - JITTER / 2) * SY < END; row++) {
     const xa = Math.max(0, x - 4), xb = Math.min(W - 1, x + 4), ya = Math.max(TOP, y - 4), yb = Math.min(BOTTOM - 1, y + 4);
     const gx = (smooth(xb, y) - smooth(xa, y)) / (xb - xa), gy = (smooth(x, yb) - smooth(x, ya)) / Math.max(1, yb - ya);
     const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
-    const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.45 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
+    const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.15 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
     // the shirt: its shading alone, darker towards the shoulders' edge, with a little light over the collarbones; the
     // collar is a plain band round the neck, lighter than the rest, with its seam's shadow under it
-    const nk = fromNeck[k], shade = nk <= BAND ? 0.95 : nk < BAND + SEAM ? 0 : (0.2 + 0.4 * ss(0, 90, D[k])) * (1 + 0.35 * Math.exp(-(((nk - 85) / 45) ** 2)));
+    const nk = fromNeck[k], shade = nk <= BAND ? 0.8 : nk < BAND + SEAM ? 0 : (0.2 + 0.4 * ss(0, 90, D[k])) * (1 + 0.35 * Math.exp(-(((nk - 85) / 45) ** 2)));
     if (!cloth[k] && lum < 0.02) continue;
     // the jaw's shadow on the neck: the face stands well in front just above
     const under = cloth[k] || y < CHIN - 60 ? 0 : ss(8, 60, smooth(x, Math.max(TOP, y - 34)) - smooth(x, y));
@@ -516,8 +516,10 @@ if (SHELL) {
     if (rand() + 0.5 < ss(low - 30, low + 15, y)) continue;
     if (near) lum += (near[0] - lum) * (1 - ss(0, FRX * 0.4, near[1]));
     lum *= 1 + (bump < 0 ? 0.75 : 0.3) * bump;
-    // (no lighter than shaded skin: the ear would be a bright slit between the cheek and the hair)
-    const p = [x, y, z, Math.min(0.42, lum), nx, -ny, nz];
+    // (beside the face, the ear and the hair behind it run together into one soft shade: told apart, the ear would be a
+    // bright slit between two dark strips)
+    const ear = 0.8 * ss(FY - FRY * 0.35, FY - FRY * 0.05, y);
+    const p = [x, y, z, Math.min(0.42, lum) * (1 - ear) + 0.27 * ear, nx, -ny, nz];
     place(p);
     // (the direction in the hologram's axes: y up, z towards the viewer; the depth is already eased in P)
     back.push(p);

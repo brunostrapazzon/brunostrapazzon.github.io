@@ -25,13 +25,13 @@ export const LENS = { uPx: { value: 1000 } };
 /** toneOf(lum): the shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .4 : .17 * (lum - 2.)) : mix(.36, .7, lum - 2.); }`;
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .32 : .17 * (lum - 2.)) : mix(.36, .7, lum - 2.); }`;
 /** headTurn(y, look): the head turns on its neck towards the mouse, and the shoulders all but stay where they are.
  *  y: how high in the face's model, look: how far it turns, sideways and up or down, in radians */
 export const turnGlsl = /* glsl */ `
 mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
 mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
-mat3 headTurn(float y, vec2 look) { vec2 a = look * mix(.05, 1., smoothstep(-1., -.5, y)); return rotY(a.x) * rotX(a.y); }`;
+mat3 headTurn(float y, vec2 look) { vec2 a = look * mix(.05, 1., smoothstep(-1.1, -.35, y)); return rotY(a.x) * rotX(a.y); }`;
 /** inkDot(lum, span, z): a dot's width in the canvas's pixels, for points `span` apart seen from z away */
 export const inkGlsl = /* glsl */ `
 uniform float uPx;
@@ -52,7 +52,7 @@ float inkDisc(float r, float px) { return clamp((.5 - r) * px, 0., 1.); }`;
 /** how brightly a tone glows on the dark ground: the lightest skin is held back, or its points melt into a glare, and the
  *  darkest hair, brows and beard keep a little light, or they would vanish into the ground */
 export const lit = /* glsl */ `
-float lit(float lum) { return .07 + pow(lum - .62 * max(0., lum - .5), .95) * 1.05; }`;
+float lit(float lum) { return .12 + pow(lum - .74 * max(0., lum - .5), .95) * 1.05; }`;
 /** the light ground's two greys: the photograph's darkest places (and the name), and its lightest */
 export const inkColors = () => ({ uInkDark: { value: shown("#3f4145", EXPOSURE) }, uInkPale: { value: shown("#a6a8ac", EXPOSURE) } });
 export const inkTone = /* glsl */ `
@@ -80,7 +80,7 @@ void main(){
   float tone = toneOf(aLum, uInk);
   vec3 f = position;
   // the face follows the pointer, a little: it keeps looking out at the visitor
-  mat3 look = headTurn(position.y, uLook * vec2(.3, -.16));
+  mat3 look = headTurn(position.y, uLook * vec2(.25, -.14));
   f = look * f;
   // (a faint drift; much fainter when the points draw the photograph, or its grid would blur)
   f += 0.01 * (1. - 0.85 * uPhoto) * vec3(sin(uTime*1.3 + aRand.z*40.), cos(uTime*1.1 + aRand.z*27.), sin(uTime*0.7 + aRand.z*9.));
