@@ -13,7 +13,7 @@ então o site se lê completo sem WebGL, com leitor de tela ou com movimento red
    onde o mouse passa acendem e giram de leve em volta dele. A página espera ali até a primeira rolagem (ou tecla); então os
    pontos saem do rosto grande e do nome e voam até o lugar do holograma, à direita, e a abertura aparece.
    Não há introdução com movimento reduzido, ao voltar pelo navegador ou ao abrir um link para uma seção.
-2. **Abertura.** O rosto em holograma, feito de cerca de 32 mil pontos, acompanha o ponteiro.
+2. **Abertura.** O rosto em holograma, feito de cerca de 28 mil pontos, acompanha o ponteiro.
    No tema claro ele e o nome são impressos como retícula, em tons de cinza: pontos do mesmo tipo, maiores e mais escuros onde a foto é escura.
    Na rolagem, os pontos caem como chuva e a placa-mãe nasce deles: antes não há nada, e cada parte se forma
    onde os pontos pousam, primeiro como pontinhos azuis, depois sólida, subindo da placa. Os primeiros pontos
