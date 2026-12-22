@@ -118,8 +118,9 @@ export async function start(root: HTMLElement) {
   });
   // a panel's window is ±0.07 of the opening; with stops closer than twice that, it shrinks to half the gap
   const panelFit = n > 1 ? Math.min(1, span / (n - 1) / 0.14) : 1;
-  // the opening ends at the top of the avenue, before the processor
-  road(1, -25, 0, 0.4, ZONES.core[1] + 4, 3);
+  // the opening ends at the top of the avenue, before the processor, looking down enough to leave clear ground
+  // under the closing words
+  road(1, -25, 0, 0, ZONES.core[1] + 13.5, 3);
 
   // ---------- the stops after the opening, anchored to the sections ----------
   const story = (name: string) => document.querySelector<HTMLElement>(`[data-story="${name}"]`);

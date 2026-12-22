@@ -90,9 +90,9 @@ void main() {
   float dash = step(fract((u + 0.45) / 1.8), 0.5) * step(0.3, u) * (1.0 - smoothstep(0.027, 0.027 + fw, abs(v - vWide * 0.5)));
   // the timeline avenue lights up from west to east as the timeline is read
   float lit = vBus * (1.0 - smoothstep(uBusX - 0.5, uBusX + 0.5, vW.x));
-  // seen from far above, the streets sink into the board: the kerbs dim to faint traces
+  // seen from far above the kerbs dim, so the chips and the wires stand out, but the grid of streets still reads
   float dist = length(vW - cameraPosition);
-  float near = 1.0 - 0.92 * smoothstep(55.0, 140.0, dist);
+  float near = 1.0 - 0.58 * smoothstep(55.0, 140.0, dist);
   vec3 col = uAsphalt;
   col = mix(col, mix(uCurb, uLit, lit), curb * mix(0.3, 1.0, near) * near);
   col += uLane * dash * (0.32 + lit * 0.5) * near;
@@ -124,7 +124,7 @@ void main() {
   float hole = 1.0 - smoothstep(0.24, 0.24 + rw, r);
   float lit = vBus * (1.0 - smoothstep(uBusX - 0.5, uBusX + 0.5, vW.x));
   float dist = length(vW - cameraPosition);
-  float near = 1.0 - 0.92 * smoothstep(55.0, 140.0, dist);
+  float near = 1.0 - 0.58 * smoothstep(55.0, 140.0, dist);
   vec3 col = uAsphalt;
   col = mix(col, mix(uCurb, uLit, lit) * 0.55, ring * near);
   col = mix(col, vec3(0.006, 0.008, 0.016), hole);
