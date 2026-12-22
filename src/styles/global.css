@@ -923,7 +923,7 @@ html.list-focus[data-theme="dark"] main:has(> .xp) > section[data-story="project
 .xp-intro { display: none; }
 html.intro { overflow: hidden; scrollbar-gutter: stable; background: var(--scene); }
 html.intro .xp-intro { display: block; position: absolute; inset: 0 0 auto; height: 100svh; z-index: 2; pointer-events: none; }
-.xp-intro { --in-top: 69%; --in-size: clamp(3rem, 9.4vw, 11.5rem); --in-lines: 1; }
+.xp-intro { --in-top: 72%; --in-size: clamp(3rem, 7.9vw, 9.6rem); --in-lines: 1; }
 .xp-intro-name {
   position: absolute; left: var(--gutter); right: var(--gutter); top: var(--in-top); margin: 0;
   text-align: center; white-space: nowrap; color: #e6edff;
@@ -952,7 +952,7 @@ html.intro .site-header, html.intro .dock, html.intro .xp-skip:not(:focus-visibl
 .site-header { transition: border-color 0.2s, opacity 0.9s var(--ease); }
 .dock { transition: transform 0.45s var(--ease), opacity 0.6s; }
 @media (max-width: 719px) {
-  .xp-intro { --in-top: 60%; --in-size: clamp(2.5rem, 13vw, 5.5rem); --in-lines: 2; }
+  .xp-intro { --in-top: 60%; --in-size: clamp(2.4rem, 12vw, 5rem); --in-lines: 2; }
   .xp-intro-name { white-space: normal; }
   .xp-intro-name span { display: block; }
 }

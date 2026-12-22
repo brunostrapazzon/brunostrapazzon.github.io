@@ -50,10 +50,10 @@ export async function start(root: HTMLElement) {
   const holo = await buildHologram("/xp/face.bin", facePos, FACE_SCALE, (n) => board.sample(n), "/xp/face-back.bin");
   scene.add(holo.points);
   // the points are drawn as a photograph too (each in its own tone), for the moments they are the face
-  const FACE_GAIN = 0.7;
+  const FACE_GAIN = 0.9;
   holo.uniforms.uPhoto.value = 1;
   // (the opening's face is further away and smaller than the intro's, so its points are drawn a little brighter)
-  holo.uniforms.uGain.value = FACE_GAIN * 1.4;
+  holo.uniforms.uGain.value = FACE_GAIN * 1.5;
   // and the same points, falling and on the board, as bright together as the old, sparser face's were
   const LEVEL = Math.min(1, Math.sqrt(19000 / holo.front));
   holo.uniforms.uLevel.value = LEVEL;
@@ -70,7 +70,7 @@ export async function start(root: HTMLElement) {
     for (let i = 0; i < face.length; i += 3) {
       face[i] = FACE.x + faceModel[i] * FACE_SCALE; face[i + 1] = FACE.y + faceModel[i + 1] * FACE_SCALE; face[i + 2] = FACE.z + faceModel[i + 2] * FACE_SCALE;
     }
-    introSeq = buildIntro({ model: faceModel, lum: lumArr, nrm: nrmArr, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.35 : 0.43, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
+    introSeq = buildIntro({ model: faceModel, lum: lumArr, nrm: nrmArr, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.25 : 0.26, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
     scene.add(introSeq.points);
   }
   // the hologram follows the pointer; after the intro, it starts to only gently
@@ -157,20 +157,26 @@ export async function start(root: HTMLElement) {
     const header = 64, beside = w >= 960 && h > 240 && w - words > 240;
     // the bust's width, shoulder to shoulder, and its height, down to under the collar, in the scene's units
     const across = 3.6 * FACE_SCALE, tall = 2.45 * FACE_SCALE;
-    const scale = beside ? Math.min((w - words) / across, ((h - header) * 0.76) / tall) : h / (2 * tan * 7.6);
+    const scale = beside ? Math.min(((w - words) * 0.84) / across, ((h - header) * 0.76) / tall) : h / (2 * tan * 7.6);
     contactX = endX = beside ? w / 2 - (words + w) / 2 : offX;
     contactY = endY = beside ? -header / 2 : offY;
-    const mid = CORE_FACE.y + (beside ? 0.1 : 0) * FACE_SCALE;
+    // (the bust's middle, a little over the model's own)
+    const mid = CORE_FACE.y + (beside ? 0.07 : 0) * FACE_SCALE;
     const at = { y: mid, z: CORE_FACE.z + h / (2 * tan * scale) }, end = { ...at };
     // at the end of the page the room behind the words is the gap between them and the footer: the whole bust moves
     // into it (left where it was, the gap would show a strip of it)
     const page = document.documentElement.scrollHeight - scrollY - h;
     const top = contact.getBoundingClientRect().bottom - page, bottom = (contact.closest("main")?.nextElementSibling?.getBoundingClientRect().top ?? 0) - page;
+    if (beside && bottom > header + 200 && bottom < h) {
+      // beside them, it stays in the middle of what the footer leaves
+      end.z = CORE_FACE.z + h / (2 * tan * Math.min(scale, ((bottom - header) * 0.8) / tall));
+      endY = h / 2 - (header + bottom) / 2;
+    }
     if (!beside && bottom - top > 120) {
-      const fit = Math.min((w * 0.95) / across, ((bottom - top) * 0.78) / tall);
+      const fit = Math.min((w * 0.95) / across, ((bottom - top) * 0.9) / tall);
       end.z = CORE_FACE.z + h / (2 * tan * fit);
       // (the bust's middle, in the gap's middle)
-      end.y = CORE_FACE.y + 0.1 * FACE_SCALE;
+      end.y = CORE_FACE.y + 0.07 * FACE_SCALE;
       endX = 0;
       endY = h / 2 - (top + bottom) / 2;
     }
@@ -340,7 +346,8 @@ export async function start(root: HTMLElement) {
     camera.fov = w / h < 0.8 ? 56 : 38;
     camera.updateProjectionMatrix();
     // shift the framing, not the camera: wide screens put the face right of centre, tall screens higher up
-    offX = w / h > 1.1 ? -0.17 * w : 0;
+    // (as far right as leaves its shoulder some room at the edge: the bust is 0.88 of the screen's height wide)
+    offX = w / h > 1.1 ? -Math.max(0.1 * w, Math.min(0.19 * w, w / 2 - 0.47 * h)) : 0;
     // a district pointed at in the list sits right of centre, behind the quieter end of the rows
     listOffX = w / h > 1.1 ? -0.2 * w : 0;
     offY = w / h < 0.8 ? 0.2 * h : w / h < 1.1 ? 0.12 * h : 0;
@@ -489,7 +496,7 @@ export async function start(root: HTMLElement) {
     // while the face is shown up close (the intro, the opening, the contact) the glow is softer, so the face
     // stays sharp enough to be recognised
     const faceUp = Math.max(1 - MathUtils.smoothstep(xp, 0.06, 0.2), rebuild);
-    bloom.strength = 0.85 - 0.45 * faceUp;
+    bloom.strength = 0.85 - 0.55 * faceUp;
     // the board stays in fog until the face starts to fall
     let fogD = MathUtils.lerp(0.02, 0.13, 1 - MathUtils.smoothstep(xp, 0.12, 0.32));
     // high above the board the fog thins out, so the whole board is seen clearly

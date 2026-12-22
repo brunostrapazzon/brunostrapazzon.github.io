@@ -329,7 +329,7 @@ for (let y = BOTTOM - 2; y >= CHIN - 60; y--) for (let x = W - 2; x >= 1; x--) {
 const SY = GRID * Math.sqrt(3) / 2;
 const pts = [];
 // the collar's width, and the seam under it, in photo pixels
-const BAND = 27, SEAM = 6;
+const BAND = 26, SEAM = 8;
 const END = COLLAR ? COLLAR[0] : BOTTOM;
 // the outermost pixels of the person carry the wall's light (a bright rim round the dark hair, loose sparks on the
 // neck): a point there takes its tone from further in, straight away from the outline
@@ -389,12 +389,17 @@ for (let row = 0; TOP + (row - JITTER / 2) * SY < END; row++) {
     const gx = (smooth(xb, y) - smooth(xa, y)) / (xb - xa), gy = (smooth(x, yb) - smooth(x, ya)) / Math.max(1, yb - ya);
     const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
     const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.45 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
-    // the shirt: its shading alone, darker round the shoulders' edge; the collar is a plain band round the neck, set
-    // apart by its seam, where there are no points
-    if (cloth[k] && fromNeck[k] > BAND && fromNeck[k] < BAND + SEAM) continue;
-    const shade = fromNeck[k] <= BAND ? 1 : 0.3 + 0.7 * ss(0, 80, D[k]);
+    // the shirt: its shading alone, darker towards the shoulders' edge, with a little light over the collarbones; the
+    // collar is a plain band round the neck, lighter than the rest, with its seam's shadow under it
+    const nk = fromNeck[k], shade = nk <= BAND ? 0.95 : nk < BAND + SEAM ? 0 : (0.2 + 0.4 * ss(0, 90, D[k])) * (1 + 0.35 * Math.exp(-(((nk - 85) / 45) ** 2)));
     if (!cloth[k] && lum < 0.02) continue;
-    pts.push([JITTER ? xf : x, JITTER ? yf : y, smooth(x, y), cloth[k] ? shade : lum, cloth[k]]);
+    // the jaw's shadow on the neck: the face stands well in front just above
+    const under = cloth[k] || y < CHIN - 60 ? 0 : ss(8, 60, smooth(x, Math.max(TOP, y - 34)) - smooth(x, y));
+    // the turn that takes the surface out of sight there, or its points would bunch into a line at the face's edge
+    const away = (Math.atan2(-gx, 1) * 180) / Math.PI, turn = cloth[k] || y < FY - FRY * 0.1 || Math.abs(away) < 62 ? 0 : Math.sign(away) * Math.max(8, 86 - Math.abs(away));
+    // (at the jaw's outline the depth falls away to the wall's: those points would hang beside the face as it turns)
+    const z = y > FY && y < CHIN - 40 && D[k] < RIM ? Math.max(smooth(x, y), smooth(xi, yi) - 26) : smooth(x, y);
+    pts.push([JITTER ? xf : x, JITTER ? yf : y, z, cloth[k] ? shade : lum * (1 - 0.4 * under), cloth[k], turn]);
   }
 }
 if (!pts.length) { console.error("no points: check --crop, --chin and the mask"); process.exit(1); }
@@ -493,24 +498,26 @@ if (SHELL) {
   };
   for (const [x, y, z, t, nx, ny, nz, , bump, mean] of spots) {
     if (taken(x, y, z)) continue;
-    // (they thin out where the neck runs into the collar, which the photo draws)
-    if (rand() + 0.5 < ss(CHIN - 40, CHIN + 10, y)) continue;
     let lum;
     if (t !== null) {
-      // (below the ears it is the neck's skin, whatever the scan has: its hair there would hang like a strip)
-      const nape = ss(FY + FRY * 0.3, FY + FRY * 0.55, y);
-      const s = Math.max(nape, ss(hair + (skin - hair) * 0.15, hair + (skin - hair) * 0.45, t));
+      if (y > FY + FRY * 0.18 && t < hair + (skin - hair) * 0.3) continue; // (nor its hair there)
+      const s = ss(hair + (skin - hair) * 0.15, hair + (skin - hair) * 0.45, t);
       const strand = Math.min(1.8, Math.max(0.3, (t / Math.max(mean, hair * 0.5)) ** 2));
-      lum = HAIR * strand * (1 - s) + SKIN * 0.8 * Math.min(1.3, Math.max(t / skin, 0.7 * nape)) * s;
+      lum = HAIR * strand * (1 - s) + SKIN * 0.8 * Math.min(1.3, t / skin) * s;
     } else {
       // no tones in the file: hair down to the nape, then the skin of the neck, with some grain
       const s = ss(FY + FRY * 0.55, FY + FRY * 0.95, y);
       lum = (HAIR * (1 - s) + SKIN * 0.8 * s) * (0.75 + 0.5 * (rand() + 0.5));
     }
     const near = beside(x, y, z);
+    // under the ears only what lies near the photo's own neck, less the further behind: the scan's nape would hang
+    // beside it like a strip
+    const low = CHIN + 5 - (CHIN - FY - FRY * 0.1) * ss(0, FRX * 0.75, near ? near[1] : 1e6);
+    if (rand() + 0.5 < ss(low - 30, low + 15, y)) continue;
     if (near) lum += (near[0] - lum) * (1 - ss(0, FRX * 0.4, near[1]));
     lum *= 1 + (bump < 0 ? 0.75 : 0.3) * bump;
-    const p = [x, y, z, Math.min(1, lum), nx, -ny, nz];
+    // (no lighter than shaded skin: the ear would be a bright slit between the cheek and the hair)
+    const p = [x, y, z, Math.min(0.42, lum), nx, -ny, nz];
     place(p);
     // (the direction in the hologram's axes: y up, z towards the viewer; the depth is already eased in P)
     back.push(p);
@@ -547,6 +554,7 @@ for (const way of [1, -1]) for (let deg = 3; deg <= 24; deg += 3) {
     if (over > 2) hiddenAt[i] = way * deg;
   });
 }
+pts.forEach((p, i) => { const t = Math.round(p[5]); if (t && (!hiddenAt[i] || Math.abs(t) < Math.abs(hiddenAt[i]))) hiddenAt[i] = t; });
 console.log(`${hiddenAt.filter(Boolean).length} points go out of sight as the head turns`);
 const qv = new DataView(new ArrayBuffer(pts.length * 8));
 placed.forEach(([x, y, z], i) => {

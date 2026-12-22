@@ -4,21 +4,23 @@
 // Targets are either in world space or fixed to the camera (a formation on screen).
 // The flight is a quadratic Bézier with a per-point delay.
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, MathUtils, Matrix3, Matrix4, PerspectiveCamera, Points,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, MathUtils, Matrix4, PerspectiveCamera, Points,
   ShaderMaterial, Vector2, Vector3,
 } from "three";
 import { TRAIL, stirGlsl } from "./trail";
-import { FINE, LENS, inkBlend, inkColors, inkDisc, inkGlsl, inkTone, lit, toneGlsl } from "./hologram";
+import { FINE, LENS, SHADE, inkBlend, inkColors, inkDisc, inkGlsl, inkTone, lit, toneGlsl, turnGlsl } from "./hologram";
 
 const vert = /* glsl */ `
 ${stirGlsl}
 ${toneGlsl}
+${turnGlsl}
 ${inkGlsl}
 uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uInk, uThin;
 // how far apart the points are, on the light ground: the face's where they come from and where they go, the name's
 uniform vec3 uSpan;
 uniform mat4 uCam;
-uniform mat3 uFaceRot;
+// how far the face turns, what it turns about, and its model's height at that place and its size
+uniform vec2 uTurn, uModel;
 uniform vec3 uPivot;
 uniform vec2 uShift;
 attribute vec3 aA, aB;
@@ -26,12 +28,13 @@ attribute vec4 aRand;
 attribute float aLum, aDim;
 // the face's points that go out of sight as it turns (see hologram.ts)
 attribute vec3 aNrm;
-varying float vLum, vFly, vDim, vHot, vPh, vPx;
+varying float vLum, vFly, vDim, vHot, vPh, vPx, vCloth;
 void main() {
   float tone = toneOf(aLum, uInk);
   vec3 b = aB;
+  mat3 turn = headTurn(uModel.x + (b.y - uPivot.y) / uModel.y, uTurn);
   // the first uNFace points can be a face that turns on its own (the intro's, towards the mouse)
-  if (uBLocal > 0.5 && float(gl_VertexID) < uNFace) b = uPivot + uFaceRot * (b - uPivot);
+  if (uBLocal > 0.5 && float(gl_VertexID) < uNFace) b = uPivot + turn * (b - uPivot);
   vec3 B = uBLocal > 0.5 ? (uCam * vec4(b + vec3(uShift, 0.0), 1.0)).xyz : b;
   float d = clamp((uE - aRand.x * 0.35) / 0.65, 0.0, 1.0);
   float e = d * d * d * (d * (d * 6.0 - 15.0) + 10.0);
@@ -52,10 +55,10 @@ void main() {
   float letter = mix(1.0, 0.8, uBLocal * e);
   // a face drawn as a photograph (uPhoto): once in place, its points are small and take their own tone
   vPh = isFace * e;
-  float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, (0.9 + tone * 2.4) * FINE, vPh);
+  float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, (1.25 + tone * 1.95) * FINE, vPh);
   float px = size * (1.0 + fly * 0.7 + vHot * 0.7) * uPR * (9.0 / -mv.z), cover = 1.0;
   float seen = mix(1.0, aDim, e);
-  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, smoothstep(0.02, 0.22, dot(uFaceRot * aNrm, normalize(-mv.xyz))), e * uBLocal);
+  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, smoothstep(0.02, 0.22, dot(turn * aNrm, normalize(-mv.xyz))), e * uBLocal);
   // on the light ground the face and the name are the same dots of ink (see hologram.ts)
   if (uInk > 0.5) {
     bool face = float(gl_VertexID) < uNFace;
@@ -65,26 +68,28 @@ void main() {
   gl_PointSize = vPx = min(px, 48.0 * uPR);
   // (the name is bright on the dark ground, so on the light one it is dark)
   vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : tone;
-  vFly = fly;
+  vFly = fly; vCloth = step(1.5, aLum);
   vDim = uInk > 0.5 ? cover : seen * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
 }`;
 const frag = /* glsl */ `
-uniform vec3 uColA, uColB;
+uniform vec3 uColA, uColB, uColC;
 uniform float uAlpha, uGain, uLevel, uInk;
 ${inkDisc}
 ${inkTone}
 ${lit}
-varying float vLum, vFly, vDim, vHot, vPh, vPx;
+varying float vLum, vFly, vDim, vHot, vPh, vPx, vCloth;
 void main() {
   float r = length(gl_PointCoord - 0.5);
   // as a photograph the points are soft, wide splats that run together into one lit surface
   float m = mix(smoothstep(0.5, 0.05, r), exp(-r * r * 18.0), vPh);
   if (uInk > 0.5) { gl_FragColor = vec4(inkTone(vLum), inkDisc(r, vPx) * min(1.0, uAlpha * vDim)); return; }
-  vec3 c = mix(uColA, uColB, smoothstep(0.15, 0.9, vLum + vHot * 0.5));
+  vec3 c = mix(mix(uColA, uColC, vPh), uColB, max(smoothstep(0.15, 0.9, vLum + vHot * 0.5), vCloth * vPh));
   // as a photograph, shade follows the tone all the way down: dark hair, brows and eyes stay dark
   c *= mix(0.7 + vLum * 0.5 + vFly * 0.9 + vHot * 0.9, lit(vLum) + vHot * 0.6, vPh);
   gl_FragColor = vec4(c * m * uAlpha * vDim * mix(uLevel, uGain, vPh), 1.0);
 }`;
+
+const RIGHT = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0);
 
 export interface Formation { local: boolean; pts: Float32Array; dim?: Float32Array }
 
@@ -107,10 +112,10 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, n
   const uniforms = {
     uE: { value: 1 }, uSwirl: { value: 1 }, uBLocal: { value: 0 }, uPR: { value: pr }, uTime: { value: 0 }, uAlpha: { value: 1 },
     uCam: { value: new Matrix4() }, uShift: { value: new Vector2() },
-    uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") },
+    uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") }, uColC: { value: new Color(SHADE) },
     uInk: { value: 0 }, ...inkColors(), uSpan: { value: new Vector3() }, uThin: { value: 1 },
     // reacting to the mouse (off by default), and a face among the points that turns (none by default)
-    uStir: { value: 0 }, uNFace: { value: 0 }, uFaceRot: { value: new Matrix3() }, uPivot: { value: new Vector3() },
+    uStir: { value: 0 }, uNFace: { value: 0 }, uTurn: { value: new Vector2() }, uModel: { value: new Vector2(0, 1) }, uPivot: { value: new Vector3() },
     uPhoto: { value: 0 }, uGain: { value: 1 }, uLevel: { value: 1 },
     ...TRAIL,
     ...LENS,
@@ -131,7 +136,11 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, n
     const ax = A[i * 3], ay = A[i * 3 + 1], az = A[i * 3 + 2];
     bw.set(B[i * 3], B[i * 3 + 1], B[i * 3 + 2]);
     // the same turn as the shader gives the face
-    if (current.local && i < uniforms.uNFace.value) bw.sub(uniforms.uPivot.value).applyMatrix3(uniforms.uFaceRot.value).add(uniforms.uPivot.value);
+    if (current.local && i < uniforms.uNFace.value) {
+      const at = uniforms.uPivot.value, m = uniforms.uModel.value, t = uniforms.uTurn.value;
+      const k = MathUtils.lerp(0.05, 1, MathUtils.smoothstep(m.x + (bw.y - at.y) / m.y, -1, -0.5));
+      bw.sub(at).applyAxisAngle(RIGHT, t.y * k).applyAxisAngle(UP, t.x * k).add(at);
+    }
     if (current.local) bw.set(bw.x + shift.x, bw.y + shift.y, bw.z).applyMatrix4(cam);
     const d = MathUtils.clamp((e0 - rnd[i * 4] * 0.35) / 0.65, 0, 1);
     const e = d * d * d * (d * (d * 6 - 15) + 10);

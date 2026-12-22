@@ -14,6 +14,8 @@ import { TRAIL, stirGlsl } from "./trail";
 export const SPACING = 0.0125;
 /** the photograph's points on the dark ground, against the size they had when they were 5.6 photo pixels apart */
 export const FINE = 4.8 / 5.6;
+/** the blue of the photograph's shades on the dark ground */
+export const SHADE = "#5b7be8";
 /** shared by everything drawn as points: how many of the canvas's own pixels a unit covers, one unit away */
 export const LENS = { uPx: { value: 1000 } };
 
@@ -21,9 +23,15 @@ export const LENS = { uPx: { value: 1000 } };
 // and dark grey where the photograph is dark, small and pale grey where it is light. The face, its falling points and
 // the name are all the same dot, so they read as one drawing.
 /** toneOf(lum): the shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
- *  one on the light */
+ *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? mix(.02, .16, lum - 2.) : mix(.48, .76, lum - 2.); }`;
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .4 : .17 * (lum - 2.)) : mix(.36, .7, lum - 2.); }`;
+/** headTurn(y, look): the head turns on its neck towards the mouse, and the shoulders all but stay where they are.
+ *  y: how high in the face's model, look: how far it turns, sideways and up or down, in radians */
+export const turnGlsl = /* glsl */ `
+mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
+mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
+mat3 headTurn(float y, vec2 look) { vec2 a = look * mix(.05, 1., smoothstep(-1., -.5, y)); return rotY(a.x) * rotX(a.y); }`;
 /** inkDot(lum, span, z): a dot's width in the canvas's pixels, for points `span` apart seen from z away */
 export const inkGlsl = /* glsl */ `
 uniform float uPx;
@@ -32,7 +40,7 @@ float inkDot(float lum, float span, float z) {
   // (the widest dots run together into solid grey; the ones for skin stay apart)
   float gap = span * uPx / max(z, .001); // (behind the camera it is cut anyway)
   // (packed closer than about two pixels they wash out into a paler grey, so there they are drawn a little larger)
-  return gap * mix(1.1, 1.3, dark * dark) * sqrt(.05 + .95 * dark) * mix(1.4, 1., smoothstep(.9, 2.2, gap));
+  return gap * mix(1.1, 1.3, dark * dark) * sqrt(.09 + .91 * dark) * mix(1.4, 1., smoothstep(.9, 2.2, gap));
 }
 // what is thinner than a pixel and a half is drawn that wide, and fainter for it: no flicker, about the same grey
 // (the point is drawn a pixel wider than the dot, for its soft edge)
@@ -41,9 +49,10 @@ float inkCover(float d) { float k = clamp(d / 1.5, 0., 1.); return pow(k, 1.4); 
 /** the dot itself: r from its middle (0 to .5), px its drawn width */
 export const inkDisc = /* glsl */ `
 float inkDisc(float r, float px) { return clamp((.5 - r) * px, 0., 1.); }`;
-/** how brightly a tone glows on the dark ground: the forehead's lightest is held back, or its points melt into a glare */
+/** how brightly a tone glows on the dark ground: the lightest skin is held back, or its points melt into a glare, and the
+ *  darkest hair, brows and beard keep a little light, or they would vanish into the ground */
 export const lit = /* glsl */ `
-float lit(float lum) { return .03 + pow(lum - .55 * max(0., lum - .62), 1.25) * 1.3; }`;
+float lit(float lum) { return .07 + pow(lum - .62 * max(0., lum - .5), .95) * 1.05; }`;
 /** the light ground's two greys: the photograph's darkest places (and the name), and its lightest */
 export const inkColors = () => ({ uInkDark: { value: shown("#3f4145", EXPOSURE) }, uInkPale: { value: shown("#a6a8ac", EXPOSURE) } });
 export const inkTone = /* glsl */ `
@@ -54,6 +63,7 @@ const vert = /* glsl */ `
 ${buildGlsl}
 ${stirGlsl}
 ${toneGlsl}
+${turnGlsl}
 ${inkGlsl}
 float flight(vec3 b) { return 0.22 + 0.13 * clamp(max(abs(b.x), abs(b.z)) / 84., 0., 1.); }
 uniform float uTime, uIntro, uFall, uPR, uScale, uVis, uStir, uPhoto, uInk;
@@ -65,14 +75,12 @@ attribute float aLum;
 // the direction a point has to be seen from: where the surface faces, on the sides and back of the head; for the photo's
 // points, one that turns away as the head hides them (zero: always drawn)
 attribute vec3 aNrm;
-varying float vLum, vAlpha, vScan, vPh, vPx;
-mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
-mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
+varying float vLum, vAlpha, vScan, vPh, vPx, vCloth;
 void main(){
   float tone = toneOf(aLum, uInk);
   vec3 f = position;
   // the face follows the pointer, a little: it keeps looking out at the visitor
-  mat3 look = rotY(uLook.x * 0.3) * rotX(-uLook.y * 0.16);
+  mat3 look = headTurn(position.y, uLook * vec2(.3, -.16));
   f = look * f;
   // (a faint drift; much fainter when the points draw the photograph, or its grid would blur)
   f += 0.01 * (1. - 0.85 * uPhoto) * vec3(sin(uTime*1.3 + aRand.z*40.), cos(uTime*1.1 + aRand.z*27.), sin(uTime*0.7 + aRand.z*9.));
@@ -102,7 +110,7 @@ void main(){
   // a face drawn as a photograph (uPhoto): small points, each in its own tone, until they fall
   vPh = uPhoto * (1. - e);
   // (as a photograph a dark point is small, lit by little light)
-  float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, (0.9 + tone * 2.4) * FINE, vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
+  float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, (1.25 + tone * 1.95) * FINE, vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
   float px = size * (1. + st.z * 0.7) * uPR * (9. / -mv.z), cover = 1.;
   float show = 1.;
   // a point on the back of the head shows only while its side of the head is turned to the camera, as it would on
@@ -117,27 +125,28 @@ void main(){
   }
   gl_PointSize = vPx = min(px, 48. * uPR);
 
-  vLum = tone;
+  vLum = tone; vCloth = step(1.5, aLum);
   vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * mix(show, 1., e) * uVis * cover;
   // once the board around a landed point is built, the point sinks into it and stays as a faint spark
   vAlpha *= 1. - e * 0.7 * smoothstep(0.4, 1., buildK(aBoard.xz, 0.));
   float band = mod(uTime * 0.55, 1.6) * 3.6 - 2.2;
-  vScan = smoothstep(0.12, 0., abs(f.y - band)) * (1. - e) * (1. - 0.75 * vPh) + fly * 0.9 + st.z * 0.32;
+  vScan = smoothstep(0.12, 0., abs(f.y - band)) * (1. - e) * (1. - 0.9 * vPh) + fly * 0.9 + st.z * 0.32;
 }`;
 
 const frag = /* glsl */ `
-uniform vec3 uColA, uColB;
+uniform vec3 uColA, uColB, uColC;
 uniform float uGain, uLevel, uInk;
 ${inkDisc}
 ${inkTone}
 ${lit}
-varying float vLum, vAlpha, vScan, vPh, vPx;
+varying float vLum, vAlpha, vScan, vPh, vPx, vCloth;
 void main(){
   float r = length(gl_PointCoord - .5);
   if (uInk > .5) { gl_FragColor = vec4(inkTone(vLum), inkDisc(r, vPx) * vAlpha); return; }
   // as a photograph the points are soft, wide splats that run together into one lit surface
   float m = mix(smoothstep(.5, .05, r), exp(-r * r * 18.), vPh);
-  vec3 c = mix(uColA, uColB, smoothstep(.15, .9, vLum));
+  // (the photograph's shades are a paler blue than the falling points, and the shirt has none: it is white)
+  vec3 c = mix(mix(uColA, uColC, vPh), uColB, max(smoothstep(.15, .9, vLum), vCloth * vPh));
   // as a photograph, shade follows the tone all the way down: dark hair, brows and eyes stay dark
   c *= mix(.55 + vScan * 1.8 + vLum * .45, lit(vLum) + vScan * 1.2, vPh);
   // uLevel: how bright each point is otherwise (falling, on the board), lower when there are many
@@ -257,7 +266,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     uPhoto: { value: 0 }, uGain: { value: 1 }, uLevel: { value: 1 },
     uTime: { value: 0 }, uVis: { value: 1 }, uIntro: { value: 0 }, uFall: { value: 0 }, uPR: { value: Math.min(devicePixelRatio, 2) },
     uScale: { value: scale }, uLook: { value: new Vector2() }, uFacePos: { value: facePos },
-    uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") },
+    uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") }, uColC: { value: new Color(SHADE) },
     uInk: { value: 0 }, ...inkColors(),
   };
   const defines = { SPACING, FINE };

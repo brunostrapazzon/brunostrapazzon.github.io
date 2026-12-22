@@ -8,15 +8,15 @@
 // The intro is armed before the first paint by a small script in the page head (see Base.astro), which also
 // drops it for reduced motion, links to a section and the back button. The page's own start-up script lets
 // the page open normally if the 3D cannot start in time.
-import { MathUtils, Matrix4, Vector2, Vector3, type PerspectiveCamera } from "three";
+import { MathUtils, Vector2, Vector3, type PerspectiveCamera } from "three";
 import { SPACING } from "./hologram";
 import { buildMorph, sampleText, type Formation } from "./morph";
 
 /** how far in front of the camera the large face and the name are drawn */
 const D = 7;
 /** the part of the face model that is fitted on screen: from the top of the head down to the neck
- *  (the bust ends there, at the collar) */
-const NECK = -1.1;
+ *  (the bust ends just above, under the collar: the rest is room between it and the name) */
+const NECK = -1.3;
 
 export interface IntroView {
   /** the rest of the opening (0 hidden, 1 shown) */
@@ -99,7 +99,9 @@ export function buildIntro(o: {
     // (a margin at the top: the head has depth, and its front comes out larger than the plane it is fitted in)
     const top = ih * 0.12, bottom = nr.top;
     const k = Math.min(((bottom - top) * unit) / (yMax - NECK), (2 * halfW * 0.74) / (xMax - xMin));
-    const midY = halfH - ((top + bottom) / 2) * unit, xc = (xMin + xMax) / 2;
+    // (where the width limits it, on tall screens, the room left goes mostly over it: it stays near the name)
+    const spare = (bottom - top) * unit - (yMax - NECK) * k;
+    const midY = halfH - ((top + bottom) / 2) * unit - spare * 0.28, xc = (xMin + xMax) / 2;
     for (let i = 0; i < nFace; i++) {
       pts[i * 3] = (o.model[i * 3] - xc) * k;
       pts[i * 3 + 1] = midY + (o.model[i * 3 + 1] - (yMax + NECK) / 2) * k;
@@ -111,6 +113,7 @@ export function buildIntro(o: {
     dim.fill(1.1, nFace);
     // the head turns about its own middle
     m.uniforms.uPivot.value.set(0, midY, -D + zMid * k);
+    m.uniforms.uModel.value.set((yMax + NECK) / 2, k);
     m.uniforms.uSpan.value.set(SPACING * k, SPACING * k, name.span);
     return { local: true, pts, dim };
   }
@@ -149,7 +152,7 @@ export function buildIntro(o: {
   addEventListener("hashchange", away);
   addEventListener("scroll", away, { passive: true });
 
-  const v = new Vector3(), still = new Vector2(), yaw = new Matrix4(), pitch = new Matrix4();
+  const v = new Vector3(), still = new Vector2();
   return {
     points: m.points,
     setInk: m.setInk,
@@ -193,7 +196,7 @@ export function buildIntro(o: {
       m.update(time, camera, still);
       // the large face looks straight out at the visitor, turning only a little towards the mouse
       const k = MathUtils.smoothstep(time - tBegin, 1.5, 3.2);
-      m.uniforms.uFaceRot.value.setFromMatrix4(yaw.makeRotationY(look.x * 0.26 * k).multiply(pitch.makeRotationX(-look.y * 0.16 * k)));
+      m.uniforms.uTurn.value.set(look.x * 0.26 * k, -look.y * 0.16 * k);
       // the points react to the mouse once they are in place, not while they fly off
       m.uniforms.uStir.value = state === "leaving" ? 0 : 1;
       const p = m.progress(time);
