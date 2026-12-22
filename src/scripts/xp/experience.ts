@@ -7,14 +7,7 @@ import { reduced } from "../motion";
 // district and brings it into focus); at the contact the board fades away and the face comes back together.
 // Scroll drives everything; the camera follows Catmull-Rom curves through the stops. The scene follows the
 // page's theme, live: the night board, or a pale one in daylight.
-import {
-  ACESFilmicToneMapping, CatmullRomCurve3, Raycaster, Color, DirectionalLight, FogExp2, HemisphereLight, MathUtils, PCFShadowMap,
-  PerspectiveCamera, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
-} from "three";
-import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
-import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
-import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { CatmullRomCurve3, MathUtils, Raycaster, Vector2, Vector3 } from "three";
 import { loadModels } from "./models";
 import { BOARD, BOARD_Y, ZONES, buildBoard, type District, type Landmarks } from "./board";
 import { BUILD, BUILD_DONE } from "./build";
@@ -22,12 +15,10 @@ import { buildHologram } from "./hologram";
 import { buildIntro } from "./intro";
 import { fadeTrail, followPointer } from "./trail";
 import { watchQuality } from "./quality";
-import { buildSky } from "./sky";
-import { EXPOSURE, onTheme, sceneColors } from "./theme";
+import { onTheme } from "./theme";
+import { buildView, pause } from "./view";
 
 interface Stop { y: number; pos: Vector3; look: Vector3 }
-/** hands the main thread back to the browser between the heavy steps of building the scene */
-const pause = () => new Promise<void>((r) => setTimeout(r, 0));
 
 export async function start(root: HTMLElement) {
   // the board's modelled parts, fetched while the scene is set up
@@ -36,37 +27,13 @@ export async function start(root: HTMLElement) {
   const reduce = reduced();
   const small = matchMedia("(max-width: 719px)").matches;
   const canvas = root.querySelector<HTMLCanvasElement>(".xp-gl")!;
-  const renderer = new WebGLRenderer({ canvas, antialias: !small, powerPreference: "high-performance" });
+  const view = buildView(canvas, { small, fov: 38, glow: 0.85 });
+  const { scene, camera, sky, sun, fog, bg, haze, bloom } = view;
   // if the browser drops the GPU mid-visit, fall back to the still picture instead of a black screen
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); document.documentElement.classList.add("gl-lost"); });
   // reduced motion: the scene draws only until this time (set when the loop starts and on every input)
   let wakeUntil = 0;
   canvas.addEventListener("webglcontextrestored", () => { document.documentElement.classList.remove("gl-lost"); wakeUntil = performance.now() + 3000; redraw = 3; });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.5 : 2));
-  renderer.outputColorSpace = SRGBColorSpace;
-  renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = EXPOSURE;
-  renderer.shadowMap.enabled = !small;
-  renderer.shadowMap.type = PCFShadowMap;
-
-  // the background and the haze at the horizon, set by the theme (see setTheme)
-  const bg = new Color(), haze = new Color();
-  const scene = new Scene();
-  scene.background = bg;
-  scene.fog = new FogExp2(bg, 0.02);
-  const sky = buildSky();
-  scene.add(sky.mesh);
-  const camera = new PerspectiveCamera(38, 1, 0.3, 420);
-
-  const hemi = new HemisphereLight(0x9fb4ff, 0x0a0c14, 1.1);
-  scene.add(hemi);
-  const sun = new DirectionalLight(0xffffff, 2.6);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 90 });
-  sun.shadow.bias = -0.0004;
-  sun.shadow.normalBias = 0.03;
-  scene.add(sun, sun.target);
 
   const districts: District[] = JSON.parse(root.dataset.districts!);
   const marks: Landmarks = JSON.parse(root.dataset.marks!);
@@ -80,7 +47,7 @@ export async function start(root: HTMLElement) {
   const CORE_FACE = new Vector3(ZONES.core[0], B + 6.6, ZONES.core[1]);
   const facePos = FACE.clone();
   const FACE_SCALE = 1.36;
-  const holo = await buildHologram("/xp/face.bin", facePos, FACE_SCALE, (n) => board.sample(n), 1, "/xp/face-back.bin");
+  const holo = await buildHologram("/xp/face.bin", facePos, FACE_SCALE, (n) => board.sample(n), "/xp/face-back.bin");
   scene.add(holo.points);
   // the points are drawn as a photograph too (each in its own tone), for the moments they are the face
   const FACE_GAIN = 0.7;
@@ -110,12 +77,6 @@ export async function start(root: HTMLElement) {
   // and its points react to where the mouse passes
   if (!reduce) followPointer();
   await pause();
-
-  const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloom = new UnrealBloomPass(new Vector2(1, 1), 0.85, 0.55, 0.32);
-  composer.addPass(bloom);
-  composer.addPass(new OutputPass());
 
   // ---------- the opening's own keys, in its progress (0..1) ----------
   const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
@@ -153,9 +114,14 @@ export async function start(root: HTMLElement) {
   let posCurve: CatmullRomCurve3, lookCurve: CatmullRomCurve3;
   let xpTop = 0, xpRange = 1, pathA = 0, pathB = 1, prinA = 0, prinB = 1, contactA = 0, contactB = 1, readA = 0, readB = 1;
   const top = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
+  let laid = "";
   function layout() {
     const ih = innerHeight;
     xpTop = top(root);
+    // called often, for sections that get their real height late: with nothing moved, the curves stay as they are
+    const now = [xpTop, root.offsetHeight, ih, camera.aspect, document.documentElement.scrollHeight, ...Object.values(sections).flatMap((el) => (el ? [top(el), el.offsetHeight] : []))].join();
+    if (now === laid) return;
+    laid = now;
     xpRange = Math.max(1, root.offsetHeight - ih);
     const s: Stop[] = xpKeys.map((k) => ({ y: xpTop + k.p * xpRange, pos: k.pos, look: k.look }));
     const add = (y: number, pos: Vector3, look: Vector3) => s.push({ y, pos, look });
@@ -208,7 +174,12 @@ export async function start(root: HTMLElement) {
   const panels = [...root.querySelectorAll<HTMLElement>("[data-district]")].map((el, i) => ({ el, key: panelKeys[i] }));
   // `stay`: see-through but still in the page (the hero during the intro keeps its h1 for screen readers;
   // site.ts makes its links inert meanwhile)
+  const shownAs = new Map<HTMLElement, string>();
   const setVis = (el: HTMLElement, o: number, y: number, stay = false) => {
+    // (most of them stand still most of the time: nothing is written then)
+    const now = `${o} ${y} ${stay}`;
+    if (shownAs.get(el) === now) return;
+    shownAs.set(el, now);
     el.style.opacity = String(o);
     el.style.transform = `translateY(${y}px)`;
     const hidden = o < 0.02 && !stay;
@@ -223,7 +194,7 @@ export async function start(root: HTMLElement) {
   const blockers = "a, button, input, label, .xp-hero, .xp-panel, .xp-caption, .xp-end, section[data-story] > .wrap, .site-header, .dock, .win, .site-footer";
   addEventListener("pointermove", (e) => { pointer = e.pointerType === "mouse" && !(e.target as Element).closest?.(blockers) ? { x: e.clientX, y: e.clientY } : null; }, { passive: true });
   const hrefOf = Object.fromEntries(districts.map((d) => [d.slug, d.href ?? ""]));
-  const openable = board.picks.filter((p) => p.href);
+  const openable = board.picks.filter((p) => p.href), targets = openable.map((p) => p.target);
   let dive: { t0: number; from: Vector3; fromLook: Vector3; to: Vector3; toLook: Vector3 } | null = null;
   const veil = document.createElement("div");
   veil.className = "dive-veil";
@@ -296,10 +267,7 @@ export async function start(root: HTMLElement) {
   function resize() {
     const w = innerWidth, h = innerHeight;
     redraw = 3;
-    renderer.setSize(w, h, false);
-    composer.setSize(w, h);
-    bloom.resolution.set(small ? w / 2 : w, small ? h / 2 : h);
-    camera.aspect = w / h;
+    view.setSize(w, h);
     camera.fov = w / h < 0.8 ? 56 : 38;
     camera.updateProjectionMatrix();
     // shift the framing, not the camera: wide screens put the face right of centre, tall screens higher up
@@ -330,29 +298,21 @@ export async function start(root: HTMLElement) {
 
   // weaker GPUs: measure a couple of seconds once the intro is done, then step quality down
   const quality = watchQuality(3.2, (level) => {
-    if (level > 1) { bloom.enabled = false; return; }
-    const was = renderer.getPixelRatio(), now = Math.min(1, was);
-    renderer.setPixelRatio(now); composer.setPixelRatio(now);
+    const k = view.stepDown(level);
+    if (level > 1) return;
     // the points are sized in the canvas's pixels: fewer of them, smaller points, the same size on the screen
-    holo.uniforms.uPR.value = (holo.uniforms.uPR.value as number) * (now / was);
-    introSeq?.scalePoints(now / was);
+    holo.uniforms.uPR.value = (holo.uniforms.uPR.value as number) * k;
+    introSeq?.scalePoints(k);
     resize();
   });
 
   // ---------- the theme: the night board, or the pale one in daylight ----------
   function setTheme(l: boolean) {
     redraw = 3;
-    const c = sceneColors(l);
-    bg.copy(c.bg); haze.copy(c.horizon);
-    sky.setTheme(l);
+    view.setTheme(l);
     board.setTheme(l);
     holo.setInk(l);
     introSeq?.setInk(l);
-    // daylight: a white sky over a pale ground; no glow (it would wash the pale board out)
-    hemi.color.set(l ? 0xf2f5ff : 0x9fb4ff);
-    hemi.groundColor.set(l ? 0x8c95ab : 0x0a0c14);
-    hemi.intensity = l ? 1.5 : 1.1;
-    bloom.enabled = !l && quality.level < 2;
     wakeUntil = performance.now() + 3000;
   }
   setTheme(onTheme(setTheme));
@@ -459,14 +419,14 @@ export async function start(root: HTMLElement) {
     fogD = MathUtils.lerp(fogD, 0.3 / Math.max(above, 1), MathUtils.smoothstep(above, 30, 90));
     // and at the contact it closes in completely: the board is gone, the face is alone on the background
     fogD = MathUtils.lerp(fogD, 0.6, faceOnly);
-    (scene.fog as FogExp2).density = fogD;
+    fog.density = fogD;
     board.setFog(fogD);
     // the horizon glow comes up as the face falls; in the opening the background stays plain behind the face,
     // and again at the contact
     const glow = MathUtils.smoothstep(xp, 0.15, 0.4) * (1 - faceOnly);
     sky.uniforms.uGlow.value = glow;
-    (scene.fog as FogExp2).color.copy(bg).lerp(haze, glow);
-    board.setFogColor((scene.fog as FogExp2).color);
+    fog.color.copy(bg).lerp(haze, glow);
+    board.setFogColor(fog.color);
     sky.mesh.position.copy(camera.position);
     // shadows follow what the camera looks at
     sun.target.position.set(camLook.x, B, camLook.z);
@@ -478,7 +438,7 @@ export async function start(root: HTMLElement) {
     board.setPath(MathUtils.clamp((y - pathA) / (pathB - pathA), 0, 1) * 6.2);
     const pr = (y - prinA) / (prinB - prinA);
     board.setFocus(pr >= 0 && pr <= 1 ? Math.min(2, Math.floor(pr * 3)) : -1, 0.5 + 0.5 * Math.sin(time * 3));
-    board.tick(reduce ? 0 : dt, reduce ? 0 : time);
+    if (board.group.visible) board.tick(reduce ? 0 : dt, reduce ? 0 : time);
 
     holo.uniforms.uVis.value = iv ? iv.holo : 1;
     holo.points.visible = (holo.uniforms.uVis.value as number) > 0;
@@ -499,11 +459,11 @@ export async function start(root: HTMLElement) {
     if (pointer && !dive && bo < 0.5 && faceOnly <= 0) {
       ndc.set((pointer.x / innerWidth) * 2 - 1, -(pointer.y / innerHeight) * 2 + 1);
       ray.setFromCamera(ndc, camera);
-      const hit = ray.intersectObjects(openable.map((p) => p.target), false)[0];
+      const hit = ray.intersectObjects(targets, false)[0];
       over = hit ? openable.find((p) => p.target === hit.object)!.slug : null;
     }
     if (over !== hovered) { hovered = over; document.documentElement.classList.toggle("over-district", !!over); }
-    for (const p of board.picks) p.ring.color.copy(p.base).multiplyScalar(p.slug === hovered || p.slug === listSlug ? 2.2 : 1);
+    for (const p of board.picks) p.light(p.slug === hovered || p.slug === listSlug ? 2.2 : 1);
 
     const fade = 0.035;
     for (const s of phases) {
@@ -523,17 +483,11 @@ export async function start(root: HTMLElement) {
     // a board fully out of focus behind still text does not need drawing: the last frame stays under the blur
     if (redraw > 0) redraw--;
     else if (bo > 0.995 && idle && !introBusy) return;
-    composer.render();
+    view.render(board.group.visible && sun.shadow.intensity > 0);
   }
   // the intro samples the name's letters: their font must be in
   if (introSeq) await document.fonts.ready;
-  // compile the shaders off the main thread where the browser can, so the first frame does not stall
-  try { await renderer.compileAsync(scene, camera); } catch { /* the first frame compiles them instead */ }
-  // then draw once without and once with the glow, each in its own task, before the first visible frame
-  renderer.render(scene, camera);
-  await pause();
-  composer.render();
-  await pause();
+  await view.warmUp();
   // reduced motion: a short opening with the still face; the rest of the page cuts between views
   if (reduce) root.classList.add("xp-short");
   // the opening grows tall once it is live; anyone already further down keeps their place

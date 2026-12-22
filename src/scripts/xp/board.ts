@@ -8,16 +8,16 @@
 // curves, link the landmarks above the roofs. A fixed seed keeps the board the same on every visit.
 // The board is not there at first: it forms where the hologram's points land (see build.ts).
 import {
-  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DoubleSide, Group,
-  InstancedMesh, Line, LineBasicMaterial, LineDashedMaterial, LineLoop, Mesh, MeshBasicMaterial, MeshToonMaterial,
-  NearestFilter, Object3D, PlaneGeometry, QuadraticBezierCurve3, RedFormat, SRGBColorSpace, ShadowMaterial, SphereGeometry,
-  Vector2, Vector3,
+  AdditiveBlending, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, DataTexture, DoubleSide, Group,
+  InstancedMesh, LineBasicMaterial, LineDashedMaterial, LineSegments, Mesh, MeshBasicMaterial, MeshToonMaterial,
+  NearestFilter, Object3D, PlaneGeometry, QuadraticBezierCurve3, RedFormat, ShadowMaterial, SphereGeometry, Vector2, Vector3,
 } from "three";
-import { build } from "../objects";
+import { buildFlat } from "../objects";
 import { buildGround } from "./ground";
 import { DAY, addWindows, buildRoads, buildTraffic, onStreet, streetPlan, type Area } from "./city";
 import { themeTree } from "./theme";
 import { buildParts } from "./parts";
+import { buildSilk } from "./silk";
 import { BUILD, makeBuildable } from "./build";
 import { matsFor, type Models } from "./models";
 
@@ -70,7 +70,7 @@ interface Trace { pts: Vector3[]; len: number[]; total: number }
 export interface Board {
   group: Group;
   /** the districts' chips and objects, for picking with the pointer (those with a page) and for lighting up */
-  picks: { slug: string; href?: string; target: Object3D; ring: MeshBasicMaterial; base: Color }[];
+  picks: { slug: string; href?: string; target: Object3D; light(k: number): void }[];
   /** n positions along the wires all over the board, where the face's points land */
   sample(n: number): Float32Array;
   /** light the timeline avenue and its milestones up to milestone k (fractional) */
@@ -87,29 +87,12 @@ export interface Board {
   tick(dt: number, t: number): void;
 }
 
-/** A silkscreen label as its own small plane: crisp at any board size. */
-function silk(text: string, size: number, color = "rgba(205,214,240,0.62)") {
-  const cv = document.createElement("canvas");
-  const g = cv.getContext("2d")!;
-  const px = 96;
-  g.font = `700 ${px}px ui-monospace, Consolas, monospace`;
-  cv.width = Math.ceil(g.measureText(text).width + px * 0.6); cv.height = Math.ceil(px * 1.35);
-  g.font = `700 ${px}px ui-monospace, Consolas, monospace`;
-  g.fillStyle = color; g.textBaseline = "middle"; g.textAlign = "center";
-  g.fillText(text, cv.width / 2, cv.height / 2);
-  const tex = new CanvasTexture(cv);
-  tex.colorSpace = SRGBColorSpace;
-  tex.anisotropy = 8;
-  const m = new Mesh(new PlaneGeometry((size * cv.width) / cv.height, size), new MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-  m.rotation.x = -Math.PI / 2;
-  return m;
-}
-
 export function buildBoard(districts: District[], marks: Landmarks, models: Models, opts: { lite?: boolean } = {}): Board {
   const lite = !!opts.lite;   // phones: fewer parts, same board
   const r = rng(20231001);
   const group = new Group();
   const toon = ramp();
+  const silk = buildSilk();
   const streets = streetPlan(BOARD, TOP + 0.016, ZONES.busZ, Object.values(AREAS));
 
   // ---------- chips: landmarks first, then buildings in every block, clear of the streets ----------
@@ -128,7 +111,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   // keep the core's silkscreen name clear of buildings
   claimed.push({ x: ZONES.core[0], z: ZONES.core[1] + 6.1, w: 11, d: 1.4 });
   const parts = buildParts({
-    top: TOP, toon, r, lite, bounds: BOARD, models, silk: (t, size) => silk(t, size),
+    top: TOP, toon, r, lite, bounds: BOARD, models, silk: silk.add,
     claim: (x, z, w, d) => { claimed.push({ x, z, w, d }); },
     reserve: (x, z, w, d, pad = 0.3) => {
       if (x - w / 2 < BOARD.x0 + 1 || x + w / 2 > BOARD.x1 - 1 || z - d / 2 < BOARD.z0 + 1 || z + d / 2 > BOARD.z1 - 1) return false;
@@ -164,17 +147,24 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   shade.userData.buildGlow = 0;
   group.add(shade);
   const dashed = new LineDashedMaterial({ color: "#bcc6ea", dashSize: 0.35, gapSize: 0.28, transparent: true, opacity: 0.35 });
+  const yardPos: number[] = [], yardLen: number[] = [];
   const yard = (x: number, z: number, half: number, text: string, size: number) => {
-    const loop = new LineLoop(new BufferGeometry().setFromPoints([new Vector3(x - half, TOP + 0.02, z - half), new Vector3(x + half, TOP + 0.02, z - half), new Vector3(x + half, TOP + 0.02, z + half), new Vector3(x - half, TOP + 0.02, z + half)]), dashed);
-    loop.computeLineDistances();
-    const t = silk(text, size);
-    t.position.set(x, TOP + 0.022, z + half + size * 0.9);
-    group.add(loop, t);
+    // the four sides, the dashes running on from one to the next
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b], i, c) => {
+      const [a2, b2] = c[(i + 1) % 4];
+      yardPos.push(x + a * half, TOP + 0.02, z + b * half, x + a2 * half, TOP + 0.02, z + b2 * half);
+      yardLen.push(i * half * 2, (i + 1) * half * 2);
+    });
+    silk.add(text, size, x, TOP + 0.022, z + half + size * 0.9);
   };
   districts.forEach((d, i) => yard(d.x, d.z, 3.1, `U${i + 1}  ${d.title.toUpperCase()}`, 0.62));
   marks.principles.forEach((p, i) => yard(ZONES.principles[i][0], ZONES.principles[i][1], 3.7, `CPU${i}  ${p.label.toUpperCase()}`, 0.55));
-  ZONES.path.forEach((x, i) => { const t = silk((marks.path[i]?.label ?? "").toUpperCase(), 0.5); t.position.set(x, TOP + 0.022, ZONES.pathZ + 2.2); group.add(t); });
+  ZONES.path.forEach((x, i) => silk.add((marks.path[i]?.label ?? "").toUpperCase(), 0.5, x, TOP + 0.022, ZONES.pathZ + 2.2));
   yard(ZONES.core[0], ZONES.core[1], 5.4, marks.core.toUpperCase(), 0.8);
+  const yards = new BufferGeometry();
+  yards.setAttribute("position", new BufferAttribute(new Float32Array(yardPos), 3));
+  yards.setAttribute("lineDistance", new BufferAttribute(new Float32Array(yardLen), 1));
+  group.add(new LineSegments(yards, dashed), silk.mesh());
 
   // ---------- streets and the light that runs along them ----------
   const roads = buildRoads(streets);
@@ -200,7 +190,27 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   const tmp = new Object3D();
   const pins: [number, number, number, number][] = [];
   const pinOuts: Vector3[] = [];
-  const rings: { mat: MeshBasicMaterial; base: Color }[] = [];
+  // the landmarks' rings, in their own colours, each as bright as asked (see lightRing), and the roof inside them
+  const ringed = chips.filter((c) => c.ring);
+  const rings = new InstancedMesh(box, new MeshBasicMaterial({ toneMapped: false }), ringed.length);
+  const ringCol = ringed.map((c) => new Color(c.ring)), ringK = ringed.map(() => 0), roofs = new InstancedMesh(box, bodyTop, ringed.length);
+  const lightRing = (i: number, k: number) => {
+    if (ringK[i] === k) return;
+    ringK[i] = k;
+    rings.setColorAt(i, tint.copy(ringCol[i]).multiplyScalar(k));
+    rings.instanceColor!.needsUpdate = true;
+  };
+  const tint = new Color();
+  ringed.forEach((c, i) => {
+    tmp.position.set(c.x, TOP + c.h + 0.02, c.z); tmp.scale.set(c.w * 0.86, 0.04, c.d * 0.86); tmp.updateMatrix();
+    rings.setMatrixAt(i, tmp.matrix);
+    tmp.position.y += 0.02; tmp.scale.set(c.w * 0.78, 0.06, c.d * 0.78); tmp.updateMatrix();
+    roofs.setMatrixAt(i, tmp.matrix);
+    lightRing(i, 1);
+  });
+  // (their colours are the projects' and the principles': they stay in both themes)
+  rings.userData.keepTheme = true;
+  group.add(rings, roofs);
   const objs: Object3D[] = [];
   const picks: Board["picks"] = [];
   chips.forEach((c) => {
@@ -218,29 +228,17 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
         if (r() < 0.22 || c.ring) pinOuts.push(new Vector3(px + (along ? 0 : s * 0.2), TOP + 0.012, pz + (along ? s * 0.2 : 0)));
       }
     }
-    if (c.ring) {
-      const mat = new MeshBasicMaterial({ color: c.ring, toneMapped: false });
-      rings.push({ mat, base: new Color(c.ring) });
-      const ring = new Mesh(new BoxGeometry(c.w * 0.86, 0.04, c.d * 0.86), mat);
-      ring.position.set(c.x, TOP + c.h + 0.02, c.z);
-      // the landmarks' colours are the projects' and the principles': they stay in both themes
-      ring.userData.keepTheme = true;
-      const inner = new Mesh(new BoxGeometry(c.w * 0.78, 0.06, c.d * 0.78), bodyTop);
-      inner.position.set(c.x, TOP + c.h + 0.04, c.z);
-      group.add(ring, inner);
-      if (c.slug) {
-        // an invisible box over the whole district makes it easy to point at
-        const hit = new Mesh(new BoxGeometry(c.w + 1, 4, c.d + 1), new MeshBasicMaterial({ visible: false }));
-        hit.position.set(c.x, TOP + 2, c.z);
-        group.add(hit);
-        picks.push({ slug: c.slug, href: hrefOf.get(c.slug), target: hit, ring: mat, base: new Color(c.ring) });
-      }
+    if (c.slug) {
+      // an invisible box over the whole district makes it easy to point at
+      const hit = new Mesh(new BoxGeometry(c.w + 1, 4, c.d + 1), new MeshBasicMaterial({ visible: false })), ring = ringed.indexOf(c);
+      hit.position.set(c.x, TOP + 2, c.z);
+      group.add(hit);
+      picks.push({ slug: c.slug, href: hrefOf.get(c.slug), target: hit, light: (k) => lightRing(ring, k) });
     }
     if (c.obj) {
-      const obj = build(c.obj, c.ring!);
+      const obj = buildFlat(c.obj, c.ring!);
       obj.scale.multiplyScalar(1.25);
       obj.position.set(c.x, TOP + c.h + 1.5, c.z);
-      obj.traverse((o) => { if ((o as Mesh).isMesh) (o as Mesh).castShadow = true; });
       obj.userData.home = obj.position.clone();
       obj.userData.keepTheme = true;
       obj.userData.spin = r() * 6;
@@ -310,8 +308,10 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   const traceMesh = new Mesh(tg, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
   traceMesh.receiveShadow = true;
   group.add(traceMesh);
-  const vias = new InstancedMesh(new SphereGeometry(0.11, 10, 6), new MeshBasicMaterial({ color: "#5b78ff" }), traces.length * 2);
-  traces.forEach((t, i) => [t.pts[0], t.pts[t.pts.length - 1]].forEach((p, j) => { tmp.position.copy(p); tmp.scale.set(1, 0.15, 1); tmp.updateMatrix(); vias.setMatrixAt(i * 2 + j, tmp.matrix); }));
+  // (flat discs, just over the copper)
+  const vias = new InstancedMesh(new CircleGeometry(0.11, 10).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#5b78ff" }), traces.length * 2);
+  tmp.scale.setScalar(1);
+  traces.forEach((t, i) => [t.pts[0], t.pts[t.pts.length - 1]].forEach((p, j) => { tmp.position.set(p.x, p.y + 0.012, p.z); tmp.updateMatrix(); vias.setMatrixAt(i * 2 + j, tmp.matrix); }));
   group.add(vias);
 
   // ---------- arcs of light between the landmarks: B(t) = (1-t)²P0 + 2(1-t)t·P1 + t²P2 ----------
@@ -337,17 +337,23 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   });
   const arcMat = new LineBasicMaterial({ color: "#7f9aff", transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false });
   let arcBase = 0.5, arcK = 1;
-  const arcLines = curves.map((c) => new Line(new BufferGeometry().setFromPoints(c.getPoints(64)), arcMat));
-  group.add(...arcLines);
+  const arcs = new LineSegments(new BufferGeometry().setFromPoints(curves.flatMap((c) => {
+    const p = c.getPoints(64);
+    return p.slice(1).flatMap((q, i) => [p[i], q]);
+  })), arcMat);
+  group.add(arcs);
   const NA = curves.length * 4;
-  const arcDots = new InstancedMesh(new SphereGeometry(0.06, 8, 6), new MeshBasicMaterial({ color: "#cfdcff", toneMapped: false }), NA);
+  const arcDots = new InstancedMesh(new SphereGeometry(0.06, 6, 4), new MeshBasicMaterial({ color: "#cfdcff", toneMapped: false }), NA);
   const ad = Array.from({ length: NA }, (_, i) => ({ c: i % curves.length, t: r(), v: 0.08 + r() * 0.08 }));
   group.add(arcDots);
 
   // ---------- packets on the wires ----------
   const N = lite ? 200 : 420;
-  const packets = new InstancedMesh(new SphereGeometry(0.07, 8, 6), new MeshBasicMaterial({ color: "#cfe0ff", toneMapped: false }), N);
+  const packets = new InstancedMesh(new SphereGeometry(0.07, 6, 4), new MeshBasicMaterial({ color: "#cfe0ff", toneMapped: false }), N);
   const pk = Array.from({ length: N }, () => ({ tr: Math.floor(r() * traces.length), t: r(), v: 1.2 + r() * 2.2, dir: r() < 0.5 ? 1 : -1 }));
+  // (they only move: each frame writes their places straight into the matrices)
+  for (let i = 0; i < N; i++) packets.setMatrixAt(i, tmp.matrix.identity());
+  packets.frustumCulled = arcDots.frustumCulled = false;
   group.add(packets);
   const at = (tr: Trace, u: number, out: Vector3) => {
     const s = u * tr.total;
@@ -362,8 +368,11 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   BUILD.uBuildY.value = TOP;
   makeBuildable(group);
 
-  // landmark rings: districts first, then processors, then milestones, then the core
-  const pRing = (i: number) => rings[nd + i], mRing = (i: number) => rings[nd + np + i];
+  // nothing on the board moves but the projects' objects: the rest is placed once
+  group.updateMatrixWorld(true);
+  group.traverse((o) => { o.matrixAutoUpdate = objs.includes(o); });
+
+  // the rings' order: districts first, then processors, then milestones, then the core
   return {
     group,
     picks,
@@ -388,7 +397,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     setPath(k) {
       ZONES.path.forEach((_, i) => {
         const on = Math.min(1, Math.max(0, k - i));
-        mRing(i).mat.color.copy(mRing(i).base).multiplyScalar(0.18 + on * 1.4);
+        lightRing(nd + np + i, 0.18 + on * 1.4);
       });
       // the avenue's curbs light up to the last milestone reached
       const first = ZONES.path[0] - 8, last = ZONES.path[ZONES.path.length - 1];
@@ -411,31 +420,31 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       arcK = k;
       arcMat.opacity = arcBase * k;
       const on = k > 0.01;
-      arcDots.visible = on;
-      for (const l of arcLines) l.visible = on;
+      arcDots.visible = arcs.visible = on;
     },
     setFocus(i, amount) {
-      ZONES.principles.forEach((_, j) => pRing(j).mat.color.copy(pRing(j).base).multiplyScalar(j === i ? 1 + amount * 1.2 : 1));
+      ZONES.principles.forEach((_, j) => lightRing(nd + j, j === i ? 1 + amount * 1.2 : 1));
     },
     tick(dt, t) {
       traffic.tick(dt);
+      const at4 = packets.instanceMatrix.array;
       for (let i = 0; i < N; i++) {
         const p = pk[i], tr = traces[p.tr];
         p.t += (p.dir * p.v * dt) / tr.total;
         if (p.t > 1 || p.t < 0) { p.tr = Math.floor(r() * traces.length); p.t = p.dir > 0 ? 0 : 1; }
         at(traces[p.tr], p.t, v);
-        tmp.position.set(v.x, v.y + 0.05, v.z); tmp.scale.setScalar(1); tmp.updateMatrix();
-        packets.setMatrixAt(i, tmp.matrix);
+        at4[i * 16 + 12] = v.x; at4[i * 16 + 13] = v.y + 0.05; at4[i * 16 + 14] = v.z;
       }
       packets.instanceMatrix.needsUpdate = true;
-      for (let i = 0; i < NA; i++) {
+      // (the arcs show only from above)
+      if (arcDots.visible) for (let i = 0; i < NA; i++) {
         const a = ad[i];
         a.t = (a.t + a.v * dt) % 1;
         curves[a.c].getPoint(a.t, v);
         tmp.position.copy(v); tmp.scale.setScalar(0.5 + Math.sin(a.t * Math.PI) * 0.5); tmp.updateMatrix();
         arcDots.setMatrixAt(i, tmp.matrix);
       }
-      arcDots.instanceMatrix.needsUpdate = true;
+      arcDots.instanceMatrix.needsUpdate = arcDots.visible;
       for (const o of objs) {
         o.rotation.y = t * 0.4 + o.userData.spin;
         o.position.y = o.userData.home.y + Math.sin(t * 1.1 + o.userData.spin) * 0.15;

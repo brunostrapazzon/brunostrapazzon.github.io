@@ -11,7 +11,6 @@
 @font-face { font-family: "Inter Tight Fallback"; src: local("Arial"), local("Helvetica Neue"), local("Roboto"); size-adjust: 95%; ascent-override: 98%; descent-override: 24%; }
 
 :root {
-  --page-bg: var(--bg);
   /* the content column's outer edge, also for things fixed to the screen */
   --edge: calc(max(0px, (100% - var(--max)) / 2) + var(--gutter));
   /* Light: cool paper, near-black ink, colour from the work. */
@@ -25,7 +24,6 @@
   --line-2: #c3c8d3;
   --invert: #10131a;
   --invert-ink: #f3f4f7;
-  --invert-ink-2: #b3b8c6;
   --focus: #3d63ff;
   --ok: #138a5a;
   --warn: #9a6400;
@@ -44,8 +42,6 @@
   --on-blue: #ffffff;
   --on-green: #04140d;
   --on-yellow: #231a00;
-  --on-orange: #2b0b00;
-  --on-pink: #2b0013;
 
   --display: "Mona Sans", "Mona Fallback", "Arial", sans-serif;
   --text: "Inter Tight", "Inter Tight Fallback", "Segoe UI", system-ui, sans-serif;
@@ -72,7 +68,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0c0e13; --bg-2: #12151c; --surface: #171a22; --ink: #f1f2f6; --ink-2: #b0b5c3; --ink-3: #9096a6;
-    --line: #242833; --line-2: #343a48; --invert: #f1f2f6; --invert-ink: #0c0e13; --invert-ink-2: #4a5060;
+    --line: #242833; --line-2: #343a48; --invert: #f1f2f6; --invert-ink: #0c0e13;
     --focus: #8aa2ff; --ok: #5fd6a2; --warn: #ffcf5c; --bad: #ff8a80;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -12px rgb(0 0 0 / 0.6);
     --scene: #06080f;
@@ -81,7 +77,7 @@
 }
 :root[data-theme="dark"] {
   --bg: #0c0e13; --bg-2: #12151c; --surface: #171a22; --ink: #f1f2f6; --ink-2: #b0b5c3; --ink-3: #9096a6;
-  --line: #242833; --line-2: #343a48; --invert: #f1f2f6; --invert-ink: #0c0e13; --invert-ink-2: #4a5060;
+  --line: #242833; --line-2: #343a48; --invert: #f1f2f6; --invert-ink: #0c0e13;
   --focus: #8aa2ff; --ok: #5fd6a2; --warn: #ffcf5c; --bad: #ff8a80;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 10px 30px -12px rgb(0 0 0 / 0.6);
   --scene: #06080f;
@@ -306,7 +302,6 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
 }
 .about-body { grid-column: 6 / -1; display: grid; gap: clamp(40px, 5vw, 64px); }
 .about-block { display: grid; gap: 16px; }
-.about-label { font: 650 var(--t-s)/1 var(--text); color: var(--ink-3); }
 .about-h { font-size: var(--t-xl); font-stretch: 108%; font-weight: 750; letter-spacing: -0.025em; }
 .about-text { color: var(--ink-2); max-width: 62ch; }
 .facts { display: grid; border-top: 1px solid var(--line); }
@@ -746,7 +741,6 @@ html[data-motion="reduce"] .path-list::after, html[data-motion="reduce"] .path-i
 
 /* ---------- intro video (placeholder until the real video exists) ---------- */
 .intro-video { margin: clamp(24px, 3vw, 40px) 0; max-width: 760px; }
-.intro-video-frame { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #0b1020; }
 .intro-video figcaption { margin-top: 10px; font-size: var(--t-s); opacity: 0.85; }
 
 /* the dark opening hands over to the page colour without a hard edge */

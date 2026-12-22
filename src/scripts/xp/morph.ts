@@ -137,7 +137,7 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, s
   let t0 = -1e9;
   // how long the current flight takes (seconds)
   let DURATION = 1.7;
-  const v = new Vector3(), ctrl = new Vector3(), bw = new Vector3();
+  const v = new Vector3(), w = new Vector3(), ctrl = new Vector3(), bw = new Vector3();
 
   /** where point i is right now, in world space (the same law as the shader) */
   function now(i: number, e0: number, cam: Matrix4, shift: Vector2, out: Vector3) {
@@ -151,14 +151,12 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, s
     const k = uniforms.uSwirl.value;
     ctrl.set((ax + bw.x) / 2 + k * (rnd[i * 4 + 1] - 0.5) * 5, (ay + bw.y) / 2 + k * (2 + rnd[i * 4 + 2] * 4), (az + bw.z) / 2 + k * (rnd[i * 4 + 3] - 0.5) * 5);
     v.set(ax, ay, az).lerp(ctrl, e);
-    const w = ctrl.clone().lerp(bw, e);
-    return out.copy(v.lerp(w, e));
+    return out.copy(v.lerp(w.copy(ctrl).lerp(bw, e), e));
   }
 
   return {
     points,
     n,
-    get formation() { return current; },
     /** put the points somewhere at once (world space), with no flight */
     place(pts: Float32Array) {
       A.set(pts); B.set(pts); DIM.fill(1);
@@ -188,8 +186,6 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, s
     },
     /** progress of the current flight, 0..1 */
     progress(time: number) { return Math.min(1, (time - t0) / DURATION); },
-    /** seconds since the points arrived (negative while flying) */
-    rested(time: number) { return time - t0 - DURATION; },
     update(time: number, camera: PerspectiveCamera, shift: Vector2) {
       uniforms.uE.value = Math.min(1, (time - t0) / DURATION);
       uniforms.uTime.value = time;
@@ -206,15 +202,14 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, s
  *  (relative to the element's box). */
 function inkOf(text: HTMLElement) {
   const rect = text.getBoundingClientRect();
-  const scale = 1;
   const cs = getComputedStyle(text);
   // a margin all round: with a tight line height, descenders (p, g) and accents reach outside the element's box
   const pad = Math.ceil(parseFloat(cs.fontSize) * 0.5);
   const org = { left: rect.left - pad, top: rect.top - pad };
   const cv = document.createElement("canvas");
-  cv.width = Math.max(1, Math.ceil((rect.width + pad * 2) * scale)); cv.height = Math.max(1, Math.ceil((rect.height + pad * 2) * scale));
+  cv.width = Math.max(1, Math.ceil(rect.width + pad * 2)); cv.height = Math.max(1, Math.ceil(rect.height + pad * 2));
   const g = cv.getContext("2d", { willReadFrequently: true })!;
-  g.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * scale}px ${cs.fontFamily}`;
+  g.font = `${cs.fontWeight} ${parseFloat(cs.fontSize)}px ${cs.fontFamily}`;
   // the titles use the wide cut of the typeface
   if ("fontStretch" in g) (g as CanvasRenderingContext2D & { fontStretch: string }).fontStretch = "semi-expanded";
   g.fillStyle = "#fff";
@@ -232,13 +227,14 @@ function inkOf(text: HTMLElement) {
       const m = g.measureText(str[i]);
       const ascent = m.fontBoundingBoxAscent && m.fontBoundingBoxDescent
         ? (cr.height * m.fontBoundingBoxAscent) / (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) : cr.height * 0.8;
-      g.fillText(str[i], (cr.left - org.left) * scale, (cr.top - org.top + ascent) * scale);
+      g.fillText(str[i], cr.left - org.left, cr.top - org.top + ascent);
     }
   }
   const data = g.getImageData(0, 0, cv.width, cv.height).data;
-  const ink: [number, number][] = [];
-  for (let y = 0; y < cv.height; y += 1) for (let x = 0; x < cv.width; x += 1) if (data[(y * cv.width + x) * 4 + 3] > 120) ink.push([x, y]);
-  return { ink, rect, org, scale };
+  // each covered pixel, as one number: y * width + x
+  const ink: number[] = [];
+  for (let k = 0; k < cv.width * cv.height; k++) if (data[k * 4 + 3] > 120) ink.push(k);
+  return { ink, width: cv.width, rect, org };
 }
 
 /** maps a point on screen (px) to the camera's own space, at a given distance in front of it */
@@ -252,14 +248,15 @@ function screenToLocal(camera: PerspectiveCamera, dist: number) {
 
 /** n points spread over an element's letters, fixed to the camera at a given distance */
 export function sampleText(text: HTMLElement, n: number, camera: PerspectiveCamera, dist: number) {
-  const { ink, rect, org, scale } = inkOf(text);
+  const { ink, width, rect, org } = inkOf(text);
   const toLocal = screenToLocal(camera, dist);
   const pts = new Float32Array(n * 3);
   let s = 31;
   const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   for (let i = 0; i < n; i++) {
-    const [x, y] = ink.length ? ink[Math.floor(r() * ink.length)] : [rect.width / 2, rect.height / 2];
-    toLocal(org.left + (x + r()) / scale, org.top + (y + r()) / scale, pts, i * 3);
+    const k = ink[Math.floor(r() * ink.length)];
+    const [x, y] = ink.length ? [k % width, Math.floor(k / width)] : [rect.width / 2, rect.height / 2];
+    toLocal(org.left + x + r(), org.top + y + r(), pts, i * 3);
   }
   return pts;
 }

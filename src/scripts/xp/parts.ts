@@ -6,8 +6,7 @@
 // mounting holes, rows of capacitors and hundreds of surface-mount parts. Each kind is one instanced draw.
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4,
-  MeshBasicMaterial, MeshToonMaterial, Quaternion, RingGeometry, SRGBColorSpace, Vector3, type Material, type Mesh,
-  type Texture,
+  MeshBasicMaterial, MeshToonMaterial, Quaternion, RingGeometry, SRGBColorSpace, Vector3, type Material, type Texture,
 } from "three";
 import { matsFor, type Models } from "./models";
 
@@ -30,7 +29,8 @@ export function buildParts(o: {
   top: number; toon: Texture; r: () => number; lite: boolean; reserve: Reserve; bounds: Bounds;
   /** takes ground without asking: for the large parts, laid out around the landmarks by hand */
   claim: (x: number, z: number, w: number, d: number) => void;
-  silk: (text: string, size: number) => Mesh;
+  /** prints a label on the board, its middle at (x, y, z) */
+  silk: (text: string, size: number, x: number, y: number, z: number, turn?: number) => void;
   /** the modelled parts (see models.ts) */
   models: Models;
 }) {
@@ -90,14 +90,23 @@ export function buildParts(o: {
   const drill = new MeshBasicMaterial({ color: "#020308" });
 
   // ---------- one list of matrices per kind ----------
+  // (each group of a shape is a draw of its own: a box with a printed top is two, its sides and the top, not six, and
+  // a cylinder two, its underside being never seen)
   const box = new BoxGeometry(1, 1, 1);
+  {
+    const i = [...box.index!.array], top = i.splice(12, 6);
+    box.setIndex([...i, ...top]);
+    box.clearGroups();
+    box.addGroup(0, 30, 0); box.addGroup(30, 6, 1);
+  }
   const cyl = new CylinderGeometry(1, 1, 1, 22, 1);
+  cyl.groups.length = 2;
   const flat = (g: BufferGeometry) => g.rotateX(-Math.PI / 2);
   const kinds = new Map<string, { geo: BufferGeometry; mat: Material | Material[]; shadow: boolean; list: Matrix4[] }>();
   const kind = (name: string, geo: BufferGeometry, mat: Material | Material[], shadow = true) => kinds.set(name, { geo, mat, shadow, list: [] });
-  kind("cap", cyl, [sleeve, capTop, sleeve]);
+  kind("cap", cyl, [sleeve, capTop]);
   kind("capSilk", flat(new RingGeometry(1.12, 1.2, 28)), silkLine, false);
-  kind("choke", box, [chokeSide, chokeSide, chokeTop, chokeSide, chokeSide, chokeSide]);
+  kind("choke", box, [chokeSide, chokeTop]);
   kind("slot", box, slotDark);
   kind("latch", box, latch);
   const dimmSlot = models.get("ram_slot")!, dimm = models.get("ram_module")!;
@@ -106,7 +115,7 @@ export function buildParts(o: {
   kind("memChip", box, memChip);
   kind("glow", box, glow, false);
   kind("armor", box, silver);
-  kind("battery", cyl, [silver, batteryTop, silver]);
+  kind("battery", cyl, [silver, batteryTop]);
   kind("holder", cyl, dark);
   kind("crystal", box, silver);
   kind("smdEnd", box, smdEnd, false);
@@ -116,11 +125,11 @@ export function buildParts(o: {
   kind("plate", box, plate, false);
   kind("sink", box, sink);
   kind("fin", box, fin);
-  kind("shroud", box, [dark, dark, shroudTop, dark, dark, dark]);
+  kind("shroud", box, [dark, shroudTop]);
   kind("port", box, silver);
-  kind("atx", box, [dark, dark, pinsTop(12, 2), dark, dark, dark]);
-  kind("eps", box, [dark, dark, pinsTop(4, 2), dark, dark, dark]);
-  kind("m2", box, [sink, sink, m2Top, sink, sink, sink]);
+  kind("atx", box, [dark, pinsTop(12, 2)]);
+  kind("eps", box, [dark, pinsTop(4, 2)]);
+  kind("m2", box, [sink, m2Top]);
   kind("ssd", box, ssd);
   kind("sata", box, sata);
   jack.forEach((m, i) => kind(`jack${i}`, cyl, m));
@@ -128,12 +137,7 @@ export function buildParts(o: {
   const q = new Quaternion(), up = new Vector3(0, 1, 0);
   const put = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, ry = 0) =>
     kinds.get(name)!.list.push(new Matrix4().compose(new Vector3(x, y, z), q.setFromAxisAngle(up, ry), new Vector3(sx, sy, sz)));
-  const label = (text: string, size: number, x: number, z: number, turn = 0) => {
-    const m = silk(text, size);
-    m.position.set(x, top + 0.022, z);
-    m.rotation.z = turn;
-    group.add(m);
-  };
+  const label = (text: string, size: number, x: number, z: number, turn = 0) => silk(text, size, x, top + 0.022, z, turn);
 
   // ---------- parts ----------
   const cap = (x: number, z: number, rad: number, h: number) => {

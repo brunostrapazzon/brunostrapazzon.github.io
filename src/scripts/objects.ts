@@ -1,9 +1,9 @@
 // Small toy-like objects, one per project. Built from primitives so they weigh nothing to download.
 // To give a future project its own object, add a builder here and name it in the project file.
 import {
-  BackSide, Box3, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, ExtrudeGeometry,
+  BackSide, Box3, BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, ExtrudeGeometry,
   Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, RedFormat, Shape,
-  SphereGeometry, TorusGeometry, Vector3, type BufferGeometry, type Object3D,
+  SphereGeometry, TorusGeometry, Vector3, type Object3D,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
@@ -17,7 +17,6 @@ function toonRamp() {
 }
 
 const outlineMat = new MeshBasicMaterial({ color: 0x10131a, side: BackSide });
-export function setOutline(hex: string) { outlineMat.color.set(hex); }
 
 function part(geo: BufferGeometry, color: string | Color, outline = 0.045): Group {
   const g = new Group();
@@ -181,6 +180,35 @@ export function build(kind: string, color: string): Object3D {
   const g = new Group();
   g.add(inner);
   g.userData.kind = kind;
+  return g;
+}
+
+/** The same object as two meshes, its solid parts (coloured point by point) and their outlines, however many parts it
+ *  has: for the board, where it turns as one piece. */
+export function buildFlat(kind: string, color: string): Object3D {
+  const src = build(kind, color);
+  src.updateMatrixWorld(true);
+  const solid = { pos: [] as number[], nor: [] as number[], col: [] as number[] }, line: number[] = [];
+  src.traverse((o) => {
+    const m = o as Mesh<BufferGeometry, MeshToonMaterial>;
+    if (!m.isMesh) return;
+    const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
+    const pos = geo.getAttribute("position").array, nor = geo.getAttribute("normal").array, c = m.material.color;
+    const outline = (m.material as unknown) === outlineMat;
+    for (let i = 0; i < pos.length; i++) {
+      if (outline) { line.push(pos[i]); continue; }
+      solid.pos.push(pos[i]); solid.nor.push(nor[i]); solid.col.push(i % 3 === 0 ? c.r : i % 3 === 1 ? c.g : c.b);
+    }
+  });
+  const geo = (attrs: Record<string, number[]>) => {
+    const g = new BufferGeometry();
+    for (const [name, list] of Object.entries(attrs)) g.setAttribute(name, new BufferAttribute(new Float32Array(list), 3));
+    return g;
+  };
+  const body = new Mesh(geo({ position: solid.pos, normal: solid.nor, color: solid.col }), new MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() }));
+  body.castShadow = true;
+  const g = new Group();
+  g.add(body, new Mesh(geo({ position: line }), outlineMat));
   return g;
 }
 

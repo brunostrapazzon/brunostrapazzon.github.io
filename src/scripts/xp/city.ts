@@ -4,7 +4,7 @@
 // are low buildings, a few of their windows lit. Large parts of the board (the socket, the memory, the
 // slots) sit in areas the streets go around.
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Mesh, MeshBasicMaterial, Object3D,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
   ShaderMaterial, Vector3, type MeshToonMaterial,
 } from "three";
 import { EXPOSURE, shown } from "./theme";
@@ -232,20 +232,21 @@ export function buildTraffic(segs: Seg[], count: number, r: () => number) {
     mesh.setColorAt(i, lane > 0 ? head : tail);
     return { s: pick(), t: r(), lane, v: 2.6 + r() * 3.2 };
   });
-  const o = new Object3D(), dir = new Vector3(), side = new Vector3();
+  // each street's way to the side, out to its lanes; and the cars' turn, written once per street they enter
+  const sides = segs.map((s) => { const d = new Vector3().subVectors(s.b, s.a).normalize(); return new Vector3(-d.z, 0, d.x).multiplyScalar(0.5); });
+  const m = new Matrix4(), at = mesh.instanceMatrix.array;
+  const enter = (i: number) => mesh.setMatrixAt(i, m.makeRotationY(segs[cars[i].s].along === "z" ? Math.PI / 2 : 0));
+  cars.forEach((_, i) => enter(i));
+  mesh.frustumCulled = false;
   function tick(dt: number) {
     for (let i = 0; i < count; i++) {
-      const c = cars[i], s = segs[c.s];
-      c.t += (c.lane * c.v * dt) / s.len;
-      if (c.t > 1 || c.t < 0) { c.s = pick(); c.t = c.lane > 0 ? 0 : 1; }
-      const sg = segs[c.s];
-      dir.subVectors(sg.b, sg.a).normalize();
-      side.set(-dir.z, 0, dir.x).multiplyScalar(0.5 * c.lane);
-      o.position.lerpVectors(sg.a, sg.b, c.t).add(side);
-      o.position.y += 0.1;
-      o.rotation.set(0, sg.along === "z" ? Math.PI / 2 : 0, 0);
-      o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
+      const c = cars[i];
+      c.t += (c.lane * c.v * dt) / segs[c.s].len;
+      if (c.t > 1 || c.t < 0) { c.s = pick(); c.t = c.lane > 0 ? 0 : 1; enter(i); }
+      const { a, b } = segs[c.s], side = sides[c.s];
+      at[i * 16 + 12] = a.x + (b.x - a.x) * c.t + side.x * c.lane;
+      at[i * 16 + 13] = a.y + 0.1;
+      at[i * 16 + 14] = a.z + (b.z - a.z) * c.t + side.z * c.lane;
     }
     mesh.instanceMatrix.needsUpdate = true;
   }
