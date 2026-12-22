@@ -13,7 +13,7 @@ então o site se lê completo sem WebGL, com leitor de tela ou com movimento red
    onde o mouse passa acendem e giram de leve em volta dele. A página espera ali até a primeira rolagem (ou tecla); então os
    pontos saem do rosto grande e do nome e voam até o lugar do holograma, à direita, e a abertura aparece.
    Não há introdução com movimento reduzido, ao voltar pelo navegador ou ao abrir um link para uma seção.
-2. **Abertura.** O rosto em holograma, feito de cerca de 19 mil pontos, acompanha o ponteiro.
+2. **Abertura.** O rosto em holograma, feito de cerca de 21 mil pontos, acompanha o ponteiro.
    Na rolagem, os pontos caem como chuva e a placa-mãe nasce deles: antes não há nada, e cada parte se forma
    onde os pontos pousam, primeiro como pontinhos azuis, depois sólida, subindo da placa. Os primeiros pontos
    pousam no centro e os últimos na borda, então a placa cresce do centro para fora, quarteirão por quarteirão.
@@ -66,6 +66,16 @@ node scripts/face-from-photo.mjs foto.jpg --grid 5 --depth profundidade.bin
 Os pontos ficam numa grade regular, como a retícula de uma foto impressa: cada um tão claro (e tão grande) quanto
 a foto é clara ali. A profundidade estimada da foto dá o volume e o contorno. Também dá para usar um
 escaneamento 3D no lugar dela (`--scan`, veja o comentário no início do script).
+
+Com um escaneamento da cabeça, o holograma ganha também as laterais e a nuca (`public/xp/face-back.bin`). No Blender,
+`head.py` refaz o escaneamento como uma malha fechada e limpa, encaixada no contorno da foto, e `export-head.py`
+grava o OBJ que o gerador lê (o lugar da cabeça na foto, `--align` e o x de `--center`, fica também no topo de `head.py`):
+
+```sh
+blender -b --factory-startup --python scripts/blender/head.py -- escaneamento.obj mascara.png cabeca.blend
+blender -b cabeca.blend --python scripts/blender/export-head.py -- cabeca.obj
+node scripts/face-from-photo.mjs foto.jpg --mask mascara.png --scan cabeca.obj --shell cabeca.obj --align cx,cy,sx,sy --center x,z
+```
 
 ## Estrutura
 

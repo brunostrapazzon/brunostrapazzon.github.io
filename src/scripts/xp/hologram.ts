@@ -25,21 +25,29 @@ vec3 faceTone(float lum) {
 /** each of the photograph's points with the tone of its neighbourhood (a gaussian over the face's plane): one
  *  point carries one pixel of the photograph, and painted, a highlight in the hair would show as a pale speck */
 export function softLum(pos: Float32Array, lum: Float32Array, count: number, sigma = 0.012) {
-  const cell = sigma * 2, grid = new Map<string, number[]>();
-  const key = (x: number, y: number) => Math.floor(x / cell) + "," + Math.floor(y / cell);
+  // the points sorted into square cells, one list after another: `at[c]` is where cell c's points start in `list`
+  const cell = sigma * 2;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < count; i++) {
-    const k = key(pos[i * 3], pos[i * 3 + 1]);
-    (grid.get(k) ?? grid.set(k, []).get(k)!).push(i);
+    const x = pos[i * 3], y = pos[i * 3 + 1];
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
   }
-  const out = new Float32Array(lum);
+  // (an empty border all round, so a cell's neighbours always exist)
+  const col = (x: number) => Math.floor((x - x0) / cell) + 1, row = (y: number) => Math.floor((y - y0) / cell) + 1;
+  const cols = count ? col(x1) + 2 : 0, rows = count ? row(y1) + 2 : 0;
+  const at = new Uint32Array(cols * rows + 1), of = new Uint32Array(count), list = new Uint32Array(count);
+  for (let i = 0; i < count; i++) at[(of[i] = row(pos[i * 3 + 1]) * cols + col(pos[i * 3])) + 1]++;
+  for (let c = 0; c < cols * rows; c++) at[c + 1] += at[c];
+  const next = at.slice();
+  for (let i = 0; i < count; i++) list[next[of[i]]++] = i;
+  const out = new Float32Array(lum), k = -1 / (2 * sigma * sigma);
   for (let i = 0; i < count; i++) {
-    const x = pos[i * 3], y = pos[i * 3 + 1], cx = Math.floor(x / cell), cy = Math.floor(y / cell);
+    const x = pos[i * 3], y = pos[i * 3 + 1];
     let sw = 0, sl = 0;
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-      for (const j of grid.get(cx + a + "," + (cy + b)) ?? []) {
-        const dx = pos[j * 3] - x, dy = pos[j * 3 + 1] - y, w = Math.exp(-(dx * dx + dy * dy) / (2 * sigma * sigma));
-        sw += w; sl += w * lum[j];
-      }
+    for (let c = of[i] - cols; c <= of[i] + cols; c += cols) for (let a = at[c - 1]; a < at[c + 2]; a++) {
+      const j = list[a], dx = pos[j * 3] - x, dy = pos[j * 3 + 1] - y, w = Math.exp((dx * dx + dy * dy) * k);
+      sw += w; sl += w * lum[j];
     }
     out[i] = sl / sw;
   }
@@ -213,40 +221,46 @@ const flight = (x: number, z: number) => 0.22 + 0.13 * Math.min(1, Math.max(Math
 /** distance from the centre as the board's front measures it: a square, like the board's grid */
 const square = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z));
 
-export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, every = 1, backUrl?: string): Promise<Hologram> {
+/** the indices of `v`, from its smallest value to its largest (its values within ±1000). The value and the index are
+ *  packed into one number each: sorting plain numbers is many times faster than sorting with a comparison */
+function order(v: Float32Array) {
+  const n = v.length, keys = new Float64Array(n), out = new Uint32Array(n);
+  for (let i = 0; i < n; i++) keys[i] = Math.round((v[i] + 1000) * 1e6) * 1048576 + i;
+  keys.sort();
+  for (let k = 0; k < n; k++) out[k] = keys[k] % 1048576;
+  return out;
+}
+
+/** bytes per point in face.bin (int16 x, y, z, brightness) and in face-back.bin (the same, then int8 the direction
+ *  the surface faces, and a 0): see scripts/face-from-photo.mjs */
+const FRONT = 8, BACK = 12;
+
+export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, backUrl?: string): Promise<Hologram> {
   const [buf, backBuf] = await Promise.all([
     fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }),
     // the back of the head is an extra: without it the face is drawn as before
     backUrl ? fetch(backUrl).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : null,
   ]);
-  const all = new Int16Array(buf);
-  // phones keep every second point
-  const q = every === 1 ? all : all.filter((_, k) => Math.floor(k / 4) % every === 0);
-  const front = q.length / 4;
-  // face-back.bin: x, y, z, brightness as face.bin, then the surface's direction and a 0
-  // (a truncated or wrong file is left out: 8 int16 per point)
-  const ball = backBuf && backBuf.byteLength % 16 === 0 ? new Int16Array(backBuf) : new Int16Array(0);
-  const qb = every === 1 ? ball : ball.filter((_, k) => Math.floor(k / 8) % every === 0);
-  const n = front + qb.length / 8;
+  const q = new Int16Array(buf), front = buf.byteLength / FRONT;
+  // (a truncated or wrong file is left out)
+  const back = backBuf && backBuf.byteLength % BACK === 0 ? backBuf : new ArrayBuffer(0);
+  const qb = new Int16Array(back), dir = new Int8Array(back);
+  const n = front + back.byteLength / BACK;
   const pos = new Float32Array(n * 3), lum = new Float32Array(n), scat = new Float32Array(n * 3), rnd = new Float32Array(n * 4);
   const nrm = new Float32Array(n * 3);
   let s = 99;
   const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
   for (let i = 0; i < n; i++) {
-    if (i < front) {
-      pos[i * 3] = q[i * 4] / 8000; pos[i * 3 + 1] = q[i * 4 + 1] / 8000; pos[i * 3 + 2] = q[i * 4 + 2] / 8000 - 0.45;
-      lum[i] = q[i * 4 + 3] / 32767;
-    } else {
-      const j = (i - front) * 8;
-      pos[i * 3] = qb[j] / 8000; pos[i * 3 + 1] = qb[j + 1] / 8000; pos[i * 3 + 2] = qb[j + 2] / 8000 - 0.45;
-      lum[i] = qb[j + 3] / 32767;
-      nrm.set([qb[j + 4] / 32767, qb[j + 5] / 32767, qb[j + 6] / 32767], i * 3);
-    }
+    // both files start alike, a point every 4 or every 6 numbers
+    const [from, at] = i < front ? [q, i * 4] : [qb, (i - front) * 6];
+    pos[i * 3] = from[at] / 8000; pos[i * 3 + 1] = from[at + 1] / 8000; pos[i * 3 + 2] = from[at + 2] / 8000 - 0.45;
+    lum[i] = from[at + 3] / 32767;
+    if (i >= front) for (let c = 0; c < 3; c++) nrm[i * 3 + c] = dir[(i - front) * BACK + 8 + c] / 127;
     const th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), rad = 7 + r() * 9;
     scat[i * 3] = facePos.x + Math.sin(ph) * Math.cos(th) * rad;
     scat[i * 3 + 1] = facePos.y + Math.cos(ph) * rad * 0.6;
     scat[i * 3 + 2] = facePos.z + Math.sin(ph) * Math.sin(th) * rad - 4;
-    rnd.set([r(), r(), r(), r()], i * 4);
+    for (let c = 0; c < 4; c++) rnd[i * 4 + c] = r();
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(pos, 3));
@@ -263,14 +277,16 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
   const spots = sample(n);
   const leave = new Float32Array(n), far = new Float32Array(n);
   for (let i = 0; i < n; i++) { leave[i] = leaves(pos[i * 3 + 1], rnd[i * 4]); far[i] = square(spots[i * 3], spots[i * 3 + 2]); }
-  const byLeave = Array.from({ length: n }, (_, i) => i).sort((a, b) => leave[a] - leave[b]);
-  const byDist = Array.from({ length: n }, (_, i) => i).sort((a, b) => far[a] - far[b]);
-  const land = new Float32Array(n * 3);
-  byLeave.forEach((pi, k) => land.set(spots.subarray(byDist[k] * 3, byDist[k] * 3 + 3), pi * 3));
+  const byLeave = order(leave), byDist = order(far);
+  const land = new Float32Array(n * 3), landed = new Float32Array(n), reached = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    const from = byDist[k] * 3, to = byLeave[k] * 3;
+    land[to] = spots[from]; land[to + 1] = spots[from + 1]; land[to + 2] = spots[from + 2];
+    // a point is all but landed 85% of the way through its flight
+    landed[k] = leave[byLeave[k]] + 0.85 * flight(spots[from], spots[from + 2]);
+    reached[k] = far[byDist[k]];
+  }
   g.setAttribute("aBoard", new BufferAttribute(land, 3));
-  // a point is all but landed 85% of the way through its flight
-  const landed = byLeave.map((i, k) => leave[i] + 0.85 * flight(spots[byDist[k] * 3], spots[byDist[k] * 3 + 2]));
-  const reached = byDist.map((k) => far[k]);
   const uniforms = {
     ...BUILD,
     ...TRAIL,
