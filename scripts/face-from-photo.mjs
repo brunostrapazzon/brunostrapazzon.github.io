@@ -391,12 +391,12 @@ for (let row = 0; TOP + (row - JITTER / 2) * SY < END; row++) {
     const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.15 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
     // the shirt: its shading alone, darker towards the shoulders' edge, with a little light over the collarbones; the
     // collar is a plain band round the neck, lighter than the rest, with its seam's shadow under it
-    const nk = fromNeck[k], shade = nk <= BAND ? 0.8 : nk < BAND + SEAM ? 0 : (0.2 + 0.4 * ss(0, 90, D[k])) * (1 + 0.35 * Math.exp(-(((nk - 85) / 45) ** 2))) * (1 - 0.7 * ss(FRX * 1, FRX * 3, Math.abs(x - FX)));
+    const nk = fromNeck[k], shade = nk <= BAND ? 0.8 : nk < BAND + SEAM ? 0 : 0.08 + (0.14 + 0.4 * ss(0, 90, D[k])) * (1 + 0.35 * Math.exp(-(((nk - 85) / 45) ** 2))) * (1 - 0.95 * ss(FRX * 0.7, FRX * 2.7, Math.abs(x - FX)));
     if (!cloth[k] && lum < 0.02) continue;
     // the jaw's shadow on the neck: the face stands well in front just above
     const under = cloth[k] || y < CHIN - 60 ? 0 : ss(8, 60, smooth(x, Math.max(TOP, y - 34)) - smooth(x, y));
     // (and the neck lifted a little out of the photo's own shadow, which cut the head off from the shirt)
-    const lift = 0.55 * ss(CHIN - 15, CHIN + 30, y);
+    const lift = 0.7 * ss(CHIN - 22, CHIN + 14, y);
     // the turn that takes the surface out of sight there, or its points would bunch into a line at the face's edge
     const away = (Math.atan2(-gx, 1) * 180) / Math.PI, turn = cloth[k] || y < FY - FRY * 0.1 || Math.abs(away) < 62 ? 0 : Math.sign(away) * Math.max(8, 86 - Math.abs(away));
     // (at the jaw's outline the depth falls away to the wall's: those points would hang beside the face as it turns)
@@ -424,8 +424,9 @@ if (SHELL) {
     const X = p[0] - mx, Zz = p[2] - mz;
     const x = X * c + Zz * sn, z = -X * sn + Zz * c;
     const px = fromJaw(cx + sx * x, cy - sy * p[1]), y = cy - sy * p[1], d = dMean + 0.75 * (z * sx + off - dMean);
-    // (the scan's hair is pressed flat behind the ears: there the head is filled out a little, rounded down to the nape)
-    const full = 0.2 * FRX * ss(FRX * 0.25, FRX * 1.1, dMean - d) * Math.exp(-(((y - FY - FRY * 0.1) / (FRY * 0.6)) ** 2));
+    // (the scan's hair is pressed flat behind the ears: there, and not at the ear itself, the head is filled out to run
+    // on from the crown's width, rounded down to the nape)
+    const full = 0.17 * FRX * ss(FRX * 0.55, FRX * 1.05, dMean - d) * Math.exp(-(((y - FY + FRY * 0.05) / (FRY * 0.42)) ** 2));
     // (nothing at the middle of the back, or the surface would tear there)
     return [px + Math.sign(px - FX) * ss(0, FRX * 0.5, Math.abs(px - FX)) * full, y, d];
   });

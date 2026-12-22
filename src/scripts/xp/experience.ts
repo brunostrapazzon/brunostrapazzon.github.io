@@ -50,7 +50,7 @@ export async function start(root: HTMLElement) {
   const holo = await buildHologram("/xp/face.bin", facePos, FACE_SCALE, (n) => board.sample(n), "/xp/face-back.bin");
   scene.add(holo.points);
   // the points are drawn as a photograph too (each in its own tone), for the moments they are the face
-  const FACE_GAIN = 0.9;
+  const FACE_GAIN = 0.96;
   holo.uniforms.uPhoto.value = 1;
   // (the opening's face is further away and smaller than the intro's, so its points are drawn a little brighter)
   holo.uniforms.uGain.value = FACE_GAIN * 1.5;

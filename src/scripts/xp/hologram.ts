@@ -25,7 +25,7 @@ export const LENS = { uPx: { value: 1000 } };
 /** toneOf(lum): the shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .32 : .17 * (lum - 2.)) : mix(.06, .3, lum - 2.); }`;
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .32 : .17 * (lum - 2.)) : mix(.02, .26, lum - 2.); }`;
 /** hotOf(lum): what the mouse lights up gains less where it is already light, or the forehead would burn out */
 const hot = /* glsl */ `
 float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
@@ -47,7 +47,7 @@ mat3 headTurn(float y, vec2 look) { vec2 a = look * mix(.05, 1., smoothstep(-1.1
  *  photo's own points, whose direction only says when they hide, have no upward part). The hair gives up less: its edge
  *  is what closes the head; and so does ink, whose dots only cover each other */
 export const seenGlsl = /* glsl */ `
-float seenAt(vec3 n, float k, float tone, float ink) { return smoothstep(.02, .22, k) * (n.y == 0. ? 1. : ink > .5 ? sqrt(clamp(k, 0., 1.)) : min(1., mix(.1, 1., clamp(k, 0., 1.)) * mix(1.9, 1., smoothstep(.15, .33, tone)))); }`;
+float seenAt(vec3 n, float k, float tone, float ink) { return smoothstep(.02, .22, k) * (n.y == 0. ? 1. : ink > .5 ? sqrt(clamp(k, 0., 1.)) : min(1., mix(.1, 1., pow(clamp(k, 0., 1.), 1.4)) * mix(1.9, 1., smoothstep(.15, .33, tone)))); }`;
 /** inkDot(lum, span, z): a dot's width in the canvas's pixels, for points `span` apart seen from z away */
 export const inkGlsl = /* glsl */ `
 uniform float uPx;
