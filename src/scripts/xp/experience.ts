@@ -70,7 +70,7 @@ export async function start(root: HTMLElement) {
     for (let i = 0; i < face.length; i += 3) {
       face[i] = FACE.x + faceModel[i] * FACE_SCALE; face[i + 1] = FACE.y + faceModel[i + 1] * FACE_SCALE; face[i + 2] = FACE.z + faceModel[i + 2] * FACE_SCALE;
     }
-    introSeq = buildIntro({ model: faceModel, lum: lumArr, nrm: nrmArr, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.2 : 0.19, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
+    introSeq = buildIntro({ model: faceModel, lum: lumArr, nrm: nrmArr, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.2 : 0.19, pr: Math.min(devicePixelRatio, 2), flying: small ? 0.6 : 1, gain: FACE_GAIN });
     scene.add(introSeq.points);
   }
   // the hologram follows the pointer; after the intro, it starts to only gently
@@ -162,7 +162,7 @@ export async function start(root: HTMLElement) {
     const header = 64, beside = w >= 960 && h > 240 && w - words > 240;
     // the bust's width, shoulder to shoulder, and its height, down to under the collar, in the scene's units
     const across = 3.6 * FACE_SCALE, tall = 2.45 * FACE_SCALE;
-    const scale = beside ? Math.min(((w - words) * 0.9) / across, ((h - header) * 0.76) / tall) : h / (2 * tan * 7.6);
+    const scale = beside ? Math.min(((w - words) * 0.9) / across, ((h - header) * 0.76) / tall) : h / (2 * tan * xpKeys[0].pos.z);
     contactX = endX = beside ? w / 2 - (words + w) / 2 : offX;
     contactY = endY = beside ? -header / 2 : offY;
     // (the bust's middle, a little over the model's own)
@@ -355,7 +355,7 @@ export async function start(root: HTMLElement) {
     // drawn smaller where that is more than the text leaves: the shoulders beside the paragraph, the head beside the rest)
     const edge = Math.max(24, 0.03 * h), side = w / h > 1.1;
     const lede = textEnd(".xp-lede") + 16, rest = textEnd(".xp-tag, .pill") + 16;
-    const fit = side && w >= 720 ? MathUtils.clamp(Math.min((w - edge - lede) / 0.88, (w - edge - rest) / 0.63) / h, 0.45, 1) : 1;
+    const fit = side && w >= 720 ? MathUtils.clamp(Math.min((w - edge - lede) / 0.88, (w - edge - rest) / 0.63) / h, 0.34, 1) : 1;
     const clear = Math.max(lede + 0.44 * h * fit, rest + 0.19 * h * fit) - w / 2;
     offX = side ? -Math.min(Math.max(0.19 * w, clear), w / 2 - edge - 0.44 * h * fit) : 0;
     xpKeys[0].pos.set(0, 0.3 + 0.15 / fit, 7.6 / fit);
@@ -462,6 +462,7 @@ export async function start(root: HTMLElement) {
     const turn = portrait ? MathUtils.smoothstep(above, 50, 140) : 0;
     camera.up.set(-turn, 1 - turn, 0).normalize();
     camera.lookAt(camLook);
+    camera.updateMatrixWorld(); // (the intro places its points by it)
     // the intro runs first; it says how far the opening around it has appeared
     const iv = introSeq ? introSeq.update(time, camera, look) : null;
     introBusy = !!iv?.busy;
@@ -596,5 +597,7 @@ export async function start(root: HTMLElement) {
   resize();
   y = targetY = scrollY;
   wakeUntil = performance.now() + 3000;
+  // (the bust stands beside the hero's text: without the intro's wait, its lines may still change with their font)
+  if (!introSeq) document.fonts.ready.then(() => { resize(); wakeUntil = performance.now() + 3000; });
   requestAnimationFrame(frame);
 }

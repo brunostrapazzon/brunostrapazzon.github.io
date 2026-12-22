@@ -44,6 +44,8 @@ export function buildIntro(o: {
   name: HTMLElement;
   /** how many points it has, and how much each one glows on the dark ground (more points, less each) */
   nName: number; thin: number; pr: number;
+  /** how large the face's points are in flight, against their usual size (small screens crowd them) */
+  flying: number;
   /** how bright each of the face's points is, drawn as a photograph (dense faces need less) */
   gain: number;
 }) {
@@ -59,6 +61,7 @@ export function buildIntro(o: {
   m.uniforms.uNFace.value = nFace;
   // the name has many fine points, close together: each glows a little less, or the letters would blur into one light
   m.uniforms.uThin.value = o.thin;
+  m.uniforms.uFlying.value = o.flying;
   // drawn as a photograph, like the hologram it hands over to
   m.uniforms.uPhoto.value = 1;
   m.uniforms.uGain.value = o.gain;

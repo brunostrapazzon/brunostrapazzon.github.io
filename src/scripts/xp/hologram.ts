@@ -34,8 +34,8 @@ float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
 export const sizeGlsl = /* glsl */ `
 ${hot}
 float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 ? tone : .92) * 1.95) * FINE; }
-// (as large as the face is on the screen, never less than uPR gives: on a tall screen they would spread thin, and dim)
-float photoReach(float pr, float px, float k) { return max(pr * 9., px * .00953 * k); }`;
+// (they keep to the size the face has on the screen: apart they would fade, crowded they would glare)
+float photoReach(float px, float k) { return px * .00953 * k; }`;
 /** headTurn(y, look): the head turns on its neck towards the mouse, and the shoulders all but stay where they are.
  *  y: how high in the face's model, look: how far it turns, sideways and up or down, in radians */
 export const turnGlsl = /* glsl */ `
@@ -130,7 +130,7 @@ void main(){
   vPh = uPhoto * (1. - e);
   // (as a photograph a dark point is small, lit by little light)
   float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, photoSize(tone, aLum), vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
-  float px = size * (1. + st.z * 0.7 * mix(1., hotOf(tone), vPh)) * mix(uPR * 9., photoReach(uPR, uPx, 1.), vPh) / -mv.z, cover = 1.;
+  float px = size * (1. + st.z * 0.7 * mix(1., hotOf(tone), vPh)) * mix(uPR * 9., photoReach(uPx, 1.), vPh) / -mv.z, cover = 1.;
   float show = 1.;
   // a point on the back of the head shows only while its side of the head is turned to the camera, as it would on
   // a solid head (the hologram is drawn without depth, so the back would otherwise lie over the face); falling, all show

@@ -17,7 +17,7 @@ ${sizeGlsl}
 ${turnGlsl}
 ${seenGlsl}
 ${inkGlsl}
-uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uInk, uThin;
+uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uInk, uThin, uFlying;
 // how far apart the points are, on the light ground: the face's where they come from and where they go, the name's
 uniform vec3 uSpan;
 uniform mat4 uCam;
@@ -59,7 +59,7 @@ void main() {
   vPh = isFace * e;
   float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, photoSize(tone, aLum), vPh);
   // (the name's points keep to the size of its letters: apart they would fade, crowded they would glare)
-  float reach = float(gl_VertexID) < uNFace ? mix(uPR * 9.0, photoReach(uPR, uPx, min(1.0, mix(uSpan.x, uSpan.y, e) * 70.8)), vPh) : uSpan.z * uPx * 0.947;
+  float reach = float(gl_VertexID) < uNFace ? mix(uPR * 9.0 * uFlying, photoReach(uPx, min(1.0, mix(uSpan.x, uSpan.y, e) * 70.8)), vPh) : uSpan.z * uPx * 0.947;
   float px = size * (1.0 + fly * 0.7 + vHot * 0.7 * mix(1.0, hotOf(tone), vPh)) * reach / -mv.z, cover = 1.0;
   float seen = mix(1.0, aDim, e);
   if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, seenAt(aNrm, dot(turn * aNrm, normalize(-mv.xyz)), tone, uInk), e * uBLocal);
@@ -117,7 +117,7 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, n
     uE: { value: 1 }, uSwirl: { value: 1 }, uBLocal: { value: 0 }, uPR: { value: pr }, uTime: { value: 0 }, uAlpha: { value: 1 },
     uCam: { value: new Matrix4() }, uShift: { value: new Vector2() },
     uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") }, uColC: { value: new Color(SHADE) },
-    uInk: { value: 0 }, ...inkColors(), uSpan: { value: new Vector3() }, uThin: { value: 1 },
+    uInk: { value: 0 }, ...inkColors(), uSpan: { value: new Vector3() }, uThin: { value: 1 }, uFlying: { value: 1 },
     // reacting to the mouse (off by default), and a face among the points that turns (none by default)
     uStir: { value: 0 }, uNFace: { value: 0 }, uTurn: { value: new Vector2() }, uModel: { value: new Vector2(0, 1) }, uPivot: { value: new Vector3() },
     uPhoto: { value: 0 }, uGain: { value: 1 }, uLevel: { value: 1 },
