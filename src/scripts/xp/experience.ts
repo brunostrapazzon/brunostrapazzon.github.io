@@ -62,6 +62,7 @@ export async function start(root: HTMLElement) {
   // (the face's points only: the back of the head stays with the hologram)
   const lumArr = (holo.points.geometry.getAttribute("aLum").array as Float32Array).subarray(0, holo.front);
   const faceModel = holo.model.subarray(0, holo.front * 3);
+  const nrmArr = (holo.points.geometry.getAttribute("aNrm").array as Float32Array).subarray(0, holo.front * 3);
   const introName = root.querySelector<HTMLElement>(".xp-intro-name");
   let introSeq: ReturnType<typeof buildIntro> | null = null;
   if (!reduce && introName && document.documentElement.classList.contains("intro")) {
@@ -69,7 +70,7 @@ export async function start(root: HTMLElement) {
     for (let i = 0; i < face.length; i += 3) {
       face[i] = FACE.x + faceModel[i] * FACE_SCALE; face[i + 1] = FACE.y + faceModel[i + 1] * FACE_SCALE; face[i + 2] = FACE.z + faceModel[i + 2] * FACE_SCALE;
     }
-    introSeq = buildIntro({ model: faceModel, lum: lumArr, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.35 : 0.43, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
+    introSeq = buildIntro({ model: faceModel, lum: lumArr, nrm: nrmArr, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.35 : 0.43, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
     scene.add(introSeq.points);
   }
   // the hologram follows the pointer; after the intro, it starts to only gently

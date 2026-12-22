@@ -23,6 +23,8 @@ uniform vec2 uShift;
 attribute vec3 aA, aB;
 attribute vec4 aRand;
 attribute float aLum, aDim;
+// the face's points that go out of sight as it turns (see hologram.ts)
+attribute vec3 aNrm;
 varying float vLum, vFly, vDim, vHot, vPh, vPx;
 void main() {
   vec3 b = aB;
@@ -50,17 +52,19 @@ void main() {
   vPh = isFace * e;
   float size = mix((1.1 + aLum * 1.3 + aRand.y * 0.6) * letter, (0.9 + aLum * 2.4) * FINE, vPh);
   float px = size * (1.0 + fly * 0.7 + vHot * 0.7) * uPR * (9.0 / -mv.z), cover = 1.0;
+  float seen = mix(1.0, aDim, e);
+  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, smoothstep(0.02, 0.22, dot(uFaceRot * aNrm, normalize(-mv.xyz))), e * uBLocal);
   // on the light ground the face and the name are the same dots of ink (see hologram.ts)
   if (uInk > 0.5) {
     bool face = float(gl_VertexID) < uNFace;
-    float ink = (face ? inkDot(aLum, mix(uSpan.x, uSpan.y, e), -mv.z) * sqrt(mix(1.0, aDim, e)) : uSpan.z * 1.3 * uPx / max(-mv.z, 0.001)) * (1.0 + vHot * 0.4);
-    px = inkSize(ink); cover = inkCover(ink) * (face ? 1.0 : mix(1.0, aDim, e));
+    float ink = (face ? inkDot(aLum, mix(uSpan.x, uSpan.y, e), -mv.z) * sqrt(seen) : uSpan.z * 1.3 * uPx / max(-mv.z, 0.001)) * (1.0 + vHot * 0.4);
+    px = inkSize(ink); cover = inkCover(ink) * (face ? 1.0 : seen);
   }
   gl_PointSize = vPx = min(px, 48.0 * uPR);
   // (the name is bright on the dark ground, so on the light one it is dark)
   vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : aLum;
   vFly = fly;
-  vDim = uInk > 0.5 ? cover : mix(1.0, aDim, e) * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
+  vDim = uInk > 0.5 ? cover : seen * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
 }`;
 const frag = /* glsl */ `
 uniform vec3 uColA, uColB;
@@ -82,7 +86,7 @@ void main() {
 
 export interface Formation { local: boolean; pts: Float32Array; dim?: Float32Array }
 
-export function buildMorph(start: Float32Array, lum: Float32Array, pr: number) {
+export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, nrm: Float32Array) {
   const n = start.length / 3;
   const g = new BufferGeometry();
   const A = new Float32Array(start), B = new Float32Array(start);
@@ -95,6 +99,7 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number) {
   g.setAttribute("aB", new BufferAttribute(B, 3));
   g.setAttribute("aRand", new BufferAttribute(rnd, 4));
   g.setAttribute("aLum", new BufferAttribute(lum, 1));
+  g.setAttribute("aNrm", new BufferAttribute(nrm, 3));
   const DIM = new Float32Array(n).fill(1);
   g.setAttribute("aDim", new BufferAttribute(DIM, 1));
   const uniforms = {

@@ -57,7 +57,8 @@ uniform vec3 uFacePos;
 attribute vec3 aScatter, aBoard;
 attribute vec4 aRand;
 attribute float aLum;
-// the sides and back of the head: the direction the surface faces (zero for the photo's own points, always drawn)
+// the direction a point has to be seen from: where the surface faces, on the sides and back of the head; for the photo's
+// points, one that turns away as the head hides them (zero: always drawn)
 attribute vec3 aNrm;
 varying float vLum, vAlpha, vScan, vPh, vPx;
 mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
@@ -180,8 +181,8 @@ function order(v: Float32Array) {
   return out;
 }
 
-/** bytes per point in face.bin (int16 x, y, z, brightness) and in face-back.bin (the same, then int8 the direction
- *  the surface faces, and a 0): see scripts/face-from-photo.mjs */
+/** bytes per point in face.bin (int16 x, y, z, uint8 brightness, int8 the turn that hides the point, in degrees) and in
+ *  face-back.bin (int16 x, y, z, brightness, int8 the direction the surface faces, and a 0): see scripts/face-from-photo.mjs */
 const FRONT = 8, BACK = 12;
 
 export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, backUrl?: string): Promise<Hologram> {
@@ -190,7 +191,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     // the back of the head is an extra: without it the face is drawn as before
     backUrl ? fetch(backUrl).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : null,
   ]);
-  const q = new Int16Array(buf), front = buf.byteLength / FRONT;
+  const q = new Int16Array(buf), qByte = new DataView(buf), front = buf.byteLength / FRONT;
   // (a truncated or wrong file is left out)
   const back = backBuf && backBuf.byteLength % BACK === 0 ? backBuf : new ArrayBuffer(0);
   const qb = new Int16Array(back), dir = new Int8Array(back);
@@ -203,8 +204,18 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     // both files start alike, a point every 4 or every 6 numbers
     const [from, at] = i < front ? [q, i * 4] : [qb, (i - front) * 6];
     pos[i * 3] = from[at] / 8000; pos[i * 3 + 1] = from[at + 1] / 8000; pos[i * 3 + 2] = from[at + 2] / 8000 - 0.45;
-    lum[i] = from[at + 3] / 32767;
-    if (i >= front) for (let c = 0; c < 3; c++) nrm[i * 3 + c] = dir[(i - front) * BACK + 8 + c] / 127;
+    if (i < front) {
+      lum[i] = qByte.getUint8(i * FRONT + 6) / 255;
+      // half gone at that turn (the shader fades a point out as its direction nears a right angle to the view)
+      const turn = qByte.getInt8(i * FRONT + 7);
+      if (turn) {
+        const a = ((84 - Math.max(8, Math.abs(turn))) * Math.PI) / 180;
+        nrm[i * 3] = Math.sign(turn) * Math.sin(a); nrm[i * 3 + 2] = Math.cos(a);
+      }
+    } else {
+      lum[i] = from[at + 3] / 32767;
+      for (let c = 0; c < 3; c++) nrm[i * 3 + c] = dir[(i - front) * BACK + 8 + c] / 127;
+    }
     const th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), rad = 7 + r() * 9;
     scat[i * 3] = facePos.x + Math.sin(ph) * Math.cos(th) * rad;
     scat[i * 3 + 1] = facePos.y + Math.cos(ph) * rad * 0.6;

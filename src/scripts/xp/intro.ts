@@ -34,8 +34,8 @@ export interface IntroView {
 const DONE: IntroView = { hero: 1, offset: 1, holo: 1, look: 1, busy: false };
 
 export function buildIntro(o: {
-  /** the face model (x, y, z per point) and the brightness of each point */
-  model: Float32Array; lum: Float32Array;
+  /** the face model (x, y, z per point), the brightness of each point and the direction it has to be seen from */
+  model: Float32Array; lum: Float32Array; nrm: Float32Array;
   /** where each of the hologram's points is in the scene, its face formed and still */
   face: Float32Array;
   /** the hologram's scale, which the face lands in */
@@ -52,7 +52,9 @@ export function buildIntro(o: {
   const lum = new Float32Array(n);
   lum.set(o.lum);
   lum.fill(0.85, nFace);
-  const m = buildMorph(new Float32Array(n * 3), lum, o.pr);
+  const nrm = new Float32Array(n * 3);
+  nrm.set(o.nrm);
+  const m = buildMorph(new Float32Array(n * 3), lum, o.pr, nrm);
   // the face's points (the first ones) turn together, towards the mouse
   m.uniforms.uNFace.value = nFace;
   // the name has many fine points, close together: each glows a little less, or the letters would blur into one light

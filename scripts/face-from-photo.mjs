@@ -1,5 +1,5 @@
 // Turns a frontal photo (head and shoulders against a plain wall) into the hologram's points:
-// public/xp/face.bin (int16 x, y, z, brightness per point; x, y, z * 8000, brightness * 32767).
+// public/xp/face.bin (per point int16 x, y, z, each * 8000, then uint8 the brightness * 255 and int8 the turn that hides it).
 //
 // The person is cut from the wall and covered with a grid of points (scattered a little by --jitter), like a
 // halftone print: each point as bright (and in the hologram as large) as the photo is light there, so the grid reads
@@ -490,18 +490,35 @@ console.log(`spacing ${(GRID * sc).toFixed(4)} (SPACING in src/scripts/xp/hologr
 const VIEW = 5.4, AXIS = 0.1;
 const asSeen = (x, y, z) => { const k = 1 - Math.max(z, -0.7) / VIEW; return [x * k, AXIS + (y - AXIS) * k]; };
 let zc = 0, zn = 0; for (const p of pts) if (p[1] < CHIN) { zc += p[2]; zn++; } zc /= Math.max(1, zn);
-const qv = new Int16Array(pts.length * 4);
-pts.forEach(([x, y, z, l], i) => {
-  const [px, py] = asSeen((toJaw(x, y) - FX) * sc, 1.23 - (y - yTop) * sc, (z - zc) * sc);
-  qv[i * 4] = Math.round(px * 8000);
-  qv[i * 4 + 1] = Math.round(py * 8000);
-  qv[i * 4 + 2] = Math.round(((z - zc) * sc + 0.45) * 8000);
-  qv[i * 4 + 3] = Math.round(l * 32767);
+const placed = pts.map(([x, y, z]) => [...asSeen((toJaw(x, y) - FX) * sc, 1.23 - (y - yTop) * sc, (z - zc) * sc), (z - zc) * sc]);
+// The points are drawn with nothing solid behind them, so as the head turns its far ear would show through the cheek.
+// For each point, the least turn (degrees; more than 0: its left side comes forward) at which others lie well in front.
+const hiddenAt = new Int8Array(pts.length), CELL = 0.025, AHEAD = 0.12;
+for (const way of [1, -1]) for (let deg = 3; deg <= 24; deg += 3) {
+  const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((way * deg * Math.PI) / 180);
+  const turned = placed.map(([x, y, z]) => { const d = z * c - x * s, k = VIEW / (VIEW - d); return [(x * c + z * s) * k, y * k, d]; });
+  const cells = new Map(), key = (a, b) => a * 4096 + b, at = (v) => Math.floor(v / CELL) + 2048;
+  for (const p of turned) { const k = key(at(p[0]), at(p[1])), l = cells.get(k); if (l) l.push(p); else cells.set(k, [p]); }
+  turned.forEach(([x, y, d], i) => {
+    // (down to the mouth: under the jaw the neck would come apart from it)
+    if (hiddenAt[i] || pts[i][1] > FY + FRY * 0.65) return;
+    let over = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++)
+      for (const p of cells.get(key(at(x) + a, at(y) + b)) ?? []) if (p[2] > d + AHEAD && (p[0] - x) ** 2 + (p[1] - y) ** 2 < CELL * CELL) over++;
+    if (over > 2) hiddenAt[i] = way * deg;
+  });
+}
+console.log(`${hiddenAt.filter(Boolean).length} points go out of sight as the head turns`);
+const qv = new DataView(new ArrayBuffer(pts.length * 8));
+placed.forEach(([x, y, z], i) => {
+  [x, y, z + 0.45].forEach((v, k) => qv.setInt16(i * 8 + k * 2, Math.round(v * 8000), true));
+  qv.setUint8(i * 8 + 6, Math.round(pts[i][3] * 255));
+  qv.setInt8(i * 8 + 7, hiddenAt[i]);
 });
 writeFileSync(join(ROOT, "public", "xp", "face.bin"), Buffer.from(qv.buffer));
 console.log(`${pts.length} points -> public/xp/face.bin`);
 if (SHELL) {
-  // face-back.bin, 12 bytes a point: int16 x, y, z, brightness (as face.bin), then int8 the surface's direction
+  // face-back.bin, 12 bytes a point: int16 x, y, z (as face.bin), int16 the brightness * 32767, then int8 the surface's direction
   // (x, y, z * 127) and a 0
   const qb = new DataView(new ArrayBuffer(back.length * 12));
   back.forEach(([x, y, z, l, ...n], i) => {
