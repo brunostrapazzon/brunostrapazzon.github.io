@@ -45,9 +45,9 @@ mat3 headTurn(float y, vec2 look) { vec2 a = look * mix(.05, 1., smoothstep(-1.1
 /** seenAt(n, k, tone, ink): how much of a point shows, k: how squarely its surface faces the viewer (1: fully). The sides' points crowd
  *  together where the surface turns away, and would draw a hard line there, so each gives less the more it turns (the
  *  photo's own points, whose direction only says when they hide, have no upward part). The hair gives up less: its edge
- *  is what closes the head; and so does ink, whose dots only cover each other */
+ *  is what closes the head; ink gives up nothing, for its dots only cover each other */
 export const seenGlsl = /* glsl */ `
-float seenAt(vec3 n, float k, float tone, float ink) { return smoothstep(.02, .22, k) * (n.y == 0. ? 1. : ink > .5 ? sqrt(clamp(k, 0., 1.)) : min(1., mix(.1, 1., pow(clamp(k, 0., 1.), 1.4)) * mix(1.9, 1., smoothstep(.15, .33, tone)))); }`;
+float seenAt(vec3 n, float k, float tone, float ink) { return smoothstep(.02, .22, k) * (n.y == 0. || ink > .5 ? 1. : min(1., mix(.25, 1., clamp(k, 0., 1.)) * mix(1.9, 1., smoothstep(.15, .33, tone)))); }`;
 /** inkDot(lum, span, z): a dot's width in the canvas's pixels, for points `span` apart seen from z away */
 export const inkGlsl = /* glsl */ `
 uniform float uPx;

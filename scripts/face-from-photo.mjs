@@ -391,7 +391,7 @@ for (let row = 0; TOP + (row - JITTER / 2) * SY < END; row++) {
     const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.15 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
     // the shirt: its shading alone, darker towards the shoulders' edge, with a little light over the collarbones; the
     // collar is a plain band round the neck, lighter than the rest, with its seam's shadow under it
-    const nk = fromNeck[k], shade = nk <= BAND ? 0.8 : nk < BAND + SEAM ? 0 : 0.08 + (0.14 + 0.4 * ss(0, 90, D[k])) * (1 + 0.35 * Math.exp(-(((nk - 85) / 45) ** 2))) * (1 - 0.95 * ss(FRX * 0.7, FRX * 2.7, Math.abs(x - FX)));
+    const nk = fromNeck[k], shade = nk <= BAND ? 0.68 : nk < BAND + SEAM ? 0 : 0.08 + (0.14 + 0.4 * ss(0, 90, D[k])) * (1 + 0.35 * Math.exp(-(((nk - 85) / 45) ** 2))) * (1 - 0.95 * ss(FRX * 0.7, FRX * 2.7, Math.abs(x - FX)));
     if (!cloth[k] && lum < 0.02) continue;
     // the jaw's shadow on the neck: the face stands well in front just above
     const under = cloth[k] || y < CHIN - 60 ? 0 : ss(8, 60, smooth(x, Math.max(TOP, y - 34)) - smooth(x, y));
@@ -492,6 +492,24 @@ if (SHELL) {
       for (const q of grid.get(at3(g(x) + i, g(y) + j, g(z) + k)) ?? []) if ((q[0] - x) ** 2 + (q[1] - y) ** 2 + (q[2] - z) ** 2 < R * R) return true;
     return false;
   };
+  // seen from where the head turns to, folds and edges crowd their points into bright lines: there too each needs room
+  const VIEWS = [-14, -8, 8, 14].map((a) => ({ c: Math.cos((a * Math.PI) / 180), s: Math.sin((a * Math.PI) / 180), cells: new Map() })), ROOM = GRID * 0.62;
+  const crowded = (x, y, z, nx, nz) => {
+    const spots = VIEWS.filter((v) => nz * v.c - nx * v.s > 0.05).map((v) => ({ v, u: x * v.c + z * v.s }));
+    const cellOf = (u, w) => Math.floor(u / ROOM) * 65536 + Math.floor(w / ROOM);
+    for (const { v, u } of spots) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
+      for (const q of v.cells.get(cellOf(u + i * ROOM, y + j * ROOM)) ?? []) if ((q[0] - u) ** 2 + (q[1] - y) ** 2 < ROOM * ROOM) return true;
+    for (const { v, u } of spots) { const k = cellOf(u, y), l = v.cells.get(k); if (l) l.push([u, y]); else v.cells.set(k, [[u, y]]); }
+    return false;
+  };
+  // and what the ear covers with the head turned to its side is left out, or the skull would show through the ear
+  const DEEP = FRX * 0.09, front = VIEWS.map(() => new Map()), wayOf = (nx) => (nx < 0 ? 3 : 0);
+  const spotOf = (v, x, y, z) => [Math.round((x * v.c + z * v.s) / GRID) * 65536 + Math.round(y / GRID), z * v.c - x * v.s];
+  for (const [x, y, z, , nx, , nz] of spots) for (const i of [0, 3]) {
+    const v = VIEWS[i]; if (nz * v.c - nx * v.s < 0.05) continue;
+    const [k, d] = spotOf(v, x, y, z); if (d > (front[i].get(k) ?? -Infinity)) front[i].set(k, d);
+  }
+  const covered = (x, y, z, nx) => { const i = wayOf(nx), [k, d] = spotOf(VIEWS[i], x, y, z); return (front[i].get(k) ?? d) > d + DEEP; };
   const place = (p) => { const k = at3(g(p[0]), g(p[1]), g(p[2])), l = grid.get(k); if (l) l.push(p); else grid.set(k, [p]); };
   for (const p of pts) if (p[1] < CHIN + 40) place(p);
   // the photo's own light where a point of the sides meets it (the nearest place of the person in its row), and how
@@ -504,10 +522,10 @@ if (SHELL) {
     return [0.1 + 0.9 * toneAt(...inward(xi, yi), 5) ** 1.1, Math.hypot(smooth(xi, yi) - z, x - xi)];
   };
   for (const [x, y, z, t, nx, ny, nz, , bump, mean] of spots) {
-    if (taken(x, y, z)) continue;
+    if (taken(x, y, z) || covered(x, y, z, nx)) continue;
     let lum;
     if (t !== null) {
-      if (y > FY + FRY * 0.18 && t < hair + (skin - hair) * 0.3) continue; // (nor its hair there)
+      if (y > FY + FRY * (0.24 + 0.1 * rand()) && t < hair + (skin - hair) * 0.3) continue; // (nor its hair there)
       const s = ss(hair + (skin - hair) * 0.15, hair + (skin - hair) * 0.45, t);
       const strand = Math.min(1.8, Math.max(0.3, (t / Math.max(mean, hair * 0.5)) ** 2));
       lum = HAIR * strand * (1 - s) + SKIN * 0.8 * Math.min(1.3, t / skin) * s;
@@ -517,15 +535,16 @@ if (SHELL) {
       lum = (HAIR * (1 - s) + SKIN * 0.8 * s) * (0.75 + 0.5 * (rand() + 0.5));
     }
     const near = beside(x, y, z);
-    // under the ears only what lies near the photo's own neck, less the further behind: the scan's nape would hang
-    // beside it like a strip
-    const low = CHIN + 5 - (CHIN - FY - FRY * 0.1) * ss(0, FRX * 0.75, near ? near[1] : 1e6);
-    if (rand() + 0.5 < ss(low - 30, low + 15, y)) continue;
+    // under the ears only what lies near the photo's own neck, less the further behind, where the skull rounds in: the
+    // scan's nape would hang beside it like a strip
+    const low = CHIN + 5 - (CHIN - FY - FRY * 0.27) * ss(0, FRX * 0.75, near ? near[1] : 1e6);
+    if (rand() + 0.5 < ss(low - 70, low + 15, y)) continue;
+    if (crowded(x, y, z, nx, nz)) continue;
     if (near) lum += (near[0] - lum) * (1 - ss(0, FRX * 0.4, near[1]));
     lum *= 1 + (bump < 0 ? 0.75 : 0.3) * bump;
     // (beside the face, the ear and the hair behind it run together into one soft shade: told apart, the ear would be a
     // bright slit between two dark strips)
-    const ear = 0.8 * ss(FY - FRY * 0.35, FY - FRY * 0.05, y);
+    const ear = 0.35 * ss(FY - FRY * 0.35, FY - FRY * 0.05, y);
     const p = [x, y, z, Math.min(0.42, lum) * (1 - ear) + 0.36 * ear, nx, -ny, nz];
     place(p);
     // (the direction in the hologram's axes: y up, z towards the viewer; the depth is already eased in P)
