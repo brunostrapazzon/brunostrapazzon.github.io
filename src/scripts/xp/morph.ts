@@ -58,7 +58,7 @@ void main() {
   // a face drawn as a photograph (uPhoto): once in place, its points are small and take their own tone
   vPh = isFace * e;
   float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, photoSize(tone, aLum), vPh);
-  float px = size * (1.0 + fly * 0.7 + vHot * 0.7) * uPR * (9.0 / -mv.z), cover = 1.0;
+  float px = size * (1.0 + fly * 0.7 + vHot * 0.7 * mix(1.0, hotOf(tone), vPh)) * uPR * (9.0 / -mv.z), cover = 1.0;
   float seen = mix(1.0, aDim, e);
   if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, seenAt(aNrm, dot(turn * aNrm, normalize(-mv.xyz))), e * uBLocal);
   // on the light ground the face and the name are the same dots of ink (see hologram.ts)

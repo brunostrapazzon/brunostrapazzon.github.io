@@ -391,15 +391,17 @@ for (let row = 0; TOP + (row - JITTER / 2) * SY < END; row++) {
     const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.15 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
     // the shirt: its shading alone, darker towards the shoulders' edge, with a little light over the collarbones; the
     // collar is a plain band round the neck, lighter than the rest, with its seam's shadow under it
-    const nk = fromNeck[k], shade = nk <= BAND ? 0.8 : nk < BAND + SEAM ? 0 : (0.2 + 0.4 * ss(0, 90, D[k])) * (1 + 0.35 * Math.exp(-(((nk - 85) / 45) ** 2)));
+    const nk = fromNeck[k], shade = nk <= BAND ? 0.8 : nk < BAND + SEAM ? 0 : (0.2 + 0.4 * ss(0, 90, D[k])) * (1 + 0.35 * Math.exp(-(((nk - 85) / 45) ** 2))) * (1 - 0.6 * ss(FRX * 1.2, FRX * 3.2, Math.abs(x - FX)));
     if (!cloth[k] && lum < 0.02) continue;
     // the jaw's shadow on the neck: the face stands well in front just above
     const under = cloth[k] || y < CHIN - 60 ? 0 : ss(8, 60, smooth(x, Math.max(TOP, y - 34)) - smooth(x, y));
+    // (and the neck lifted a little out of the photo's own shadow, which cut the head off from the shirt)
+    const lift = 0.3 * ss(CHIN - 5, CHIN + 45, y);
     // the turn that takes the surface out of sight there, or its points would bunch into a line at the face's edge
     const away = (Math.atan2(-gx, 1) * 180) / Math.PI, turn = cloth[k] || y < FY - FRY * 0.1 || Math.abs(away) < 62 ? 0 : Math.sign(away) * Math.max(8, 86 - Math.abs(away));
     // (at the jaw's outline the depth falls away to the wall's: those points would hang beside the face as it turns)
     const z = y > FY && y < CHIN - 40 && D[k] < RIM ? Math.max(smooth(x, y), smooth(xi, yi) - 26) : smooth(x, y);
-    pts.push([JITTER ? xf : x, JITTER ? yf : y, z, cloth[k] ? shade : lum * (1 - 0.3 * under), cloth[k], turn]);
+    pts.push([JITTER ? xf : x, JITTER ? yf : y, z, cloth[k] ? shade : lum * (1 - 0.3 * under) * (1 - lift) + 0.55 * lift, cloth[k], turn]);
   }
 }
 if (!pts.length) { console.error("no points: check --crop, --chin and the mask"); process.exit(1); }
@@ -423,7 +425,7 @@ if (SHELL) {
     const x = X * c + Zz * sn, z = -X * sn + Zz * c;
     const px = fromJaw(cx + sx * x, cy - sy * p[1]), y = cy - sy * p[1], d = dMean + 0.75 * (z * sx + off - dMean);
     // (the scan's hair is pressed flat behind the ears: there the head is filled out a little, rounded down to the nape)
-    const full = 0.1 * FRX * ss(FRX * 0.3, FRX * 1.1, dMean - d) * Math.exp(-(((y - FY - FRY * 0.1) / (FRY * 0.6)) ** 2));
+    const full = 0.16 * FRX * ss(FRX * 0.25, FRX * 1.1, dMean - d) * Math.exp(-(((y - FY - FRY * 0.1) / (FRY * 0.6)) ** 2));
     return [px + Math.sign(px - FX) * full, y, d];
   });
   const cross = ([i, j, k]) => {

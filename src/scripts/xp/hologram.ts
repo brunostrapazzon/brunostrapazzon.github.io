@@ -25,10 +25,14 @@ export const LENS = { uPx: { value: 1000 } };
 /** toneOf(lum): the shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .32 : .17 * (lum - 2.)) : mix(.08, .36, lum - 2.); }`;
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .32 : .17 * (lum - 2.)) : mix(.08, .33, lum - 2.); }`;
+/** hotOf(lum): what the mouse lights up gains less where it is already light, or the forehead would burn out */
+const hot = /* glsl */ `
+float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
 /** photoSize(tone, lum): how large a point is on the dark ground, drawn as a photograph: a dark one is small, lit by
  *  little light; the shirt's are all large, so that it is solid without being the brightest thing there */
 export const sizeGlsl = /* glsl */ `
+${hot}
 float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 ? tone : .85) * 1.95) * FINE; }`;
 /** headTurn(y, look): the head turns on its neck towards the mouse, and the shoulders all but stay where they are.
  *  y: how high in the face's model, look: how far it turns, sideways and up or down, in radians */
@@ -40,7 +44,7 @@ mat3 headTurn(float y, vec2 look) { vec2 a = look * mix(.05, 1., smoothstep(-1.1
  *  together where the surface turns away, and would draw a hard line there, so each gives less the more it turns (the
  *  photo's own points, whose direction only says when they hide, have no upward part) */
 export const seenGlsl = /* glsl */ `
-float seenAt(vec3 n, float k) { return smoothstep(.02, .22, k) * (n.y == 0. ? 1. : mix(.35, 1., clamp(k * 1.25, 0., 1.))); }`;
+float seenAt(vec3 n, float k) { return smoothstep(.02, .22, k) * (n.y == 0. ? 1. : mix(.25, 1., clamp(k * 1.2, 0., 1.))); }`;
 /** inkDot(lum, span, z): a dot's width in the canvas's pixels, for points `span` apart seen from z away */
 export const inkGlsl = /* glsl */ `
 uniform float uPx;
@@ -61,8 +65,7 @@ float inkDisc(float r, float px) { return clamp((.5 - r) * px, 0., 1.); }`;
 /** how brightly a tone glows on the dark ground: the lightest skin is held back, or its points melt into a glare, and the
  *  darkest hair, brows and beard keep a little light, or they would vanish into the ground */
 export const lit = /* glsl */ `
-// (what the mouse lights up gains less where it is already light, or the forehead would burn out)
-float hotOf(float lum) { return 1. - .8 * smoothstep(.2, .6, lum); }
+${hot}
 float lit(float lum) { return .15 + pow(lum - .74 * max(0., lum - .5), .95) * 1.05; }`;
 /** the light ground's two greys: the photograph's darkest places (and the name), and its lightest */
 export const inkColors = () => ({ uInkDark: { value: shown("#3f4145", EXPOSURE) }, uInkPale: { value: shown("#a6a8ac", EXPOSURE) } });
@@ -124,7 +127,7 @@ void main(){
   vPh = uPhoto * (1. - e);
   // (as a photograph a dark point is small, lit by little light)
   float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, photoSize(tone, aLum), vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
-  float px = size * (1. + st.z * 0.7) * uPR * (9. / -mv.z), cover = 1.;
+  float px = size * (1. + st.z * 0.7 * mix(1., hotOf(tone), vPh)) * uPR * (9. / -mv.z), cover = 1.;
   float show = 1.;
   // a point on the back of the head shows only while its side of the head is turned to the camera, as it would on
   // a solid head (the hologram is drawn without depth, so the back would otherwise lie over the face); falling, all show
