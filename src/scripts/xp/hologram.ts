@@ -25,7 +25,7 @@ export const LENS = { uPx: { value: 1000 } };
 /** toneOf(lum): the shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .32 : .17 * (lum - 2.)) : mix(.08, .33, lum - 2.); }`;
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .32 : .17 * (lum - 2.)) : mix(.06, .3, lum - 2.); }`;
 /** hotOf(lum): what the mouse lights up gains less where it is already light, or the forehead would burn out */
 const hot = /* glsl */ `
 float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
@@ -33,18 +33,21 @@ float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
  *  little light; the shirt's are all large, so that it is solid without being the brightest thing there */
 export const sizeGlsl = /* glsl */ `
 ${hot}
-float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 ? tone : .85) * 1.95) * FINE; }`;
+float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 ? tone : .92) * 1.95) * FINE; }
+// (as large as the face is on the screen, never less than uPR gives: on a tall screen they would spread thin, and dim)
+float photoReach(float pr, float px, float k) { return max(pr * 9., px * .00953 * k); }`;
 /** headTurn(y, look): the head turns on its neck towards the mouse, and the shoulders all but stay where they are.
  *  y: how high in the face's model, look: how far it turns, sideways and up or down, in radians */
 export const turnGlsl = /* glsl */ `
 mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
 mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
 mat3 headTurn(float y, vec2 look) { vec2 a = look * mix(.05, 1., smoothstep(-1.1, -.35, y)); return rotY(a.x) * rotX(a.y); }`;
-/** seenAt(n, k): how much of a point shows, k: how squarely its surface faces the viewer (1: fully). The sides' points crowd
+/** seenAt(n, k, tone, ink): how much of a point shows, k: how squarely its surface faces the viewer (1: fully). The sides' points crowd
  *  together where the surface turns away, and would draw a hard line there, so each gives less the more it turns (the
- *  photo's own points, whose direction only says when they hide, have no upward part) */
+ *  photo's own points, whose direction only says when they hide, have no upward part). The hair gives up less: its edge
+ *  is what closes the head; and so does ink, whose dots only cover each other */
 export const seenGlsl = /* glsl */ `
-float seenAt(vec3 n, float k) { return smoothstep(.02, .22, k) * (n.y == 0. ? 1. : mix(.25, 1., clamp(k * 1.2, 0., 1.))); }`;
+float seenAt(vec3 n, float k, float tone, float ink) { return smoothstep(.02, .22, k) * (n.y == 0. ? 1. : ink > .5 ? sqrt(clamp(k, 0., 1.)) : min(1., mix(.1, 1., clamp(k, 0., 1.)) * mix(1.9, 1., smoothstep(.15, .33, tone)))); }`;
 /** inkDot(lum, span, z): a dot's width in the canvas's pixels, for points `span` apart seen from z away */
 export const inkGlsl = /* glsl */ `
 uniform float uPx;
@@ -96,7 +99,7 @@ void main(){
   float tone = toneOf(aLum, uInk);
   vec3 f = position;
   // the face follows the pointer, a little: it keeps looking out at the visitor
-  mat3 look = headTurn(position.y, uLook * vec2(.25, -.14));
+  mat3 look = headTurn(position.y, uLook * vec2(.25, .14));
   f = look * f;
   // (a faint drift; much fainter when the points draw the photograph, or its grid would blur)
   f += 0.01 * (1. - 0.85 * uPhoto) * vec3(sin(uTime*1.3 + aRand.z*40.), cos(uTime*1.1 + aRand.z*27.), sin(uTime*0.7 + aRand.z*9.));
@@ -127,11 +130,11 @@ void main(){
   vPh = uPhoto * (1. - e);
   // (as a photograph a dark point is small, lit by little light)
   float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, photoSize(tone, aLum), vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
-  float px = size * (1. + st.z * 0.7 * mix(1., hotOf(tone), vPh)) * uPR * (9. / -mv.z), cover = 1.;
+  float px = size * (1. + st.z * 0.7 * mix(1., hotOf(tone), vPh)) * mix(uPR * 9., photoReach(uPR, uPx, 1.), vPh) / -mv.z, cover = 1.;
   float show = 1.;
   // a point on the back of the head shows only while its side of the head is turned to the camera, as it would on
   // a solid head (the hologram is drawn without depth, so the back would otherwise lie over the face); falling, all show
-  if (dot(aNrm, aNrm) > 0.25) show *= seenAt(aNrm, dot(normalize(mat3(modelViewMatrix) * (look * aNrm)), normalize(-mv.xyz)));
+  if (dot(aNrm, aNrm) > 0.25) show *= seenAt(aNrm, dot(normalize(mat3(modelViewMatrix) * (look * aNrm)), normalize(-mv.xyz)), tone, uInk);
   // on the light ground, a dot of ink: as large as the photograph is dark there, until it falls; what fades there
   // shrinks away, in the same tone
   if (uInk > .5) {
@@ -146,7 +149,7 @@ void main(){
   // once the board around a landed point is built, the point sinks into it and stays as a faint spark
   vAlpha *= 1. - e * 0.7 * smoothstep(0.4, 1., buildK(aBoard.xz, 0.));
   float band = mod(uTime * 0.55, 1.6) * 3.6 - 2.2;
-  vScan = smoothstep(0.12, 0., abs(f.y - band)) * (1. - e) * (1. - 0.9 * vPh) + fly * 0.9 + st.z * 0.32;
+  vScan = (1. - smoothstep(0., 0.12, abs(f.y - band))) * (1. - e) * (1. - 0.9 * vPh) + fly * 0.9 + st.z * 0.32;
 }`;
 
 const frag = /* glsl */ `
@@ -160,7 +163,7 @@ void main(){
   float r = length(gl_PointCoord - .5);
   if (uInk > .5) { gl_FragColor = vec4(inkTone(vLum), inkDisc(r, vPx) * vAlpha); return; }
   // as a photograph the points are soft, wide splats that run together into one lit surface
-  float m = mix(smoothstep(.5, .05, r), exp(-r * r * 18.), vPh);
+  float m = mix(1. - smoothstep(.05, .5, r), exp(-r * r * 18.), vPh);
   // (the photograph's shades are a paler blue than the falling points, and the shirt has none: it is white)
   vec3 c = mix(mix(uColA, uColC, vPh), uColB, max(smoothstep(.15, .9, vLum), vCloth * vPh));
   // as a photograph, shade follows the tone all the way down: dark hair, brows and eyes stay dark
@@ -247,6 +250,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     } else {
       lum[i] = from[at + 3] / 32767;
       for (let c = 0; c < 3; c++) nrm[i * 3 + c] = dir[(i - front) * BACK + 8 + c] / 127;
+      nrm[i * 3 + 1] ||= 1e-4; // (rounded to 0, it would pass for one of the photo's: see seenAt)
     }
     const th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), rad = 7 + r() * 9;
     scat[i * 3] = facePos.x + Math.sin(ph) * Math.cos(th) * rad;

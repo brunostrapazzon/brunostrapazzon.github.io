@@ -58,9 +58,11 @@ void main() {
   // a face drawn as a photograph (uPhoto): once in place, its points are small and take their own tone
   vPh = isFace * e;
   float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, photoSize(tone, aLum), vPh);
-  float px = size * (1.0 + fly * 0.7 + vHot * 0.7 * mix(1.0, hotOf(tone), vPh)) * uPR * (9.0 / -mv.z), cover = 1.0;
+  // (the name's points keep to the size of its letters: apart they would fade, crowded they would glare)
+  float reach = float(gl_VertexID) < uNFace ? mix(uPR * 9.0, photoReach(uPR, uPx, min(1.0, mix(uSpan.x, uSpan.y, e) * 70.8)), vPh) : uSpan.z * uPx * 0.947;
+  float px = size * (1.0 + fly * 0.7 + vHot * 0.7 * mix(1.0, hotOf(tone), vPh)) * reach / -mv.z, cover = 1.0;
   float seen = mix(1.0, aDim, e);
-  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, seenAt(aNrm, dot(turn * aNrm, normalize(-mv.xyz))), e * uBLocal);
+  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, seenAt(aNrm, dot(turn * aNrm, normalize(-mv.xyz)), tone, uInk), e * uBLocal);
   // on the light ground the face and the name are the same dots of ink (see hologram.ts)
   if (uInk > 0.5) {
     bool face = float(gl_VertexID) < uNFace;
@@ -83,7 +85,7 @@ varying float vLum, vFly, vDim, vHot, vPh, vPx, vCloth;
 void main() {
   float r = length(gl_PointCoord - 0.5);
   // as a photograph the points are soft, wide splats that run together into one lit surface
-  float m = mix(smoothstep(0.5, 0.05, r), exp(-r * r * 18.0), vPh);
+  float m = mix(1.0 - smoothstep(0.05, 0.5, r), exp(-r * r * 18.0), vPh);
   if (uInk > 0.5) { gl_FragColor = vec4(inkTone(vLum), inkDisc(r, vPx) * min(1.0, uAlpha * vDim)); return; }
   vec3 c = mix(mix(uColA, uColC, vPh), uColB, max(smoothstep(0.15, 0.9, vLum + vHot * 0.5), vCloth * vPh));
   // as a photograph, shade follows the tone all the way down: dark hair, brows and eyes stay dark

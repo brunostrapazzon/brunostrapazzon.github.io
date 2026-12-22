@@ -771,6 +771,8 @@ html.intro .xp-stage::after { background: linear-gradient(to top, color-mix(in s
 .xp-poster { position: absolute; left: 67%; top: 50svh; height: 97vh; width: auto; max-width: none; aspect-ratio: 420 / 450; translate: -50% -50%; mask-image: linear-gradient(transparent, #000 6%, #000 94%, transparent), linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-composite: intersect; opacity: 0; transition: opacity 0.8s var(--ease); pointer-events: none; }
 .xp-poster.on { opacity: 0.85; }
 .xp-live .xp-poster, .xp-live .xp-poster.on { opacity: 0; transition-duration: 2.2s; }
+/* (squarer screens: as large as fits beside the text) */
+@media (min-aspect-ratio: 11/10) and (max-aspect-ratio: 3/2) and (min-width: 720px) { .xp-poster { height: min(64vh, 43vw); left: calc(100% - min(30vh, 20vw) - 24px); } }
 @media (max-aspect-ratio: 11/10) { .xp-poster { left: 50%; top: 40svh; height: 80vh; } }
 @media (max-aspect-ratio: 4/5) { .xp-poster { top: 30svh; height: 62vh; } }
 
@@ -923,7 +925,7 @@ html.list-focus[data-theme="dark"] main:has(> .xp) > section[data-story="project
 .xp-intro { display: none; }
 html.intro { overflow: hidden; scrollbar-gutter: stable; background: var(--scene); }
 html.intro .xp-intro { display: block; position: absolute; inset: 0 0 auto; height: 100svh; z-index: 2; pointer-events: none; }
-.xp-intro { --in-top: 73%; --in-size: clamp(3rem, 7.2vw, 8.8rem); --in-lines: 1; }
+.xp-intro { --in-top: 73%; --in-size: clamp(2.4rem, min(7.2vw, 15svh), 8.8rem); --in-lines: 1; }
 .xp-intro-name {
   position: absolute; left: var(--gutter); right: var(--gutter); top: var(--in-top); margin: 0;
   text-align: center; white-space: nowrap; color: #e6edff;
@@ -953,12 +955,12 @@ html.intro .site-header, html.intro .dock, html.intro .xp-skip:not(:focus-visibl
 .dock { transition: transform 0.45s var(--ease), opacity 0.6s; }
 /* (upright screens: the width sets the bust's size, so the name comes up with it, to the middle of the screen) */
 @media (max-aspect-ratio: 1/1) { .xp-intro { --in-top: 63%; } }
-@media (max-width: 719px) {
+@media (max-width: 719px) and (max-aspect-ratio: 1/1) {
   .xp-intro { --in-top: 54%; --in-size: clamp(2.4rem, 12vw, 5rem); --in-lines: 2; }
   .xp-intro-name { white-space: normal; }
   .xp-intro-name span { display: block; }
 }
 html[data-motion="reduce"] .xp-intro-name, html[data-motion="reduce"] .xp-intro-hint, html[data-motion="reduce"] .xp-intro-role { transition: none; }
 /* wide and short screens: the role line would meet the scroll hint, so the hint gives way; too short for either: no role line */
-@media (min-aspect-ratio: 19/10) { .xp-intro-hint { display: none; } }
+@media (min-aspect-ratio: 19/10), (max-height: 560px) { .xp-intro-hint { display: none; } }
 @media (max-height: 500px) { .xp-intro-role { display: none; } }

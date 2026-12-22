@@ -126,6 +126,11 @@ export async function start(root: HTMLElement) {
     spill = now;
     root.style.setProperty("--spill", `${spill}px`);
   }
+  /** where the hero's text ends, across the screen: its longest line there, not its box */
+  function textEnd(what: string) {
+    const r = document.createRange();
+    return Math.max(0, ...[...(heroIn?.querySelectorAll(what) ?? [])].map((el) => (r.selectNodeContents(el), r.getBoundingClientRect().right)));
+  }
   let heroMoved = 0;
   function moveHero() {
     const to = MathUtils.clamp(scrollY - xpTop, 0, spill);
@@ -188,7 +193,7 @@ export async function start(root: HTMLElement) {
     measureHero();
     xpTop = top(root);
     // called often, for sections that get their real height late: with nothing moved, the curves stay as they are
-    const now = [xpTop, root.offsetHeight, spill, innerWidth, ih, camera.aspect, offX, offY, document.documentElement.scrollHeight, ...Object.values(sections).flatMap((el) => (el ? [top(el), el.offsetHeight] : []))].join();
+    const now = [xpTop, root.offsetHeight, spill, innerWidth, ih, camera.aspect, offX, offY, xpKeys[0].pos.z, document.documentElement.scrollHeight, ...Object.values(sections).flatMap((el) => (el ? [top(el), el.offsetHeight] : []))].join();
     if (now === laid) return;
     laid = now;
     moveHero();
@@ -346,8 +351,15 @@ export async function start(root: HTMLElement) {
     camera.fov = w / h < 0.8 ? 56 : 38;
     camera.updateProjectionMatrix();
     // shift the framing, not the camera: wide screens put the face right of centre, tall screens higher up
-    // (as far right as leaves its shoulder some room at the edge: the bust is 0.88 of the screen's height wide)
-    offX = w / h > 1.1 ? -Math.max(0.1 * w, Math.min(0.19 * w, w / 2 - 0.47 * h)) : 0;
+    // (as far right as leaves its shoulder some room at the edge: the bust is 0.88 of the screen's height wide, and
+    // drawn smaller where that is more than the text leaves: the shoulders beside the paragraph, the head beside the rest)
+    const edge = Math.max(24, 0.03 * h), side = w / h > 1.1;
+    const lede = textEnd(".xp-lede") + 16, rest = textEnd(".xp-tag, .pill") + 16;
+    const fit = side && w >= 720 ? MathUtils.clamp(Math.min((w - edge - lede) / 0.88, (w - edge - rest) / 0.63) / h, 0.45, 1) : 1;
+    const clear = Math.max(lede + 0.44 * h * fit, rest + 0.19 * h * fit) - w / 2;
+    offX = side ? -Math.min(Math.max(0.19 * w, clear), w / 2 - edge - 0.44 * h * fit) : 0;
+    xpKeys[0].pos.set(0, 0.3 + 0.15 / fit, 7.6 / fit);
+    xpKeys[1].pos.set(0, 0.2 + 0.4 / fit, 7 / fit);
     // a district pointed at in the list sits right of centre, behind the quieter end of the rows
     listOffX = w / h > 1.1 ? -0.2 * w : 0;
     offY = w / h < 0.8 ? 0.2 * h : w / h < 1.1 ? 0.12 * h : 0;

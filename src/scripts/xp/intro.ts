@@ -89,7 +89,7 @@ export function buildIntro(o: {
   const into = Array.from({ length: o.nName }, () => Math.floor(r() * nFace));
 
   /** the large face, centred above the name, and the name itself, in the camera's own space */
-  function formation(camera: PerspectiveCamera): Formation {
+  function formation(camera: PerspectiveCamera): Formation & { turn(): void } {
     const pts = new Float32Array(n * 3), dim = new Float32Array(n);
     const ih = innerHeight;
     const halfH = D * Math.tan(MathUtils.degToRad(camera.fov / 2)), halfW = halfH * camera.aspect;
@@ -111,11 +111,18 @@ export function buildIntro(o: {
     const name = sampleText(o.name, o.nName, camera, D);
     pts.set(name.pts, nFace * 3);
     dim.fill(1.1, nFace);
-    // the head turns about its own middle
-    m.uniforms.uPivot.value.set(0, midY, -D + zMid * k);
-    m.uniforms.uModel.value.set((yMax + NECK) / 2, k);
-    m.uniforms.uSpan.value.set(SPACING * k, SPACING * k, name.span);
-    return { local: true, pts, dim };
+    return { local: true, pts, dim, turn() {
+      // the head turns about its own middle
+      m.uniforms.uPivot.value.set(0, midY, -D + zMid * k);
+      m.uniforms.uModel.value.set((yMax + NECK) / 2, k);
+      m.uniforms.uSpan.value.set(SPACING * k, SPACING * k, name.span);
+    } };
+  }
+  /** flies to it; how its head turns is set only then, for the flight starts from where the last one's points are */
+  function form(time: number, camera: PerspectiveCamera, duration: number) {
+    const f = formation(camera);
+    m.to(f, time, camera.matrixWorld, duration);
+    f.turn();
   }
 
   /** the hologram's own place: the face points to their twins, the name's points into the face */
@@ -172,14 +179,14 @@ export function buildIntro(o: {
           v.fromArray(from, i * 3).applyMatrix4(camera.matrixWorld).toArray(start, i * 3);
         }
         m.place(start);
-        m.to(formation(camera), time, camera.matrixWorld, 2.8);
+        form(time, camera, 2.8);
         m.uniforms.uSwirl.value = 0.5;
         m.points.visible = true;
         state = "forming";
         tBegin = time;
         relayout = false;   // laid out just now
       }
-      if (relayout && (state === "forming" || state === "ready")) m.to(formation(camera), time, camera.matrixWorld, 0.6);
+      if (relayout && (state === "forming" || state === "ready")) form(time, camera, 0.6);
       relayout = false;
       if (state === "forming" && m.progress(time) >= 0.97) { state = "ready"; html.classList.add("intro-formed"); }
       if (state === "ready" && wanted) {
@@ -196,7 +203,7 @@ export function buildIntro(o: {
       m.update(time, camera, still);
       // the large face looks straight out at the visitor, turning only a little towards the mouse
       const k = MathUtils.smoothstep(time - tBegin, 1.5, 3.2);
-      m.uniforms.uTurn.value.set(look.x * 0.22 * k, -look.y * 0.14 * k);
+      m.uniforms.uTurn.value.set(look.x * 0.22 * k, look.y * 0.14 * k);
       // the points react to the mouse once they are in place, not while they fly off
       m.uniforms.uStir.value = state === "leaving" ? 0 : 1;
       const p = m.progress(time);
