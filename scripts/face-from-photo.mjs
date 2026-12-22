@@ -1,9 +1,9 @@
 // Turns a frontal photo (head and shoulders against a plain wall) into the hologram's points:
 // public/xp/face.bin (int16 x, y, z, brightness per point; x, y, z * 8000, brightness * 32767).
 //
-// The person is cut from the wall and covered with a regular grid of points, like a halftone print: each point
-// as bright (and in the hologram as large) as the photo is light there, so the grid reads as a picture (the photo's light evened out between
-// the left and the right of the face first). Their depth comes from a 3D scan of the head when one is given
+// The person is cut from the wall and covered with a grid of points (scattered a little by --jitter), like a
+// halftone print: each point as bright (and in the hologram as large) as the photo is light there, so the grid reads
+// as a picture (the photo's light evened out between the left and the right of the face first). Their depth comes from a 3D scan of the head when one is given
 // (OBJ, as KIRI Engine or Polycam export it), set over the photo; else from the outline, rounded like a cushion.
 //
 //   node scripts/face-from-photo.mjs photo.jpg [--grid 5] [--depth depth.bin | --scan head.obj --rotate-y deg --align cx,cy,sx,sy]
@@ -24,7 +24,7 @@
 //          and below it fewer points go (default 1460)
 // --crop   the photo rows kept: from above the hair to the chest (default 800,1960)
 // --height how tall the kept rows stand in the hologram, from the top of the hair (default 3.12)
-// --fade   rows at the bottom over which the points fade out, for a photo cut at the chest (default 0)
+// --fade   rows at the bottom over which the points fade out, for a photo cut at the chest (default 0; not with --collar)
 // --mask   the person's outline as an image the size of the photo (white is the person), in place of finding it
 //          on the wall; --save-mask writes the outline found
 // --jitter how far each point strays from its place on the grid, as a share of a cell (0 keeps the halftone
@@ -32,11 +32,15 @@
 // --center the scan's own middle (x, z), so an edited head stays where it was (default: the middle of its bounds)
 // --shell  a whole head, placed as --scan is (the same file may serve both: scripts/blender/head.py builds it, its
 //          outline fitted to the photo's): its sides, where the photo ends, go to public/xp/face-back.bin, each
-//          point with the direction its surface faces (--shell-density: how many, against the photo's own, default 0.45)
+//          point with the direction its surface faces (--shell-density: how many, against the photo's own, default 0.8)
 // --facing how much dimmer the surfaces turning away from the viewer are (default 0.55; lower for a scan's
 //          real depth, which turns much more of the face away than the cushion does)
 // --jaw    how much wider and squarer the hologram's jaw is than the photo's (0.1: a tenth at its corners; default 0);
 //          the scan given must already have it (JAW in scripts/blender/head.py)
+// --shirt  how many of its points the shirt keeps (default 0.25; needs --jitter)
+// --detail how hard the fine light and dark is drawn, against the photo's (default 1)
+// --collar y: ends the bust in a straight line just under the shirt's collar, at that row of the photo
+// --hair   how much lighter dark hair is drawn than the photo has it, 0 to 1 (default 0)
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -61,7 +65,12 @@ const [JITTER] = opt("jitter", [0]);
 const scanAt = args.indexOf("--scan"), SCAN = scanAt >= 0 ? args[scanAt + 1] : null;
 const [ROT] = opt("rotate-y", [0]);
 const [JAW] = opt("jaw", [0]);
+const [SHIRT] = opt("shirt", [0.25]), [DETAIL] = opt("detail", [1]), [HAIR_LIFT] = opt("hair", [0]);
+const COLLAR = opt("collar", null);
 const ALIGN = opt("align", null), CENTER = opt("center", null), SHELL = arg("shell");
+if (COLLAR && !(COLLAR[0] > TOP && COLLAR[0] <= BOTTOM)) { console.error("--collar must be a row inside --crop"); process.exit(1); }
+if (COLLAR && FADE) { console.error("--collar ends the bust in a line: it does not go with --fade"); process.exit(1); }
+if (args.includes("--shirt") && !JITTER) { console.error("--shirt needs --jitter"); process.exit(1); }
 if (SCAN && !ALIGN) { console.error("--scan needs --align cx,cy,sx,sy"); process.exit(1); }
 // a depth map of the photo itself (from a depth-estimation model, as written by scripts/depth-from-photo.mjs):
 // uint32 width, height, left, top, cropWidth, cropHeight, then float32 per pixel, 0 far .. 1 near
@@ -283,14 +292,28 @@ for (let y = TOP; y < CHIN; y += 4) for (let x = 0; x < W; x += 4) { const k = y
 dMean /= Math.max(1, dN);
 const smooth = (x, y) => { const k = y * W + x; const z = dh[k] > 0 ? dz[k] / dh[k] : DEP[k]; return dMean + 0.75 * (z - dMean); };
 
-// ---------- the points: a regular grid, like a halftone print ----------
+// ---------- the points: a grid, like a halftone print ----------
 // Rows of points, every other row shifted by half a step; each point as bright (and, in the hologram, as large)
-// as the photo is light around it, so the eye reads the grid as a picture. The shirt keeps one point in four.
+// as the photo is light around it, so the eye reads the grid as a picture. The shirt keeps fewer (--shirt).
 const SY = GRID * Math.sqrt(3) / 2;
 const pts = [];
-const toneAt = (x, y) => {
-  // the photo's tone averaged over the point's own cell
-  let a = 0, n = 0; const r = Math.max(1, Math.round(GRID / 2));
+const END = COLLAR ? COLLAR[0] : BOTTOM;
+// the outermost pixels of the person carry the wall's light (a bright rim round the dark hair, loose sparks on the
+// neck): a point there takes its tone from further in, straight away from the outline
+const RIM = 14;
+const inward = (x, y) => {
+  let k = y * W + x;
+  for (let it = 0; it < 2 * RIM && D[k] < RIM; it++) {
+    let best = k;
+    for (const j of [k - 1, k + 1, k - W, k + W, k - W - 1, k - W + 1, k + W - 1, k + W + 1]) if (j >= 0 && j < D.length && D[j] > D[best]) best = j;
+    if (best === k) break;
+    k = best;
+  }
+  return [k % W, (k / W) | 0];
+};
+const toneAt = (x, y, wide = 1) => {
+  // the photo's tone averaged over the point's own cell (or over a broader place around it)
+  let a = 0, n = 0; const r = Math.max(1, Math.round((GRID * wide) / 2));
   for (let dy = -r; dy <= r; dy += Math.max(1, r >> 1)) for (let dx = -r; dx <= r; dx += Math.max(1, r >> 1)) {
     const xx = Math.min(W - 1, Math.max(0, Math.round(x + dx))), yy = Math.min(H - 1, Math.max(0, Math.round(y + dy))), k = yy * W + xx;
     if (fg[k]) { a += tone[k]; n++; }
@@ -299,32 +322,45 @@ const toneAt = (x, y) => {
 };
 let seed = 7;
 const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5;
-for (let row = 0; TOP + row * SY < BOTTOM; row++) {
+for (let row = 0; TOP + (row - JITTER / 2) * SY < END; row++) {
   for (let col = 0; ; col++) {
     const x0 = col * GRID + (row % 2 ? GRID / 2 : 0);
     if (x0 >= W) break;
     // (both random draws always taken, so a point's offset does not depend on which points before it were kept)
     const jx = rand() * JITTER * GRID, jy = rand() * JITTER * SY;
-    const xf = Math.min(W - 1, Math.max(0, x0 + jx)), yf = Math.min(BOTTOM - 1, Math.max(TOP, TOP + row * SY + jy));
-    const x = Math.round(xf), y = Math.round(yf);
+    const xf = Math.min(W - 1, Math.max(0, x0 + jx)), yf = Math.max(TOP, TOP + row * SY + jy);
+    if (yf >= END) continue;
+    const x = Math.round(xf), y = Math.min(BOTTOM - 1, Math.round(yf));
     const k = y * W + x;
     if (!fg[k]) continue;
-    const body = ss(CHIN + 20, CHIN + 160, y);                   // 0 on the head and neck, 1 on the shirt
-    // the shirt keeps one point in four: every other row and column, or (scattered) fewer and fewer at random
-    // from the neck down, with no edge where the thinning starts
-    const keep = rand() + 0.5;
-    if (JITTER ? keep > 1 - 0.75 * body : body > 0.5 && (row % 2 || col % 2)) continue;
-    const t = toneAt(x, y), e = edge[k];
+    // 0 on the head and neck, 1 on the shirt: below the neck, and beside it on the shoulders
+    const body = Math.max(ss(CHIN + 20, CHIN + 160, y), ss(FRX * 0.6, FRX * 0.85, Math.abs(x - FX)) * ss(CHIN + 10, CHIN + 60, y), ss(FRX * 0.85, FRX * 1.1, Math.abs(x - FX)) * ss(CHIN - 40, CHIN, y));
+    // the shirt keeps a share of its points: every other row and column, or (scattered) taken out of each
+    // three neighbours in turn, so the ones left stay evenly spread
+    const keep = ((((col - (row >> 1) - row) % 3) + 3) % 3 + rand() + 0.5) / 3;
+    if (JITTER ? keep > 1 - (1 - SHIRT) * body : body > 0.5 && (row % 2 || col % 2)) continue;
+    // (the light and dark of the strands and the beard drawn a little harder than the photo has them)
+    const [xi, yi] = inward(x, y), broad = toneAt(xi, yi, 5);
+    // the hair, above the brows and beside the face: a little lighter, its strands a little harder still, or it would be
+    // one dark patch of points; and no light from the wall through its loose ends
+    const hair = Math.max(ss(FY - FRY * 0.55, FY - FRY * 0.8, y), ss(FRX * 0.9, FRX * 1.05, Math.abs(x - FX)) * ss(FY + FRY * 0.2, FY - FRY * 0.1, y)) * ss(0.5, 0.3, broad);
+    let t = Math.min(1, Math.max(0, broad + HAIR_LIFT * hair + DETAIL * (1 + 0.5 * hair) * (toneAt(xi, yi) - broad)));
+    if (hair > 0 || y < FY - FRY * 0.8) t = Math.min(t, 0.32 + 0.6 * ss(RIM, RIM * 4, D[k]));
+    // a chain on the neck, or the light on the collar's edge, would shine alone on the dark ground
+    const neck = ss(CHIN - 40, CHIN - 20, y);
+    t = Math.min(t, 1 - neck * (1 - broad));
+    const e = (D[k] < RIM ? 0 : edge[k]) * (1 - neck);
     // how squarely the surface faces the viewer: where it turns away (the sides of the face and head) the
     // points would bunch into a bright line as the head turns, so they are dimmer there
     const xa = Math.max(0, x - 4), xb = Math.min(W - 1, x + 4), ya = Math.max(TOP, y - 4), yb = Math.min(BOTTOM - 1, y + 4);
     const gx = (smooth(xb, y) - smooth(xa, y)) / (xb - xa), gy = (smooth(x, yb) - smooth(x, ya)) / Math.max(1, yb - ya);
     const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
-    const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.5 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
+    const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.45 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
     if (lum < 0.02) continue;
     pts.push([JITTER ? xf : x, JITTER ? yf : y, smooth(x, y), lum]);
   }
 }
+if (!pts.length) { console.error("no points: check --crop, --chin and the mask"); process.exit(1); }
 // ---------- --shell: the sides of the head ----------
 // The photo covers only the front of the head. The whole head is placed exactly as the scan was, its depth taken
 // through the same scale and easing as the front's, and its surface is covered with points wherever it goes on
@@ -332,7 +368,7 @@ for (let row = 0; TOP + row * SY < BOTTOM; row++) {
 // and dark of the scan there, brought to the photo's (the hair's to the hair's, the skin's to the skin's), and the
 // direction its surface faces, so the hologram can hide the ones turned away from the camera. The very back of the
 // head never comes into view (the head turns a little, never round), so it has no points.
-const [SHELL_DENSITY] = opt("shell-density", [0.45]);
+const [SHELL_DENSITY] = opt("shell-density", [0.8]);
 const BACK = -0.5;
 const back = [];
 if (SHELL) {
@@ -353,6 +389,17 @@ if (SHELL) {
   // the surface's direction at each vertex, the mean of its faces'
   const N = P.map(() => [0, 0, 0]);
   for (const f of F) { const n = cross(f); for (const i of f) for (let a = 0; a < 3; a++) N[i][a] += n[a]; }
+  // what a value is around each vertex: the mean over its neighbours, taken again and again
+  const links = P.map(() => new Set());
+  for (const f of F) for (const i of f) for (const j of f) if (i !== j) links[i].add(j);
+  const around = (a, times) => { for (; times > 0; times--) a = a.map((v, i) => { let s = v, n = 1; for (const j of links[i]) { s += a[j]; n++; } return s / n; }); return a; };
+  // the surface's relief, -1 in a hollow to 1 on a ridge: how far a vertex stands out from the surface around it
+  // (the ear is drawn by it, and the jaw's edge)
+  const mid = [0, 1, 2].map((a) => around(P.map((p) => p[a]), 14));
+  const relief = P.map((p, i) => { const l = Math.hypot(...N[i]) || 1; let d = 0; for (let a = 0; a < 3; a++) d += (p[a] - mid[a][i]) * N[i][a] / l; return Math.max(-1, Math.min(1, d / 5)); });
+  // which side of the head a point is on: the surface's direction with the ear's own folds smoothed out, or the folds
+  // of the far ear, which face forward, would show through the cheek as the head turns
+  const side = [0, 1, 2].map((a) => around(N.map((n) => n[a] / (Math.hypot(...n) || 1)), 30));
   // the photo's tones: the hair's, from the front points above the brows; the skin's, from the cheeks
   const mean = (list, f) => { let a = 0, n = 0; for (const p of list) if (f(p)) { a += p[3]; n++; } return n ? a / n : 0.3; };
   const isHair = (p) => p[1] < FY - FRY * 0.85, isSkin = (p) => Math.abs(p[0] - FX) < FRX * 0.6 && Math.abs(p[1] - FY) < FRY * 0.3;
@@ -362,6 +409,8 @@ if (SHELL) {
   const hair = own ? mean(own, isHair) : 0, skin = own ? mean(own, (p) => isSkin(p) && p[2] > dMean) : 1;
   // (of no use unless they tell the hair from the skin)
   if (!(hair > 0.001 && skin > hair + 0.001)) own = null;
+  // (against its surroundings, a tone tells one strand of hair from the next)
+  const wide = own ? around(own.map((p) => p[3]), 10) : null;
   // many random places on the surface, then only those with room around them
   const cell = GRID * SY, R = 0.8 * Math.sqrt(((cell / SHELL_DENSITY) * 2) / Math.sqrt(3)), tries = 8;
   const spots = [];
@@ -374,13 +423,17 @@ if (SHELL) {
       let a = rand() + 0.5, b = rand() + 0.5; if (a + b > 1) { a = 1 - a; b = 1 - b; }
       const at = (q) => q[0] * (1 - a - b) + q[1] * a + q[2] * b;
       const x = at([A[0], B[0], C[0]]), y = at([A[1], B[1], C[1]]), z = at([A[2], B[2], C[2]]);
-      if (y >= CHIN + 40) continue;
-      const n = [0, 1, 2].map((k) => at(f.map((i) => N[i][k]))), nl = Math.hypot(...n) || 1;
+      if (y >= Math.min(END, CHIN + 10)) continue;
+      const n = [0, 1, 2].map((k) => at(f.map((i) => side[k][i]))), nl = Math.hypot(...n) || 1;
       if (n[2] / nl < BACK) continue;
       // where the photo draws the head, only what lies well behind its surface
       const xi = Math.round(x), yi = Math.round(y);
       if (xi >= 0 && xi < W && yi >= TOP && yi < BOTTOM && fg[yi * W + xi] && z > smooth(xi, yi) - GRID * 2.2) continue;
-      spots.push([x, y, z, own ? at(f.map((i) => V[i][3])) : null, ...n.map((v) => v / nl), rand()]);
+      // nor, below the eyes, what the face itself covers (under the jaw the points would bunch into a bright line)
+      if (xi >= 0 && xi < W && yi > FY && yi < BOTTOM && D[yi * W + xi] > FRX * 0.3) continue;
+      // nor what faces the viewer from deep inside (a fold at the nape): it would show through the face
+      if (xi >= 0 && xi < W && yi >= TOP && yi < BOTTOM && fg[yi * W + xi] && n[2] > 0.1 * nl && z < smooth(xi, yi) - FRX) continue;
+      spots.push([x, y, z, own ? at(f.map((i) => V[i][3])) : null, ...n.map((v) => v / nl), rand(), at(f.map((i) => relief[i])), own ? at(f.map((i) => wide[i])) : 1]);
     }
   }
   spots.sort((a, b) => a[7] - b[7]);
@@ -392,17 +445,32 @@ if (SHELL) {
   };
   const place = (p) => { const k = at3(g(p[0]), g(p[1]), g(p[2])), l = grid.get(k); if (l) l.push(p); else grid.set(k, [p]); };
   for (const p of pts) if (p[1] < CHIN + 40) place(p);
-  for (const [x, y, z, t, nx, ny, nz] of spots) {
+  // the photo's own light where a point of the sides meets it (the nearest place of the person in its row), and how
+  // far behind it the point lies: near the photo's edge the sides go on in its tone, with no pale patch at the ear
+  const beside = (x, y, z) => {
+    const yi = Math.round(y); let xi = Math.round(x);
+    if (yi < TOP || yi >= BOTTOM) return null;
+    for (let n = 0; n < 90 && !(xi >= 0 && xi < W && fg[yi * W + xi]); n++) xi += Math.sign(FX - xi);
+    if (xi < 0 || xi >= W || !fg[yi * W + xi]) return null;
+    return [0.1 + 0.9 * toneAt(...inward(xi, yi), 5) ** 1.1, Math.hypot(smooth(xi, yi) - z, x - xi)];
+  };
+  for (const [x, y, z, t, nx, ny, nz, , bump, mean] of spots) {
     if (taken(x, y, z)) continue;
+    // (they thin out where the neck runs into the collar, which the photo draws)
+    if (rand() + 0.5 < ss(CHIN - 40, CHIN + 10, y)) continue;
     let lum;
     if (t !== null) {
       const s = ss(hair + (skin - hair) * 0.15, hair + (skin - hair) * 0.45, t);
-      lum = HAIR * Math.min(2.2, Math.max(0.45, (t / hair) ** 0.6)) * (1 - s) + SKIN * 0.8 * Math.min(1.3, t / skin) * s;
+      const strand = Math.min(1.8, Math.max(0.3, (t / Math.max(mean, hair * 0.5)) ** 2));
+      lum = HAIR * strand * (1 - s) + SKIN * 0.8 * Math.min(1.3, t / skin) * s;
     } else {
       // no tones in the file: hair down to the nape, then the skin of the neck, with some grain
       const s = ss(FY + FRY * 0.55, FY + FRY * 0.95, y);
       lum = (HAIR * (1 - s) + SKIN * 0.8 * s) * (0.75 + 0.5 * (rand() + 0.5));
     }
+    const near = beside(x, y, z);
+    if (near) lum += (near[0] - lum) * (1 - ss(0, FRX * 0.4, near[1]));
+    lum *= 1 + (bump < 0 ? 0.75 : 0.3) * bump;
     const p = [x, y, z, Math.min(1, lum), nx, -ny, nz];
     place(p);
     // (the direction in the hologram's axes: y up, z towards the viewer; the depth is already eased in P)
@@ -414,11 +482,19 @@ if (SHELL) {
 // the head's middle (the hologram takes 0.45 off z)
 let yTop = Infinity; for (const p of pts) yTop = Math.min(yTop, p[1]);
 const sc = HEIGHT / (BOTTOM - yTop);
+console.log(`spacing ${(GRID * sc).toFixed(4)} (SPACING in src/scripts/xp/hologram.ts)`);
+// The photo is flat, and the hologram's camera draws what is further back smaller: the jaw's sides lie behind the
+// mouth, and came out up to 7% narrower than in the photo. Each point is moved out by as much, so that from the
+// front the face is the photo's own (the camera's usual distance, in the model's units; the back of the head follows
+// its sides).
+const VIEW = 5.4, AXIS = 0.1;
+const asSeen = (x, y, z) => { const k = 1 - Math.max(z, -0.7) / VIEW; return [x * k, AXIS + (y - AXIS) * k]; };
 let zc = 0, zn = 0; for (const p of pts) if (p[1] < CHIN) { zc += p[2]; zn++; } zc /= Math.max(1, zn);
 const qv = new Int16Array(pts.length * 4);
 pts.forEach(([x, y, z, l], i) => {
-  qv[i * 4] = Math.round((toJaw(x, y) - FX) * sc * 8000);
-  qv[i * 4 + 1] = Math.round((1.23 - (y - yTop) * sc) * 8000);
+  const [px, py] = asSeen((toJaw(x, y) - FX) * sc, 1.23 - (y - yTop) * sc, (z - zc) * sc);
+  qv[i * 4] = Math.round(px * 8000);
+  qv[i * 4 + 1] = Math.round(py * 8000);
   qv[i * 4 + 2] = Math.round(((z - zc) * sc + 0.45) * 8000);
   qv[i * 4 + 3] = Math.round(l * 32767);
 });
@@ -429,7 +505,8 @@ if (SHELL) {
   // (x, y, z * 127) and a 0
   const qb = new DataView(new ArrayBuffer(back.length * 12));
   back.forEach(([x, y, z, l, ...n], i) => {
-    [(toJaw(x, y) - FX) * sc * 8000, (1.23 - (y - yTop) * sc) * 8000, ((z - zc) * sc + 0.45) * 8000, l * 32767].forEach((v, k) => qb.setInt16(i * 12 + k * 2, Math.round(v), true));
+    const [px, py] = asSeen((toJaw(x, y) - FX) * sc, 1.23 - (y - yTop) * sc, (z - zc) * sc);
+    [px * 8000, py * 8000, ((z - zc) * sc + 0.45) * 8000, l * 32767].forEach((v, k) => qb.setInt16(i * 12 + k * 2, Math.round(v), true));
     n.forEach((v, k) => qb.setInt8(i * 12 + 8 + k, Math.round(v * 127)));
   });
   writeFileSync(join(ROOT, "public", "xp", "face-back.bin"), Buffer.from(qb.buffer));

@@ -13,7 +13,8 @@ então o site se lê completo sem WebGL, com leitor de tela ou com movimento red
    onde o mouse passa acendem e giram de leve em volta dele. A página espera ali até a primeira rolagem (ou tecla); então os
    pontos saem do rosto grande e do nome e voam até o lugar do holograma, à direita, e a abertura aparece.
    Não há introdução com movimento reduzido, ao voltar pelo navegador ou ao abrir um link para uma seção.
-2. **Abertura.** O rosto em holograma, feito de cerca de 21 mil pontos, acompanha o ponteiro.
+2. **Abertura.** O rosto em holograma, feito de cerca de 32 mil pontos, acompanha o ponteiro.
+   No tema claro ele e o nome são impressos como retícula, em tons de cinza: pontos do mesmo tipo, maiores e mais escuros onde a foto é escura.
    Na rolagem, os pontos caem como chuva e a placa-mãe nasce deles: antes não há nada, e cada parte se forma
    onde os pontos pousam, primeiro como pontinhos azuis, depois sólida, subindo da placa. Os primeiros pontos
    pousam no centro e os últimos na borda, então a placa cresce do centro para fora, quarteirão por quarteirão.
@@ -63,7 +64,7 @@ node scripts/depth-from-photo.mjs foto.jpg profundidade.bin  # profundidade da f
 node scripts/face-from-photo.mjs foto.jpg --grid 5 --depth profundidade.bin
 ```
 
-Os pontos ficam numa grade regular, como a retícula de uma foto impressa: cada um tão claro (e tão grande) quanto
+Os pontos ficam numa grade levemente embaralhada, como a retícula de uma foto impressa: cada um tão claro (e tão grande) quanto
 a foto é clara ali. A profundidade estimada da foto dá o volume e o contorno. Também dá para usar um
 escaneamento 3D no lugar dela (`--scan`, veja o comentário no início do script).
 
@@ -75,8 +76,12 @@ o quanto a mandíbula do holograma é mais larga que a da foto, tem de ser o mes
 ```sh
 blender -b --factory-startup --python scripts/blender/head.py -- escaneamento.obj mascara.png cabeca.blend
 blender -b cabeca.blend --python scripts/blender/export-head.py -- cabeca.obj
-node scripts/face-from-photo.mjs foto.jpg --mask mascara.png --scan cabeca.obj --shell cabeca.obj --align cx,cy,sx,sy --center x,z --jaw 0.04
+node scripts/face-from-photo.mjs foto.jpg --mask mascara.png --scan cabeca.obj --shell cabeca.obj --align cx,cy,sx,sy --center x,z --grid 4.8 --jitter 0.9 --shirt 0.85 --collar linha --detail 2 --hair 0.09
 ```
+
+`--collar` termina o busto em linha reta logo abaixo da gola, `--shirt` diz quantos dos seus pontos a camisa guarda (com `--jitter`),
+`--detail` a força das mechas e da barba, e `--hair` o quanto o cabelo escuro clareia. O script mostra a distância entre
+os pontos: se o `--grid` mudar, ela vai em `SPACING`, em `src/scripts/xp/hologram.ts`.
 
 ## Estrutura
 

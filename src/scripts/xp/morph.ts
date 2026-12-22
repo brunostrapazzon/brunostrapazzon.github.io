@@ -8,25 +8,24 @@ import {
   ShaderMaterial, Vector2, Vector3,
 } from "three";
 import { TRAIL, stirGlsl } from "./trail";
-import { inkBlend, paintGlsl, paintUniforms } from "./hologram";
+import { FINE, LENS, inkBlend, inkColors, inkDisc, inkGlsl, inkTone, lit } from "./hologram";
 
 const vert = /* glsl */ `
 ${stirGlsl}
-uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uGain, uInk, uJit, uPaintSize;
+${inkGlsl}
+uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uInk, uThin;
+// how far apart the points are, on the light ground: the face's where they come from and where they go, the name's
+uniform vec3 uSpan;
 uniform mat4 uCam;
 uniform mat3 uFaceRot;
 uniform vec3 uPivot;
 uniform vec2 uShift;
 attribute vec3 aA, aB;
 attribute vec4 aRand;
-attribute float aLum, aDim, aSoft, aKeep;
-varying float vLum, vFly, vDim, vHot, vPh, vSoft;
+attribute float aLum, aDim;
+varying float vLum, vFly, vDim, vHot, vPh, vPx;
 void main() {
   vec3 b = aB;
-#ifdef TWIN
-  // the twin of each point, a little to one side (uJit: the face's spacing between points, in its own space)
-  b.xy += (fract(aRand.zw * 91.7) - 0.5) * uJit;
-#endif
   // the first uNFace points can be a face that turns on its own (the intro's, towards the mouse)
   if (uBLocal > 0.5 && float(gl_VertexID) < uNFace) b = uPivot + uFaceRot * (b - uPivot);
   vec3 B = uBLocal > 0.5 ? (uCam * vec4(b + vec3(uShift, 0.0), 1.0)).xyz : b;
@@ -49,50 +48,41 @@ void main() {
   float letter = mix(1.0, 0.8, uBLocal * e);
   // a face drawn as a photograph (uPhoto): once in place, its points are small and take their own tone
   vPh = isFace * e;
-  // (painted on the light ground the face's points are all one size, as the hologram's)
-  float size = mix((1.1 + aLum * 1.3 + aRand.y * 0.6) * letter, 0.9 + mix(aLum, 0.6, uInk) * 2.4, vPh);
-  // (as ink the photograph's points are a little wider, so they run together into tone)
-  gl_PointSize = min(size * (1.0 + fly * 0.7 + vHot * 0.7) * (1.0 + uInk * vPh * uPaintSize) * uPR * (9.0 / -mv.z), 48.0 * uPR);
-  vLum = aLum;
-  vSoft = aSoft;
+  float size = mix((1.1 + aLum * 1.3 + aRand.y * 0.6) * letter, (0.9 + aLum * 2.4) * FINE, vPh);
+  float px = size * (1.0 + fly * 0.7 + vHot * 0.7) * uPR * (9.0 / -mv.z), cover = 1.0;
+  // on the light ground the face and the name are the same dots of ink (see hologram.ts)
+  if (uInk > 0.5) {
+    bool face = float(gl_VertexID) < uNFace;
+    float ink = (face ? inkDot(aLum, mix(uSpan.x, uSpan.y, e), -mv.z) * sqrt(mix(1.0, aDim, e)) : uSpan.z * 1.3 * uPx / max(-mv.z, 0.001)) * (1.0 + vHot * 0.4);
+    px = inkSize(ink); cover = inkCover(ink) * (face ? 1.0 : mix(1.0, aDim, e));
+  }
+  gl_PointSize = vPx = min(px, 48.0 * uPR);
+  // (the name is bright on the dark ground, so on the light one it is dark)
+  vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : aLum;
   vFly = fly;
-  vDim = mix(1.0, aDim, e);
-  // painted, the bust ends at the collar (see bustKeep in hologram.ts), clear of the name
-  vDim *= mix(1.0, aKeep, uInk * vPh);
-#ifdef TWIN
-  // (only the face, once in place, has twins)
-  vDim *= vPh;
-  if (vPh <= 0.0) gl_PointSize = 0.0;
-#endif
+  vDim = uInk > 0.5 ? cover : mix(1.0, aDim, e) * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
 }`;
 const frag = /* glsl */ `
 uniform vec3 uColA, uColB;
 uniform float uAlpha, uGain, uLevel, uInk;
-${paintGlsl}
-varying float vLum, vFly, vDim, vHot, vPh, vSoft;
+${inkDisc}
+${inkTone}
+${lit}
+varying float vLum, vFly, vDim, vHot, vPh, vPx;
 void main() {
   float r = length(gl_PointCoord - 0.5);
   // as a photograph the points are soft, wide splats that run together into one lit surface
   float m = mix(smoothstep(0.5, 0.05, r), exp(-r * r * 18.0), vPh);
-  // on a light ground the points paint over the paper, as the hologram's (see hologram.ts): the face in the
-  // photograph's own tones, the name in blue
-  if (uInk > 0.5) {
-    m = mix(m, exp(-r * r * uPaint.w) * smoothstep(0.5, 0.4, r), vPh);
-    float a = clamp(m * mix(2.0 + vFly + vHot, uPaint.z, vPh), 0.0, 1.0) * uAlpha * vDim;
-    gl_FragColor = vec4(mix(uDot, faceTone(vSoft), vPh), a);
-    return;
-  }
+  if (uInk > 0.5) { gl_FragColor = vec4(inkTone(vLum), inkDisc(r, vPx) * min(1.0, uAlpha * vDim)); return; }
   vec3 c = mix(uColA, uColB, smoothstep(0.15, 0.9, vLum + vHot * 0.5));
   // as a photograph, shade follows the tone all the way down: dark hair, brows and eyes stay dark
-  c *= mix(0.7 + vLum * 0.5 + vFly * 0.9 + vHot * 0.9, 0.03 + pow(vLum, 1.25) * 1.3 + vHot * 0.6, vPh);
+  c *= mix(0.7 + vLum * 0.5 + vFly * 0.9 + vHot * 0.9, lit(vLum) + vHot * 0.6, vPh);
   gl_FragColor = vec4(c * m * uAlpha * vDim * mix(uLevel, uGain, vPh), 1.0);
 }`;
 
 export interface Formation { local: boolean; pts: Float32Array; dim?: Float32Array }
 
-/** `soft`, `keep`: each point's tone as painted on the light ground and how much of it is painted (see softLum and
- *  bustKeep in hologram.ts) */
-export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, soft = lum, keep = new Float32Array(lum.length).fill(1)) {
+export function buildMorph(start: Float32Array, lum: Float32Array, pr: number) {
   const n = start.length / 3;
   const g = new BufferGeometry();
   const A = new Float32Array(start), B = new Float32Array(start);
@@ -105,33 +95,23 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, s
   g.setAttribute("aB", new BufferAttribute(B, 3));
   g.setAttribute("aRand", new BufferAttribute(rnd, 4));
   g.setAttribute("aLum", new BufferAttribute(lum, 1));
-  g.setAttribute("aSoft", new BufferAttribute(soft, 1));
-  g.setAttribute("aKeep", new BufferAttribute(keep, 1));
   const DIM = new Float32Array(n).fill(1);
   g.setAttribute("aDim", new BufferAttribute(DIM, 1));
   const uniforms = {
     uE: { value: 1 }, uSwirl: { value: 1 }, uBLocal: { value: 0 }, uPR: { value: pr }, uTime: { value: 0 }, uAlpha: { value: 1 },
     uCam: { value: new Matrix4() }, uShift: { value: new Vector2() },
     uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") },
-    uInk: { value: 0 },
-    ...paintUniforms(),
-    // how far a face point's twin sits from it, in the space the face is formed in (see intro.ts)
-    uJit: { value: 0 },
+    uInk: { value: 0 }, ...inkColors(), uSpan: { value: new Vector3() }, uThin: { value: 1 },
     // reacting to the mouse (off by default), and a face among the points that turns (none by default)
     uStir: { value: 0 }, uNFace: { value: 0 }, uFaceRot: { value: new Matrix3() }, uPivot: { value: new Vector3() },
     uPhoto: { value: 0 }, uGain: { value: 1 }, uLevel: { value: 1 },
     ...TRAIL,
+    ...LENS,
   };
-  const mat = new ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending });
+  const mat = new ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, defines: { FINE }, transparent: true, depthWrite: false, blending: AdditiveBlending });
   const points = new Points(g, mat);
   points.frustumCulled = false;
   points.visible = false;
-  // the face's twins: the same points again, a little to one side, drawn only on the light ground (same uniforms)
-  const twinMat = new ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms, defines: { TWIN: "" }, transparent: true, depthWrite: false });
-  const twin = new Points(g, twinMat);
-  twin.frustumCulled = false;
-  twin.visible = false;
-  points.add(twin);
 
   let current: Formation = { local: false, pts: new Float32Array(start) };
   let t0 = -1e9;
@@ -193,7 +173,7 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, s
       uniforms.uShift.value.copy(shift);
     },
     /** light added on the dark scene, or ink laid on the light one */
-    setInk(on: boolean) { uniforms.uInk.value = on ? 1 : 0; inkBlend(mat, on); inkBlend(twinMat, on); twin.visible = on; },
+    setInk(on: boolean) { uniforms.uInk.value = on ? 1 : 0; inkBlend(mat, on); },
     uniforms,
   };
 }
@@ -246,17 +226,32 @@ function screenToLocal(camera: PerspectiveCamera, dist: number) {
   };
 }
 
-/** n points spread over an element's letters, fixed to the camera at a given distance */
+/** n points spread evenly over an element's letters, fixed to the camera at a given distance, and how far apart they
+ *  are there */
 export function sampleText(text: HTMLElement, n: number, camera: PerspectiveCamera, dist: number) {
   const { ink, width, rect, org } = inkOf(text);
   const toLocal = screenToLocal(camera, dist);
   const pts = new Float32Array(n * 3);
   let s = 31;
   const r = () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
-  for (let i = 0; i < n; i++) {
+  // each point keeps clear of the ones before it (purely random ones clump, and leave holes in the letters); when no
+  // room is left the last few go anywhere
+  const gap = Math.sqrt(ink.length / n), R = gap * 0.76, cols = Math.ceil(width / R) + 1, near = new Map<number, number[]>();
+  for (let i = 0, tries = 0; i < n; tries++) {
     const k = ink[Math.floor(r() * ink.length)];
-    const [x, y] = ink.length ? [k % width, Math.floor(k / width)] : [rect.width / 2, rect.height / 2];
-    toLocal(org.left + x + r(), org.top + y + r(), pts, i * 3);
+    const x = (ink.length ? k % width : rect.width / 2) + r(), y = (ink.length ? Math.floor(k / width) : rect.height / 2) + r();
+    if (ink.length && tries < n * 12) {
+      const c = Math.floor(x / R) + Math.floor(y / R) * cols;
+      let free = true;
+      for (let a = -1; a <= 1 && free; a++) for (let b = -1; b <= 1 && free; b++) {
+        const l = near.get(c + a + b * cols);
+        if (l) for (let j = 0; j < l.length; j += 2) if ((l[j] - x) ** 2 + (l[j + 1] - y) ** 2 < R * R) { free = false; break; }
+      }
+      if (!free) continue;
+      const l = near.get(c);
+      if (l) l.push(x, y); else near.set(c, [x, y]);
+    }
+    toLocal(org.left + x, org.top + y, pts, i++ * 3);
   }
-  return pts;
+  return { pts, span: gap * ((2 * dist * Math.tan(MathUtils.degToRad(camera.fov / 2))) / innerHeight) };
 }

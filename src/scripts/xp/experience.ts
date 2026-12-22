@@ -11,9 +11,9 @@ import { CatmullRomCurve3, MathUtils, Raycaster, Vector2, Vector3 } from "three"
 import { loadModels } from "./models";
 import { BOARD, BOARD_Y, ZONES, buildBoard, type District, type Landmarks } from "./board";
 import { BUILD, BUILD_DONE } from "./build";
-import { buildHologram } from "./hologram";
+import { LENS, buildHologram } from "./hologram";
 import { buildIntro } from "./intro";
-import { fadeTrail, followPointer } from "./trail";
+import { TRAIL, fadeTrail, followPointer } from "./trail";
 import { watchQuality } from "./quality";
 import { onTheme } from "./theme";
 import { buildView, pause } from "./view";
@@ -69,7 +69,7 @@ export async function start(root: HTMLElement) {
     for (let i = 0; i < face.length; i += 3) {
       face[i] = FACE.x + faceModel[i] * FACE_SCALE; face[i + 1] = FACE.y + faceModel[i + 1] * FACE_SCALE; face[i + 2] = FACE.z + faceModel[i + 2] * FACE_SCALE;
     }
-    introSeq = buildIntro({ model: faceModel, lum: lumArr, soft: holo.soft.subarray(0, holo.front), keep: holo.keep.subarray(0, holo.front), face, faceScale: FACE_SCALE, name: introName, nName: small ? 3000 : 6000, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
+    introSeq = buildIntro({ model: faceModel, lum: lumArr, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.35 : 0.43, pr: Math.min(devicePixelRatio, 2) * (small ? 0.6 : 1), gain: FACE_GAIN });
     scene.add(introSeq.points);
   }
   // the hologram follows the pointer; after the intro, it starts to only gently
@@ -112,7 +112,7 @@ export async function start(root: HTMLElement) {
   const sections = { projects: story("projects"), principles: story("principles"), path: story("path"), about: story("about"), contact: story("contact") };
   let stops: Stop[] = [];
   let posCurve: CatmullRomCurve3, lookCurve: CatmullRomCurve3;
-  let xpTop = 0, xpRange = 1, pathA = 0, pathB = 1, prinA = 0, prinB = 1, contactA = 0, contactB = 1, readA = 0, readB = 1;
+  let xpTop = 0, xpRange = 1, pathA = 0, pathB = 1, prinA = 0, prinB = 1, contactA = 0, contactB = 1, endB = 2, readA = 0, readB = 1;
   const top = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
   // how far the hero's text runs past the screen (small screens): it scrolls first, then the opening starts
   const heroEl = root.querySelector<HTMLElement>(".xp-hero"), heroIn = root.querySelector<HTMLElement>(".xp-hero-in");
@@ -145,13 +145,43 @@ export async function start(root: HTMLElement) {
     scrollTo({ top: xpTop + spill, behavior: "instant" });
     moveHero();
   });
+  let offX = 0, offY = 0, listOffX = 0;
+  // the face at the contact, framed for the room it has: beside the words where they leave some, as large as fits
+  // there and in its middle; else behind them, as in the opening. contactX, contactY: how far the picture is shifted,
+  // and endX, endY: how far the page's end shifts it (the camera stays level with the face, or it would look down on it)
+  let contactX = 0, contactY = 0, endX = 0, endY = 0;
+  function frameContact(contact: HTMLElement) {
+    const w = innerWidth, h = innerHeight, tan = Math.tan(MathUtils.degToRad(camera.fov / 2));
+    const words = contact.querySelector(".wrap")?.getBoundingClientRect().right ?? w;
+    const header = 64, beside = w >= 960 && h > 240 && w - words > 240;
+    // the bust's width, shoulder to shoulder, and its height, down to under the collar, in the scene's units
+    const across = 3.6 * FACE_SCALE, tall = 2.45 * FACE_SCALE;
+    const scale = beside ? Math.min((w - words) / across, ((h - header) * 0.76) / tall) : h / (2 * tan * 7.6);
+    contactX = endX = beside ? w / 2 - (words + w) / 2 : offX;
+    contactY = endY = beside ? -header / 2 : offY;
+    const mid = CORE_FACE.y + (beside ? 0.1 : 0) * FACE_SCALE;
+    const at = { y: mid, z: CORE_FACE.z + h / (2 * tan * scale) }, end = { ...at };
+    // at the end of the page the room behind the words is the gap between them and the footer: the whole bust moves
+    // into it (left where it was, the gap would show a strip of it)
+    const page = document.documentElement.scrollHeight - scrollY - h;
+    const top = contact.getBoundingClientRect().bottom - page, bottom = (contact.closest("main")?.nextElementSibling?.getBoundingClientRect().top ?? 0) - page;
+    if (!beside && bottom - top > 120) {
+      const fit = Math.min((w * 0.95) / across, ((bottom - top) * 0.78) / tall);
+      end.z = CORE_FACE.z + h / (2 * tan * fit);
+      // (the bust's middle, in the gap's middle)
+      end.y = CORE_FACE.y + 0.1 * FACE_SCALE;
+      endX = 0;
+      endY = h / 2 - (top + bottom) / 2;
+    }
+    return [at, end].map((p) => ({ pos: V(CORE_FACE.x, p.y, p.z), look: V(CORE_FACE.x, p.y, CORE_FACE.z) }));
+  }
   let laid = "";
   function layout() {
     const ih = innerHeight;
     measureHero();
     xpTop = top(root);
     // called often, for sections that get their real height late: with nothing moved, the curves stay as they are
-    const now = [xpTop, root.offsetHeight, spill, ih, camera.aspect, document.documentElement.scrollHeight, ...Object.values(sections).flatMap((el) => (el ? [top(el), el.offsetHeight] : []))].join();
+    const now = [xpTop, root.offsetHeight, spill, innerWidth, ih, camera.aspect, offX, offY, document.documentElement.scrollHeight, ...Object.values(sections).flatMap((el) => (el ? [top(el), el.offsetHeight] : []))].join();
     if (now === laid) return;
     laid = now;
     moveHero();
@@ -177,8 +207,10 @@ export async function start(root: HTMLElement) {
     if (contact) {
       const t = top(contact);
       contactA = t - ih * 1.1; contactB = t - ih * 0.25;
-      add(contactB, V(0, B + 7.4, -50.5), V(CORE_FACE.x, CORE_FACE.y - 0.2, CORE_FACE.z));
-      add(Math.max(contactB + 1, document.documentElement.scrollHeight - ih), V(0, B + 7.6, -51), V(CORE_FACE.x, CORE_FACE.y - 0.2, CORE_FACE.z));
+      const [at, end] = frameContact(contact);
+      add(contactB, at.pos, at.look);
+      endB = Math.max(contactB + 1, document.documentElement.scrollHeight - ih);
+      add(endB, end.pos, end.look);
     }
     s.sort((a, b) => a.y - b.y);
     for (let i = 1; i < s.length; i++) if (s[i].y <= s[i - 1].y) s[i].y = s[i - 1].y + 1;
@@ -189,14 +221,16 @@ export async function start(root: HTMLElement) {
 
   // smootherstep blended with linear: eases into each stop without stopping dead between them
   const ease = (t: number) => MathUtils.lerp(t, t * t * t * (t * (t * 6 - 15) + 10), 0.7);
+  const between = (y: number, a: number, b: number) => {
+    const t = MathUtils.clamp((y - a) / (b - a), 0, 1);
+    return reduce ? (t < 0.5 ? 0 : 1) : ease(t);
+  };
   const camPos = new Vector3(), camLook = new Vector3();
   function cameraAt(y: number) {
     let i = 0;
     while (i < stops.length - 2 && y > stops[i + 1].y) i++;
     const a = stops[i], b = stops[i + 1];
-    let t = MathUtils.clamp((y - a.y) / (b.y - a.y), 0, 1);
-    t = reduce ? (t < 0.5 ? 0 : 1) : ease(t);
-    const u = (i + t) / (stops.length - 1);
+    const u = (i + between(y, a.y, b.y)) / (stops.length - 1);
     posCurve.getPoint(u, camPos);
     lookCurve.getPoint(u, camLook);
   }
@@ -296,7 +330,6 @@ export async function start(root: HTMLElement) {
   addEventListener("scroll", () => { targetY = scrollY; lastScroll = performance.now(); }, { passive: true });
   if (!reduce) addEventListener("pointermove", (e) => { if (Number.isFinite(e.clientX)) lookTo.set((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1); }, { passive: true });
 
-  let offX = 0, offY = 0, listOffX = 0;
   // frames to draw even when nothing seems to move (after a theme change or a resize, under the blur too)
   let redraw = 0;
   function resize() {
@@ -401,7 +434,7 @@ export async function start(root: HTMLElement) {
       camLook.lerpVectors(dive.fromLook, dive.toLook, k);
     }
     camera.position.copy(camPos);
-    const drift = MathUtils.smoothstep(xp, 0.3, 0.45);
+    const drift = MathUtils.smoothstep(xp, 0.3, 0.45) * (1 - MathUtils.smoothstep(y, contactA, contactB));
     camera.position.x += look.x * 0.8 * drift;
     camera.position.y += -look.y * 0.4 * drift;
     const above = camera.position.y - B;
@@ -421,12 +454,19 @@ export async function start(root: HTMLElement) {
     facePos.copy(rebuild > 0 ? CORE_FACE : FACE);
     const kh = 1 - MathUtils.smoothstep(xp, 0.06, 0.3);
     const ko = kh * (iv ? iv.offset : 1);
-    camera.setViewOffset(innerWidth, innerHeight, offX * Math.max(ko, rebuild * 0.8) + listOffX * listW, offY * Math.max(ko, rebuild), innerWidth, innerHeight);
+    const atEnd = rebuild > 0 ? between(y, contactB, endB) : 0;
+    const shiftX = rebuild > 0 ? MathUtils.lerp(contactX, endX, atEnd) * rebuild : offX * ko + listOffX * listW;
+    const shiftY = rebuild > 0 ? MathUtils.lerp(contactY, endY, atEnd) * rebuild : offY * ko;
+    camera.setViewOffset(innerWidth, innerHeight, shiftX, shiftY, innerWidth, innerHeight);
     lookK += ((iv ? iv.look : 1) - lookK) * (1 - Math.exp(-dt * 1.2));
     look2.set(look.x * (1 - fall) * lookK, look.y * (1 - fall) * lookK);
     holo.update({ time: reduce ? 0 : time, intro, fall, look: look2 });
     // the points react to the mouse's trail (see trail.ts)
     fadeTrail(dt, camera);
+    const lens = Math.tan(MathUtils.degToRad(camera.fov / 2));
+    // (the face as large on screen as in the opening, 7.6 away through the same lens, has a reach of 1)
+    LENS.uPx.value = view.renderer.domElement.height / (2 * lens);
+    TRAIL.uReach.value = introBusy ? 1 : MathUtils.clamp((7.6 * 0.344) / (camera.position.distanceTo(facePos) * lens), 0.2, 1);
     holo.uniforms.uStir.value = reduce ? 0 : 1;
     // the board forms where the points have landed, a little ahead of them; its last edge fills in as the camera
     // rises over it. Shadows come in once it stands.

@@ -11,12 +11,14 @@ export const TRAIL = {
   uTrail: { value: Array.from({ length: N }, () => new Vector3(9, 9, 0)) },
   uAspect: { value: 1 },
   uTanHalf: { value: 0.35 },
+  /** how large the face is on screen, against the opening's: the trail is as much smaller, or it would bend it all */
+  uReach: { value: 1 },
 };
 
 /** stir(mv, strength): how far the trail turns a point around it (view space, xy) and how lit it is (z) */
 export const stirGlsl = /* glsl */ `
 uniform vec3 uTrail[${N}];
-uniform float uAspect, uTanHalf;
+uniform float uAspect, uTanHalf, uReach;
 vec3 stir(vec4 mv, float strength) {
   if (strength <= 0.0) return vec3(0.0);
   vec4 cp = projectionMatrix * mv;
@@ -25,13 +27,13 @@ vec3 stir(vec4 mv, float strength) {
   float lit = 0.0;
   for (int k = 0; k < ${N}; k++) {
     vec2 d = (at - uTrail[k].xy) * vec2(uAspect, 1.0);
-    float f = uTrail[k].z * exp(-dot(d, d) / 0.016);
+    float f = uTrail[k].z * exp(-dot(d, d) / (0.016 * uReach * uReach));
     // around the mouse, not away from it: the points shift along a circle, so no gap opens
     push += normalize(vec2(-d.y, d.x) + 1e-5) * f;
     lit += f;
   }
   push *= strength;
-  return vec3(push * 0.022 * -mv.z * uTanHalf, min(lit, 1.0) * strength);
+  return vec3(push * 0.022 * uReach * -mv.z * uTanHalf, min(lit, 1.0) * strength);
 }`;
 
 let following = false;

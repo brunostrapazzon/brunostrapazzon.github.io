@@ -30,7 +30,7 @@
   --bad: #c8342b;
   --shadow: 0 1px 2px rgb(16 19 26 / 0.06), 0 8px 24px -12px rgb(16 19 26 / 0.18);
   /* the 3D scene's own background (the same colour the scene draws), behind the home page and the project pages */
-  --scene: #e9edf4;
+  --scene: #eeeff1;
 
   /* The five project colours double as the site's palette. */
   --blue: #3d63ff;
@@ -768,7 +768,7 @@ html.intro .xp-stage::after { background: linear-gradient(to top, color-mix(in s
 .xp-caption::before { content: ""; position: absolute; inset: -45% -12%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--scene) 82%, transparent), transparent); }
 
 /* the hologram as a still image until the 3D starts, then it fades while the live points assemble */
-.xp-poster { position: absolute; left: 67%; top: 50svh; height: 97vh; width: auto; max-width: none; aspect-ratio: 420 / 450; translate: -50% -50%; mask-image: radial-gradient(closest-side, #000 72%, transparent); -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); opacity: 0; transition: opacity 0.8s var(--ease); pointer-events: none; }
+.xp-poster { position: absolute; left: 67%; top: 50svh; height: 97vh; width: auto; max-width: none; aspect-ratio: 420 / 450; translate: -50% -50%; mask-image: linear-gradient(transparent, #000 6%, #000 94%, transparent), linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-composite: intersect; opacity: 0; transition: opacity 0.8s var(--ease); pointer-events: none; }
 .xp-poster.on { opacity: 0.85; }
 .xp-live .xp-poster, .xp-live .xp-poster.on { opacity: 0; transition-duration: 2.2s; }
 @media (max-aspect-ratio: 11/10) { .xp-poster { left: 50%; top: 40svh; height: 80vh; } }
