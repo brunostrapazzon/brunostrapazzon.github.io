@@ -156,6 +156,8 @@ export function buildIntro(o: {
   return {
     points: m.points,
     setInk: m.setInk,
+    /** the points' size in the canvas's own pixels, when its resolution changes */
+    scalePoints(k: number) { m.uniforms.uPR.value *= k; },
     /** the layout changed (the window was resized): the formation is drawn again */
     relayout() { relayout = true; },
     /** `look`: where the mouse is (-1..1 across and down the screen), already smoothed */

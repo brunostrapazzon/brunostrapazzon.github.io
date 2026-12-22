@@ -51,6 +51,24 @@ function focusWin(w: HTMLElement) {
   wins.forEach((o) => o.classList.toggle("win-top", o === w));
 }
 
+// an app's code is fetched the first time its window opens; if that fails the window says so, and opening it again retries
+const FAIL = document.documentElement.lang.toLowerCase().startsWith("en")
+  ? "This app didn’t load. Reload the page to try again."
+  : "Este app não carregou. Recarregue a página para tentar de novo.";
+function load(id: string, w: HTMLElement) {
+  if (started.has(id) || !loaders[id]) return;
+  started.add(id);
+  loaders[id]().then((m) => { w.querySelector(".win-fail")?.remove(); m.init(w); }, () => {
+    started.delete(id);
+    if (w.querySelector(".win-fail")) return;
+    const p = document.createElement("p");
+    p.className = "app-note win-fail";
+    p.setAttribute("role", "alert");
+    p.textContent = FAIL;
+    w.querySelector(".win-body")!.prepend(p);
+  });
+}
+
 export function openApp(id: string, from?: HTMLElement | null) {
   const w = wins.get(id);
   if (!w) return;
@@ -70,7 +88,7 @@ export function openApp(id: string, from?: HTMLElement | null) {
   }
   focusWin(w);
   mark(id, true);
-  if (!started.has(id) && loaders[id]) { started.add(id); loaders[id]().then((m) => m.init(w)); }
+  load(id, w);
   const first = w.querySelector<HTMLElement>("input:not([type=checkbox]):not([type=radio])") ?? w.querySelector<HTMLElement>("button:not([data-close]), input") ?? w.querySelector<HTMLElement>("[data-close]");
   syncSheet();
   setTimeout(() => first?.focus({ preventScroll: true }), 30);

@@ -215,7 +215,7 @@ const square = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z));
 
 export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, every = 1, backUrl?: string): Promise<Hologram> {
   const [buf, backBuf] = await Promise.all([
-    fetch(url).then((r) => r.arrayBuffer()),
+    fetch(url).then((r) => { if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.arrayBuffer(); }),
     // the back of the head is an extra: without it the face is drawn as before
     backUrl ? fetch(backUrl).then((r) => (r.ok ? r.arrayBuffer() : null)).catch(() => null) : null,
   ]);

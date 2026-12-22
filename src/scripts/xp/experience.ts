@@ -21,6 +21,7 @@ import { BUILD, BUILD_DONE } from "./build";
 import { buildHologram } from "./hologram";
 import { buildIntro } from "./intro";
 import { fadeTrail, followPointer } from "./trail";
+import { watchQuality } from "./quality";
 import { buildSky } from "./sky";
 import { EXPOSURE, onTheme, sceneColors } from "./theme";
 
@@ -328,20 +329,15 @@ export async function start(root: HTMLElement) {
   new ResizeObserver(() => layout()).observe(document.body);
 
   // weaker GPUs: measure a couple of seconds once the intro is done, then step quality down
-  let frames = 0, spent = 0, level = 0;
-  // says whether it stepped down, so a frame that was going to be skipped draws instead (a resize clears the canvas)
-  function adapt(dt: number, time: number) {
-    if (level > 1 || time < 3.2) return false;
-    frames++; spent += dt;
-    if (frames < 90) return false;
-    const avg = spent / frames;
-    frames = 0; spent = 0;
-    if (avg < 1 / 45) return false;
-    level++;
-    if (level === 1) { renderer.setPixelRatio(1); composer.setPixelRatio(1); resize(); }
-    else bloom.enabled = false;
-    return true;
-  }
+  const quality = watchQuality(3.2, (level) => {
+    if (level > 1) { bloom.enabled = false; return; }
+    const was = renderer.getPixelRatio(), now = Math.min(1, was);
+    renderer.setPixelRatio(now); composer.setPixelRatio(now);
+    // the points are sized in the canvas's pixels: fewer of them, smaller points, the same size on the screen
+    holo.uniforms.uPR.value = (holo.uniforms.uPR.value as number) * (now / was);
+    introSeq?.scalePoints(now / was);
+    resize();
+  });
 
   // ---------- the theme: the night board, or the pale one in daylight ----------
   function setTheme(l: boolean) {
@@ -356,7 +352,7 @@ export async function start(root: HTMLElement) {
     hemi.color.set(l ? 0xf2f5ff : 0x9fb4ff);
     hemi.groundColor.set(l ? 0x8c95ab : 0x0a0c14);
     hemi.intensity = l ? 1.5 : 1.1;
-    bloom.enabled = !l && level < 2;
+    bloom.enabled = !l && quality.level < 2;
     wakeUntil = performance.now() + 3000;
   }
   setTheme(onTheme(setTheme));
@@ -380,12 +376,12 @@ export async function start(root: HTMLElement) {
     let sampled = false;
     if (idle && !introBusy) {
       skip = !skip;
-      if (skip && !adapt(dt, (now - t0) / 1000)) return;
+      if (skip && !quality.sample(dt, (now - t0) / 1000)) return;
       skip = false; sampled = true;
     } else if (skip) { skip = false; sampled = true; }
     last = now;
     const time = (now - t0) / 1000;
-    if (!sampled) adapt(dt, time);
+    if (!sampled) quality.sample(dt, time);
     y += (targetY - y) * (reduce ? 1 : 1 - Math.exp(-dt * 5));
     look.lerp(lookTo, 1 - Math.exp(-dt * 3));
 

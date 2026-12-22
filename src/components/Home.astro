@@ -12,7 +12,6 @@ const { lang } = Astro.props;
 const t = ui[lang];
 const ids = lang === "pt" ? { projects: "projetos", about: "sobre", contact: "contato" } : { projects: "projects", about: "about", contact: "contact" };
 const href = (p: (typeof projects)[number]) => (p.page ? `${t.projectBase}${p.slug}/` : p.repo!);
-const stageObjects = projects.map((p) => ({ kind: p.object, color: p.color, slug: p.slug, href: href(p), title: p[lang].title }));
 const bySlug = Object.fromEntries(projects.map((p) => [p.slug, p]));
 const cardColors = [
   { c: "var(--blue)", o: "var(--on-blue)" },

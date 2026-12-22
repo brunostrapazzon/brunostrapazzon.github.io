@@ -213,7 +213,7 @@ if (root.classList.contains("anim")) {
 // ---------- the 3D layer, once the page has settled ----------
 // It is decoration, so it never competes with the first paint: it loads on the visitor's first
 // move (pointer, touch, scroll or key) or, failing that, a few seconds after the page has loaded.
-if (document.querySelector("[data-stage], [data-thumb]")) {
+if (document.querySelector("[data-stage]")) {
   let started = false;
   const events = ["pointermove", "pointerdown", "touchstart", "scroll", "keydown", "wheel"];
   const load = () => {

@@ -225,10 +225,6 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
   background: var(--surface); border: 1px solid var(--line); font-weight: 550; color: var(--ink);
 }
 
-/* The 3D stage sits behind and in front of the name; its fallback is the coloured shapes. */
-.stage { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
-
-
 /* ---------- project index ---------- */
 .chip {
   --c: var(--ink);
@@ -253,7 +249,6 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
   clip-path: inset(0 100% 0 0); transition: clip-path 0.6s var(--ease);
 }
 .row-thumb { position: relative; aspect-ratio: 1; border-radius: 12px; }
-.row-thumb .fallback { position: absolute; inset: 14%; border-radius: 30%; background: var(--pc); transition: transform 0.5s var(--spring); }
 .row-title { font: 750 clamp(1.375rem, 0.9rem + 1.6vw, 2.375rem)/1 var(--display); font-stretch: 112%; letter-spacing: -0.03em; transition: transform 0.7s var(--ease); }
 .row-sum { color: var(--ink-2); font-size: var(--t-s); line-height: 1.45; max-width: 52ch; transition: color 0.3s; }
 .row-meta { display: grid; gap: 6px; font-size: var(--t-xs); color: var(--ink-3); transition: color 0.3s; }
@@ -271,7 +266,6 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
   .row-link:hover .row-sum, .row-link:hover .row-meta, .row-link:focus-visible .row-sum, .row-link:focus-visible .row-meta { color: var(--po); }
   .row-link:hover .row-title { transform: translateX(6px); }
   .row-link:hover .row-go { transform: rotate(-45deg); border-color: currentColor; background: color-mix(in srgb, var(--po) 12%, transparent); }
-  .row-link:hover .row-thumb .fallback { transform: scale(1.12) rotate(12deg); }
 }
 .row-link:focus-visible { outline-offset: -3px; }
 @media (max-width: 1023px) {
@@ -493,24 +487,13 @@ html[data-motion="reduce"]::view-transition-group(*), html[data-motion="reduce"]
 
 @media print {
   .xp-skip { display: none !important; }
-  .site-header, .stage, .row-go, .copy, .contact-actions, .site-footer, .skip { display: none !important; }
+  .site-header, .row-go, .copy, .contact-actions, .site-footer, .skip { display: none !important; }
   body { background: #fff; color: #000; }
   .contact { background: #fff; color: #000; }
 }
 
 /* ---------- 3D stage ---------- */
 .stage-canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
-.stage-tip {
-  position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; white-space: nowrap;
-  padding: 8px 12px; border-radius: 999px; background: var(--invert); color: var(--invert-ink);
-  font: 650 var(--t-s)/1 var(--text); box-shadow: var(--shadow);
-  opacity: 0; scale: 0.9; transition: opacity 0.15s, scale 0.25s var(--spring);
-}
-.stage-tip::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--tc); margin-right: 8px; vertical-align: 1px; }
-.stage-tip[data-on] { opacity: 1; scale: 1; }
-.thumb-canvas { position: absolute; inset: -10%; width: 120% !important; height: 120% !important; }
-.row-thumb.has-3d .fallback { opacity: 0; }
-.row-thumb .fallback { transition: transform 0.5s var(--spring), opacity 0.4s; }
 
 /* ---------- entrances ----------
    Only when the page script has armed them (html.anim); without the script everything is simply there. */
@@ -560,7 +543,6 @@ html[data-motion="reduce"].anim [data-reveal]:not(.in), html[data-motion="reduce
 html[data-motion="reduce"].anim .row:not(.in)::after, html[data-motion="reduce"].anim .rows:not(.in)::before { transform: none !important; }
 html[data-motion="reduce"].anim .sec-title:not(.in) .ch, html[data-motion="reduce"].anim .contact-h:not(.in) .ch { --w: 115; --g: 800; opacity: 1; }
 .chain .dot svg { grid-area: 1 / 1; }
-.stage-404 { position: relative; width: min(220px, 50vw); aspect-ratio: 1; }
 .p-cta { background: var(--pc); color: var(--po); }
 .p-cta .wrap { display: grid; gap: 24px; padding-block: clamp(48px, 6vw, 80px); }
 .p-cta h2 { font-size: var(--t-2xl); font-stretch: 112%; font-weight: 800; letter-spacing: -0.035em; max-width: 18ch; }

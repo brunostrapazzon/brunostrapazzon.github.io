@@ -13,6 +13,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { loadModels } from "./models";
 import { BOARD_Y, buildBoard, type District } from "./board";
+import { watchQuality } from "./quality";
 import { buildSky } from "./sky";
 import { EXPOSURE, onTheme, sceneColors } from "./theme";
 
@@ -69,6 +70,14 @@ export async function start(root: HTMLElement) {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
+  // weaker GPUs: as on the home page, the resolution drops first, then the glow goes
+  const quality = watchQuality(1.5, (level) => {
+    if (level > 1) { bloom.enabled = false; return; }
+    const ratio = Math.min(1, renderer.getPixelRatio());
+    renderer.setPixelRatio(ratio); composer.setPixelRatio(ratio);
+    resize();
+  });
+
   // the theme: as on the home page (see experience.ts)
   function setTheme(l: boolean) {
     const c = sceneColors(l);
@@ -80,7 +89,7 @@ export async function start(root: HTMLElement) {
     hemi.color.set(l ? 0xf2f5ff : 0x9fb4ff);
     hemi.groundColor.set(l ? 0x8c95ab : 0x0a0c14);
     hemi.intensity = l ? 1.5 : 1.1;
-    bloom.enabled = !l;
+    bloom.enabled = !l && quality.level < 2;
     skip = true; // the next frame draws, even when reading
     wakeUntil = performance.now() + 1000;
   }
@@ -118,9 +127,16 @@ export async function start(root: HTMLElement) {
     const dt = Math.min(0.05, (now - last) / 1000);
     // reduced motion: the view is still, so it draws only for a moment after a resize
     if (document.hidden || (reduce && now > wakeUntil)) { last = now; return; }
-    // reading, not scrolling: half the frame rate is plenty
-    if (now - lastScroll > 1500 && Math.abs(target - prog) < 0.001) { skip = !skip; if (skip) return; }
+    // reading, not scrolling: half the frame rate is plenty (a frame drawn after a skipped one spans two, so it is
+    // left out of the quality check, as on the home page)
+    let sampled = false;
+    if (now - lastScroll > 1500 && Math.abs(target - prog) < 0.001) {
+      skip = !skip;
+      if (skip && !quality.sample(dt, (now - t0) / 1000)) return;
+      skip = false; sampled = true;
+    } else if (skip) { skip = false; sampled = true; }
     last = now;
+    if (!sampled) quality.sample(dt, (now - t0) / 1000);
     const t = reduce ? 0 : (now - t0) / 1000;
     prog += (target - prog) * (reduce ? 1 : 1 - Math.exp(-dt * 4));
     look.lerp(lookTo, 1 - Math.exp(-dt * 3));

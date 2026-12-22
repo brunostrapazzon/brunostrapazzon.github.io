@@ -2,6 +2,7 @@
 //   public/generated/covers/<slug>.svg   cover art, one per project
 //   public/generated/og/<page>.png       1200x630 share images, PT and EN
 // Every project file in src/data/projects/ gets its own, so adding a project needs nothing else.
+import { rmSync } from "node:fs";
 import { readdir, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -94,6 +95,8 @@ const fontDir = path.join(root, "node_modules", "@fontsource", "mona-sans", "fil
 // resvg reads TTF/OTF files, so the woff2 files are unpacked once into a temp folder.
 const fontFiles = [];
 const tmp = await mkdtemp(path.join(os.tmpdir(), "og-fonts-"));
+// gone when the script ends, even on an error
+process.on("exit", () => { try { rmSync(tmp, { recursive: true, force: true }); } catch { /* the system clears it */ } });
 for (const w of [500, 800]) {
   const woff2 = await readFile(path.join(fontDir, `mona-sans-latin-${w}-normal.woff2`));
   const file = path.join(tmp, `mona-sans-${w}.ttf`);

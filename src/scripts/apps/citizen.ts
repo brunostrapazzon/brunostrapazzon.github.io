@@ -95,6 +95,7 @@ const T = {
   pt: {
     you: "Você", bot: "Assistente",
     none: "Não sei responder isso com segurança. A base cobre documentos, serviços públicos e direitos do cidadão; tente perguntar de outro jeito.",
+    fail: "Não consegui carregar a base de conhecimento agora. Confira a conexão e pergunte de novo.",
     low: "Não tenho certeza. Talvez seja uma destas orientações:",
     amb: "Encontrei mais de uma orientação parecida. Qual delas?",
     steps: "Passo a passo", source: "Fonte", checked: "verificada em",
@@ -103,6 +104,7 @@ const T = {
   en: {
     you: "You", bot: "Assistant",
     none: "I can’t answer that safely. The knowledge base covers documents, public services and citizens’ rights; try asking another way.",
+    fail: "I couldn’t load the knowledge base just now. Check your connection and ask again.",
     low: "I’m not sure. It might be one of these entries:",
     amb: "I found more than one similar entry. Which one?",
     steps: "Step by step", source: "Source", checked: "checked on",
@@ -116,7 +118,13 @@ export function init(root: HTMLElement) {
   const log = box.querySelector<HTMLOListElement>(".chat-log")!;
   const form = box.querySelector<HTMLFormElement>(".chat-form")!;
   let regs: Rec[] = [], buscar: ReturnType<typeof motor> | null = null;
-  const ready = fetch("/apps/citizen-base.json").then((r) => r.json()).then((d) => { regs = d.registros; buscar = motor(regs); });
+  // fetched once, ahead of the first question; a failed try is forgotten, so the next question tries again
+  let loading: Promise<void> | null = null;
+  const load = () => (loading ??= fetch("/apps/citizen-base.json")
+    .then((r) => { if (!r.ok) throw new Error(`citizen-base.json: ${r.status}`); return r.json(); })
+    .then((d) => { regs = d.registros; buscar = motor(regs); })
+    .catch((e) => { loading = null; throw e; }));
+  load().catch(() => {});
 
   const el = (tag: string, cls?: string, text?: string) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const say = (who: "you" | "bot", body: Node) => {
@@ -160,7 +168,7 @@ export function init(root: HTMLElement) {
     q = q.trim();
     if (!q) return;
     say("you", el("p", "", q));
-    await ready;
+    try { await load(); } catch { say("bot", el("p", "", t.fail)); return; }
     const r = buscar!(q);
     if (r.status === "encontrado") answer(regs.find((x) => x.id === r.hits[0].id)!, r.hits[0]);
     else if (r.status === "sem_resultado") say("bot", el("p", "", t.none));

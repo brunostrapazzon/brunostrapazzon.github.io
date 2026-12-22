@@ -24,7 +24,7 @@ const app = appOf[p.slug] && !p.demo ? appOf[p.slug] : null;
 const poster = onBoard ? `/xp/district-${p.slug}` : `/generated/covers/${p.slug}`;
 // the district's still has a version for each theme (the scene is drawn in the page's theme)
 const posterLight = onBoard ? `/xp/district-${p.slug}-light` : poster;
-const stage = JSON.stringify([{ kind: p.object, color: p.color, slug: p.slug, href: path, title: x.title }]);
+const stage = JSON.stringify([{ kind: p.object, color: p.color }]);
 ---
 <Base lang={lang} title={`${x.title} · Bruno Strapazzon`} description={x.summary} path={path} altPath={altPath} ogImage={`/generated/og/${p.slug}-${lang}.png`} ogAlt={`${x.title}: ${x.headline}`}>
   {/* the district's still is picked by the page's theme as the page is read (just below), so only one of the two loads */}
