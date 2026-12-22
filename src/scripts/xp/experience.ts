@@ -107,9 +107,10 @@ export async function start(root: HTMLElement) {
   const panelKeys: number[] = [];
   tour.forEach((d, i) => {
     const p = n > 1 ? FIRST + (span * i) / (n - 1) : 0.75, rest = 0.014;
-    // two keys with the same view: the camera rests at each district for a moment
-    road(p - rest, d.z, d.x * 0.62, 1.5, d.z);
-    road(p + rest, d.z, d.x * 0.62, 1.5, d.z);
+    // two keys with nearly the same view: the camera all but rests at each district for a moment (it still creeps
+    // forwards: between two equal keys the curve would swing back)
+    road(p - rest, d.z + 0.3, d.x * 0.62, 1.5, d.z);
+    road(p + rest, d.z - 0.3, d.x * 0.62, 1.5, d.z);
     panelKeys.push(p);
     // and between two of them it looks ahead, up the road, already leaning to the next one's side
     const next = tour[i + 1];

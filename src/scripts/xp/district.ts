@@ -94,7 +94,8 @@ export async function start(root: HTMLElement) {
     look.lerp(lookTo, 1 - Math.exp(-dt * 3));
     const p = reduce ? 0 : prog;
     // circle the district and rise: about a quarter turn and a climb over the length of the page
-    const a = -0.3 + Math.sin(t * 0.12) * 0.06 + p * 1.7 + look.x * 0.12;
+    // (starting on the avenue's side, where the project's object looks)
+    const a = (d.x < 0 ? -1 : 1) * (-0.3 + p * 1.7) + Math.sin(t * 0.12) * 0.06 + look.x * 0.12;
     const dist = 10 + p * 16, height = 6.2 + p * 18;
     pos.set(d.x + Math.sin(a) * dist, BOARD_Y + height - look.y * 0.6, d.z + Math.cos(a) * dist);
     aim.set(d.x, BOARD_Y + 2.2 - p * 2, d.z);

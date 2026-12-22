@@ -18,16 +18,17 @@ então o site se lê completo sem WebGL, com leitor de tela ou com movimento red
    Na rolagem, os pontos caem como chuva e a placa-mãe nasce deles: antes não há nada, e cada parte se forma
    onde os pontos pousam, primeiro como pontinhos azuis, depois sólida, subindo da placa. Os primeiros pontos
    pousam no centro e os últimos na borda, então a placa cresce do centro para fora, quarteirão por quarteirão.
-3. **A placa-mãe, de cima.** A câmera sobe enquanto a borda termina de se formar e mostra a placa inteira, sobre o fundo do gabinete:
-   o soquete do processador com a fase de energia em volta (dissipadores aletados e indutores), quatro slots
-   de memória com dois pentes, o painel de I/O com as portas para fora da borda, slots PCIe e a bateria,
+3. **A placa-mãe, de cima.** A câmera sobe enquanto a borda termina de se formar e mostra a placa inteira, em pé, sobre o
+   fundo do gabinete: o soquete do processador no alto com a fase de energia em volta (dissipadores aletados e indutores),
+   quatro slots de memória com dois pentes, o painel de I/O com as portas para fora da borda, slots PCIe e a bateria,
    o dissipador do chipset, dois slots M.2, o conector de energia de 24 pinos e as portas SATA.
-4. **A placa como cidade.** Ao descer, a placa vira uma cidade discreta: as trilhas largas são avenidas numa
-   grade que contorna as peças grandes (bordas acesas como cobre só de perto, pontos de luz correndo como dados,
-   cruzamentos de cantos arredondados com uma via no centro), e os chips são prédios baixos com algumas janelas
-   acesas. Capacitores, cristais, furos de fixação e centenas de componentes SMD completam os quarteirões.
-5. **Os projetos.** Cada projeto é um bairro da placa. A câmera para em cada um que tem página; dá para clicar
-   no bairro e a câmera mergulha nele antes de abrir a página do projeto.
+4. **A placa como cidade.** Ao descer, a placa vira uma cidade planejada: uma avenida central vai da borda da frente até o
+   processador, com ruas paralelas e transversais numa grade regular, e os quarteirões dos dois lados são espelhados.
+   Os chips são prédios baixos com algumas janelas acesas, e feixes de trilhas paralelas ligam cada um ao processador, com
+   pontos de luz correndo como dados. Nada se atravessa: a planta inteira está em números em `src/scripts/xp/plan.ts`.
+5. **Os projetos.** Cada projeto é um bairro à beira da avenida; os lotes vazios esperam os próximos. A câmera sobe a avenida
+   pelo meio da rua, sempre para a frente, e só vira o olhar para o lado de cada projeto que tem página, enquanto o caminho
+   dele até o processador acende; dá para clicar no bairro e a câmera mergulha nele antes de abrir a página do projeto.
 6. **O resto da página.** A câmera segue uma curva Catmull-Rom pelas seções: a placa vista do alto (na lista
    de projetos, apontar para um projeto deixa o vidro fosco e leva a câmera devagar até o bairro dele),
    três processadores ("Como eu trabalho"), um barramento que acende a cada marco ("Até aqui")
@@ -53,6 +54,7 @@ npm ci            # instala as dependências
 npm run dev       # servidor de desenvolvimento
 npm run build     # gera as imagens e o site em dist/
 npm run preview   # serve o dist/ localmente
+node scripts/check-city.mjs  # confere a planta da cidade: nada sobreposto, cruzado ou fora de simetria
 ```
 
 Os pontos do holograma vêm de `public/xp/face.bin`, feito a partir de uma foto de frente (cabeça e ombros
@@ -86,7 +88,7 @@ os pontos: se o `--grid` mudar, ela vai em `SPACING`, em `src/scripts/xp/hologra
 ## Estrutura
 
 - `src/data/` textos em PT e EN e um arquivo por projeto (`src/data/projects/`). Um projeto novo vira um
-  bairro novo na placa sozinho; se tiver página, a abertura também para nele.
+  bairro novo na placa sozinho, no próximo lote de `slots.ts`; se tiver página, a abertura também para nele.
 - `src/components/` página inicial, abertura, linha do tempo, apps e páginas de projeto.
 - `src/scripts/xp/` a cena: introdução, placa, peças, ruas, céu, holograma, a formação da placa a partir dos pontos e câmera.
 - `src/scripts/apps/` os apps em janelas.
