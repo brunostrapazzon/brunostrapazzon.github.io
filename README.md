@@ -75,7 +75,7 @@ o quanto a mandíbula do holograma é mais larga que a da foto, tem de ser o mes
 ```sh
 blender -b --factory-startup --python scripts/blender/head.py -- escaneamento.obj mascara.png cabeca.blend
 blender -b cabeca.blend --python scripts/blender/export-head.py -- cabeca.obj
-node scripts/face-from-photo.mjs foto.jpg --mask mascara.png --scan cabeca.obj --shell cabeca.obj --align cx,cy,sx,sy --center x,z --jaw 0.12
+node scripts/face-from-photo.mjs foto.jpg --mask mascara.png --scan cabeca.obj --shell cabeca.obj --align cx,cy,sx,sy --center x,z --jaw 0.04
 ```
 
 ## Estrutura

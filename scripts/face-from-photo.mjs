@@ -144,7 +144,7 @@ if (SAVE_MASK) await sharp(Buffer.from(fg.map((v) => v * 255)), { raw: { width: 
 // of the face: a from its middle, b up from the chin.
 const jawShift = (x, y) => {
   const a = Math.abs(x - FX) / FRX, b = (CHIN - y) / FRX;
-  const tall = ss(1.4, 0.65, b) * ss(-0.2, 0.1, b);                // from under the ears to under the chin
+  const tall = ss(0.85, 0.5, b) * ss(-0.2, 0.1, b);                // from under the mouth to under the chin
   const out = ss(0.25, 0.64 - 0.18 * ss(0.6, 0.1, b), a);          // the mouth and the middle of the chin stay
   const corner = 0.3 + 0.78 * b;                                   // the jaw's own edge: past it, the neck follows less
   return (x - FX) * JAW * tall * out * (1 - 0.6 * ss(corner + 0.03, corner + 0.28, a));

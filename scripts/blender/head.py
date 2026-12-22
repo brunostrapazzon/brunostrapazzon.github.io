@@ -25,7 +25,7 @@ YAW = math.radians(float(args[3]) if len(args) > 3 else -26)
 CX, CY, SX, SY, MX = 834.0, 1469.3, 1712, 1820, 0.081835
 FACE = 800                                               # the photo's column down the middle of the face
 HALF, CHIN = 172, 760                                    # and half its width, and the row of the chin (--face, --chin)
-JAW = 0.12                                               # how much wider and squarer the jaw is than the photo's (--jaw)
+JAW = 0.04                                               # how much wider and squarer the jaw is than the photo's (--jaw)
 VOXEL = float(args[4]) if len(args) > 4 else 0.0014      # how fine the rebuilt surface is (0.003 for a quick look)
 FACES, NECK = 20000, 0.41
 EYES = (CY - 418) / SY                                               # the height of the eyes on the photo
@@ -331,10 +331,10 @@ P = shrink(P, 0.9 * ledge, int(420 * passes))
 
 # ---------- the jaw, a little wider and squarer than the photo's ----------
 # The same curve as in face-from-photo.mjs, which moves the photo's points as much: strongest at the jaw's corners,
-# from under the ears to under the chin. The mouth and the middle of the chin stay, and the neck follows less.
+# from under the mouth to under the chin. The mouth and the middle of the chin stay, and the neck follows less.
 def jaw(p):
     a, b = np.abs(p[:, 0] - MID) * SX / HALF, (CHIN - (CY - SY * p[:, 1])) / HALF
-    tall = ss(1.4, 0.65, b) * ss(-0.2, 0.1, b); out = ss(0.25, 0.64 - 0.18 * ss(0.6, 0.1, b), a); corner = 0.3 + 0.78 * b
+    tall = ss(0.85, 0.5, b) * ss(-0.2, 0.1, b); out = ss(0.25, 0.64 - 0.18 * ss(0.6, 0.1, b), a); corner = 0.3 + 0.78 * b
     return (p[:, 0] - MID) * JAW * tall * out * (1 - 0.6 * ss(corner + 0.03, corner + 0.28, a))
 P[:, 0] += jaw(P)
 
