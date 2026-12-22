@@ -8,7 +8,7 @@
 //
 //   node scripts/face-from-photo.mjs photo.jpg [--grid 5] [--depth depth.bin | --scan head.obj --rotate-y deg --align cx,cy,sx,sy]
 //        [--face x,y,rx,ry] [--nose x,y] [--chin row] [--crop top,bottom] [--height 3.12] [--fade 0]
-//        [--mask person.png] [--save-mask out.png] [--facing 0.55] [--jitter 0] [--center x,z] [--shell head.obj]
+//        [--mask person.png] [--save-mask out.png] [--facing 0.55] [--jitter 0] [--center x,z] [--shell head.obj] [--jaw 0]
 //
 // --grid      the spacing of the points, in photo pixels (default 5)
 // --depth     a depth map of the photo (scripts/depth-from-photo.mjs) that gives the depth and the outline;
@@ -35,6 +35,8 @@
 //          point with the direction its surface faces (--shell-density: how many, against the photo's own, default 0.45)
 // --facing how much dimmer the surfaces turning away from the viewer are (default 0.55; lower for a scan's
 //          real depth, which turns much more of the face away than the cushion does)
+// --jaw    how much wider and squarer the hologram's jaw is than the photo's (0.1: a tenth at its corners; default 0);
+//          the scan given must already have it (JAW in scripts/blender/head.py)
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,6 +60,7 @@ const [FACING] = opt("facing", [0.55]);
 const [JITTER] = opt("jitter", [0]);
 const scanAt = args.indexOf("--scan"), SCAN = scanAt >= 0 ? args[scanAt + 1] : null;
 const [ROT] = opt("rotate-y", [0]);
+const [JAW] = opt("jaw", [0]);
 const ALIGN = opt("align", null), CENTER = opt("center", null), SHELL = arg("shell");
 if (SCAN && !ALIGN) { console.error("--scan needs --align cx,cy,sx,sy"); process.exit(1); }
 // a depth map of the photo itself (from a depth-estimation model, as written by scripts/depth-from-photo.mjs):
@@ -135,6 +138,20 @@ grow(1, 6);
 }
 if (SAVE_MASK) await sharp(Buffer.from(fg.map((v) => v * 255)), { raw: { width: W, height: H, channels: 1 } }).png().toFile(SAVE_MASK);
 
+// ---------- the jaw ----------
+// Everything is worked out on the photo as it is; only the finished points move, and a scan, whose jaw is already the
+// wider one, is first brought back over the photo. The same curve as jaw() in scripts/blender/head.py, in half widths
+// of the face: a from its middle, b up from the chin.
+const jawShift = (x, y) => {
+  const a = Math.abs(x - FX) / FRX, b = (CHIN - y) / FRX;
+  const tall = ss(1.4, 0.65, b) * ss(-0.2, 0.1, b);                // from under the ears to under the chin
+  const out = ss(0.25, 0.64 - 0.18 * ss(0.6, 0.1, b), a);          // the mouth and the middle of the chin stay
+  const corner = 0.3 + 0.78 * b;                                   // the jaw's own edge: past it, the neck follows less
+  return (x - FX) * JAW * tall * out * (1 - 0.6 * ss(corner + 0.03, corner + 0.28, a));
+};
+const toJaw = (x, y) => x + jawShift(x, y);
+const fromJaw = (x, y) => { let q = x; for (let i = 0; JAW && i < 12; i++) q = x - jawShift(q, y); return q; };
+
 // ---------- depth: the outline rounded like a cushion, the face forward, the nose more ----------
 const D = new Float32Array(W * H);
 for (let k = 0; k < W * H; k++) D[k] = fg[k] ? 1e6 : 0;
@@ -167,7 +184,7 @@ if (SCAN) {
   for (const p of V) { const X = p[0] - mx, Zz = p[2] - mz; p[0] = X * c + Zz * sn; p[2] = -X * sn + Zz * c; }
   PLACE = { mx, mz, c, sn };
   for (const f of F) {
-    const [A, B, Cc] = f.map((i) => [cx + sx * V[i][0], cy - sy * V[i][1], V[i][2] * sx]);
+    const [A, B, Cc] = f.map((i) => [fromJaw(cx + sx * V[i][0], cy - sy * V[i][1]), cy - sy * V[i][1], V[i][2] * sx]);
     const d = (B[1] - Cc[1]) * (A[0] - Cc[0]) + (Cc[0] - B[0]) * (A[1] - Cc[1]); if (!d) continue;
     const xa = Math.max(0, Math.floor(Math.min(A[0], B[0], Cc[0]))), xb = Math.min(W - 1, Math.ceil(Math.max(A[0], B[0], Cc[0])));
     const ya = Math.max(0, Math.floor(Math.min(A[1], B[1], Cc[1]))), yb = Math.min(H - 1, Math.ceil(Math.max(A[1], B[1], Cc[1])));
@@ -326,7 +343,7 @@ if (SHELL) {
   const P = V.map((p) => {
     const X = p[0] - mx, Zz = p[2] - mz;
     const x = X * c + Zz * sn, z = -X * sn + Zz * c;
-    return [cx + sx * x, cy - sy * p[1], dMean + 0.75 * (z * sx + off - dMean)];
+    return [fromJaw(cx + sx * x, cy - sy * p[1]), cy - sy * p[1], dMean + 0.75 * (z * sx + off - dMean)];
   });
   const cross = ([i, j, k]) => {
     const A = P[i], B = P[j], C = P[k], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
@@ -400,7 +417,7 @@ const sc = HEIGHT / (BOTTOM - yTop);
 let zc = 0, zn = 0; for (const p of pts) if (p[1] < CHIN) { zc += p[2]; zn++; } zc /= Math.max(1, zn);
 const qv = new Int16Array(pts.length * 4);
 pts.forEach(([x, y, z, l], i) => {
-  qv[i * 4] = Math.round((x - FX) * sc * 8000);
+  qv[i * 4] = Math.round((toJaw(x, y) - FX) * sc * 8000);
   qv[i * 4 + 1] = Math.round((1.23 - (y - yTop) * sc) * 8000);
   qv[i * 4 + 2] = Math.round(((z - zc) * sc + 0.45) * 8000);
   qv[i * 4 + 3] = Math.round(l * 32767);
@@ -412,7 +429,7 @@ if (SHELL) {
   // (x, y, z * 127) and a 0
   const qb = new DataView(new ArrayBuffer(back.length * 12));
   back.forEach(([x, y, z, l, ...n], i) => {
-    [(x - FX) * sc * 8000, (1.23 - (y - yTop) * sc) * 8000, ((z - zc) * sc + 0.45) * 8000, l * 32767].forEach((v, k) => qb.setInt16(i * 12 + k * 2, Math.round(v), true));
+    [(toJaw(x, y) - FX) * sc * 8000, (1.23 - (y - yTop) * sc) * 8000, ((z - zc) * sc + 0.45) * 8000, l * 32767].forEach((v, k) => qb.setInt16(i * 12 + k * 2, Math.round(v), true));
     n.forEach((v, k) => qb.setInt8(i * 12 + 8 + k, Math.round(v * 127)));
   });
   writeFileSync(join(ROOT, "public", "xp", "face-back.bin"), Buffer.from(qb.buffer));

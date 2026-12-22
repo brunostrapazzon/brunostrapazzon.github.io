@@ -69,12 +69,13 @@ escaneamento 3D no lugar dela (`--scan`, veja o comentário no início do script
 
 Com um escaneamento da cabeça, o holograma ganha também as laterais e a nuca (`public/xp/face-back.bin`). No Blender,
 `head.py` refaz o escaneamento como uma malha fechada e limpa, com os dois lados iguais e na largura da foto, e `export-head.py`
-grava o OBJ que o gerador lê (o lugar da cabeça na foto, `--align` e o x de `--center`, fica também no topo de `head.py`):
+grava o OBJ que o gerador lê (o lugar da cabeça na foto, `--align` e o x de `--center`, fica também no topo de `head.py`; `--jaw`,
+o quanto a mandíbula do holograma é mais larga que a da foto, tem de ser o mesmo `JAW` de lá):
 
 ```sh
 blender -b --factory-startup --python scripts/blender/head.py -- escaneamento.obj mascara.png cabeca.blend
 blender -b cabeca.blend --python scripts/blender/export-head.py -- cabeca.obj
-node scripts/face-from-photo.mjs foto.jpg --mask mascara.png --scan cabeca.obj --shell cabeca.obj --align cx,cy,sx,sy --center x,z
+node scripts/face-from-photo.mjs foto.jpg --mask mascara.png --scan cabeca.obj --shell cabeca.obj --align cx,cy,sx,sy --center x,z --jaw 0.12
 ```
 
 ## Estrutura

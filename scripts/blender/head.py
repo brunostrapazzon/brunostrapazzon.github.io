@@ -24,6 +24,8 @@ YAW = math.radians(float(args[3]) if len(args) > 3 else -26)
 # where the head sits on the photo, as in face-from-photo.mjs: pixel = (CX + SX * (x - MX), CY - SY * y)
 CX, CY, SX, SY, MX = 834.0, 1469.3, 1712, 1820, 0.081835
 FACE = 800                                               # the photo's column down the middle of the face
+HALF, CHIN = 172, 760                                    # and half its width, and the row of the chin (--face, --chin)
+JAW = 0.12                                               # how much wider and squarer the jaw is than the photo's (--jaw)
 VOXEL = float(args[4]) if len(args) > 4 else 0.0014      # how fine the rebuilt surface is (0.003 for a quick look)
 FACES, NECK = 20000, 0.41
 EYES = (CY - 418) / SY                                               # the height of the eyes on the photo
@@ -326,6 +328,15 @@ P = shrink(P, 0.6 * np.clip(np.maximum(pull, above), 0, 1), int(45 * passes))
 # (the step from the hair to the ears belongs to the front's outline: along the side it is eased)
 ledge = ss(EYES - 0.010, EYES + 0.008, P[:, 1]) * ss(EYES + 0.10, EYES + 0.05, P[:, 1]) * ss(-0.850, -0.885, P[:, 2])
 P = shrink(P, 0.9 * ledge, int(420 * passes))
+
+# ---------- the jaw, a little wider and squarer than the photo's ----------
+# The same curve as in face-from-photo.mjs, which moves the photo's points as much: strongest at the jaw's corners,
+# from under the ears to under the chin. The mouth and the middle of the chin stay, and the neck follows less.
+def jaw(p):
+    a, b = np.abs(p[:, 0] - MID) * SX / HALF, (CHIN - (CY - SY * p[:, 1])) / HALF
+    tall = ss(1.4, 0.65, b) * ss(-0.2, 0.1, b); out = ss(0.25, 0.64 - 0.18 * ss(0.6, 0.1, b), a); corner = 0.3 + 0.78 * b
+    return (p[:, 0] - MID) * JAW * tall * out * (1 - 0.6 * ss(corner + 0.03, corner + 0.28, a))
+P[:, 0] += jaw(P)
 
 # ---------- the hair: a little thickness from the hairline up, and its own light and dark pressed in as strands ----------
 soft = relax(np.repeat(grey[:, None], 3, 1), E, np.ones(len(P)), 1)
