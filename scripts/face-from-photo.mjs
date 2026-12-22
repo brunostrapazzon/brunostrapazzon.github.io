@@ -1,5 +1,6 @@
 // Turns a frontal photo (head and shoulders against a plain wall) into the hologram's points:
-// public/xp/face.bin (per point int16 x, y, z, each * 8000, then uint8 the brightness * 255 and int8 the turn that hides it).
+// public/xp/face.bin (per point int16 x, y, z, each * 8000, then uint8 the brightness * 255 and int8 the turn that
+// hides it, or 127 for the shirt, whose brightness is only its shading: the site makes it white or black by its theme).
 //
 // The person is cut from the wall and covered with a grid of points (scattered a little by --jitter), like a
 // halftone print: each point as bright (and in the hologram as large) as the photo is light there, so the grid reads
@@ -292,11 +293,43 @@ for (let y = TOP; y < CHIN; y += 4) for (let x = 0; x < W; x += 4) { const k = y
 dMean /= Math.max(1, dN);
 const smooth = (x, y) => { const k = y * W + x; const z = dh[k] > 0 ? dz[k] / dh[k] : DEP[k]; return dMean + 0.75 * (z - dMean); };
 
+// ---------- the shirt: what has no colour of its own (the skin has), up from the photo's foot ----------
+let cloth = new Uint8Array(W * H);
+{
+  const st = [], base = BOTTOM - 1;
+  for (let x = 0; x < W; x++) st.push(base * W + x);
+  while (st.length) {
+    const k = st.pop(), y = (k / W) | 0;
+    if (cloth[k] || !fg[k] || y < CHIN - 12 || y > base || sat(k) > 30) continue;
+    cloth[k] = 1;
+    st.push(k - W, k + W);
+    if (k % W > 0) st.push(k - 1);
+    if (k % W < W - 1) st.push(k + 1);
+  }
+}
+// (its edge at the neck smoothed: the chain and the hairs there leave notches)
+{
+  const R = 7, near = new Uint8Array(W * H);
+  for (let y = CHIN - 40; y < BOTTOM - R; y++) for (let x = R; x < W - R; x++) {
+    const k = y * W + x; if (!fg[k]) continue;
+    let a = 0, n = 0;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { const j = k + dy * W + dx; if (fg[j]) { n++; a += cloth[j]; } }
+    near[k] = a * 2 > n ? 1 : 0;
+  }
+  cloth = near;
+}
+// how far each place of it is from the neck, for the collar
+const fromNeck = new Float32Array(W * H).fill(1e6);
+for (let y = CHIN - 60; y < BOTTOM; y++) for (let x = 1; x < W - 1; x++) { const k = y * W + x; fromNeck[k] = fg[k] && !cloth[k] ? 0 : Math.min(1e6, fromNeck[k - 1] + 1, fromNeck[k - W] + 1, fromNeck[k - W - 1] + 1.414, fromNeck[k - W + 1] + 1.414); }
+for (let y = BOTTOM - 2; y >= CHIN - 60; y--) for (let x = W - 2; x >= 1; x--) { const k = y * W + x; fromNeck[k] = Math.min(fromNeck[k], fromNeck[k + 1] + 1, fromNeck[k + W] + 1, fromNeck[k + W + 1] + 1.414, fromNeck[k + W - 1] + 1.414); }
+
 // ---------- the points: a grid, like a halftone print ----------
 // Rows of points, every other row shifted by half a step; each point as bright (and, in the hologram, as large)
 // as the photo is light around it, so the eye reads the grid as a picture. The shirt keeps fewer (--shirt).
 const SY = GRID * Math.sqrt(3) / 2;
 const pts = [];
+// the collar's width, and the seam under it, in photo pixels
+const BAND = 27, SEAM = 6;
 const END = COLLAR ? COLLAR[0] : BOTTOM;
 // the outermost pixels of the person carry the wall's light (a bright rim round the dark hair, loose sparks on the
 // neck): a point there takes its tone from further in, straight away from the outline
@@ -356,8 +389,12 @@ for (let row = 0; TOP + (row - JITTER / 2) * SY < END; row++) {
     const gx = (smooth(xb, y) - smooth(xa, y)) / (xb - xa), gy = (smooth(x, yb) - smooth(x, ya)) / Math.max(1, yb - ya);
     const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
     const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.45 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
-    if (lum < 0.02) continue;
-    pts.push([JITTER ? xf : x, JITTER ? yf : y, smooth(x, y), lum]);
+    // the shirt: its shading alone, darker round the shoulders' edge; the collar is a plain band round the neck, set
+    // apart by its seam, where there are no points
+    if (cloth[k] && fromNeck[k] > BAND && fromNeck[k] < BAND + SEAM) continue;
+    const shade = fromNeck[k] <= BAND ? 1 : 0.3 + 0.7 * ss(0, 80, D[k]);
+    if (!cloth[k] && lum < 0.02) continue;
+    pts.push([JITTER ? xf : x, JITTER ? yf : y, smooth(x, y), cloth[k] ? shade : lum, cloth[k]]);
   }
 }
 if (!pts.length) { console.error("no points: check --crop, --chin and the mask"); process.exit(1); }
@@ -460,9 +497,11 @@ if (SHELL) {
     if (rand() + 0.5 < ss(CHIN - 40, CHIN + 10, y)) continue;
     let lum;
     if (t !== null) {
-      const s = ss(hair + (skin - hair) * 0.15, hair + (skin - hair) * 0.45, t);
+      // (below the ears it is the neck's skin, whatever the scan has: its hair there would hang like a strip)
+      const nape = ss(FY + FRY * 0.3, FY + FRY * 0.55, y);
+      const s = Math.max(nape, ss(hair + (skin - hair) * 0.15, hair + (skin - hair) * 0.45, t));
       const strand = Math.min(1.8, Math.max(0.3, (t / Math.max(mean, hair * 0.5)) ** 2));
-      lum = HAIR * strand * (1 - s) + SKIN * 0.8 * Math.min(1.3, t / skin) * s;
+      lum = HAIR * strand * (1 - s) + SKIN * 0.8 * Math.min(1.3, Math.max(t / skin, 0.7 * nape)) * s;
     } else {
       // no tones in the file: hair down to the nape, then the skin of the neck, with some grain
       const s = ss(FY + FRY * 0.55, FY + FRY * 0.95, y);
@@ -513,7 +552,7 @@ const qv = new DataView(new ArrayBuffer(pts.length * 8));
 placed.forEach(([x, y, z], i) => {
   [x, y, z + 0.45].forEach((v, k) => qv.setInt16(i * 8 + k * 2, Math.round(v * 8000), true));
   qv.setUint8(i * 8 + 6, Math.round(pts[i][3] * 255));
-  qv.setInt8(i * 8 + 7, hiddenAt[i]);
+  qv.setInt8(i * 8 + 7, pts[i][4] ? 127 : hiddenAt[i]);
 });
 writeFileSync(join(ROOT, "public", "xp", "face.bin"), Buffer.from(qv.buffer));
 console.log(`${pts.length} points -> public/xp/face.bin`);

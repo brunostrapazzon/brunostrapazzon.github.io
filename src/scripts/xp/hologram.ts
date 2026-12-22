@@ -20,6 +20,10 @@ export const LENS = { uPx: { value: 1000 } };
 // On the light ground everything is printed in greys, like a pencil halftone: every point is a round, crisp dot, large
 // and dark grey where the photograph is dark, small and pale grey where it is light. The face, its falling points and
 // the name are all the same dot, so they read as one drawing.
+/** toneOf(lum): the shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
+ *  one on the light */
+export const toneGlsl = /* glsl */ `
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? mix(.02, .16, lum - 2.) : mix(.48, .76, lum - 2.); }`;
 /** inkDot(lum, span, z): a dot's width in the canvas's pixels, for points `span` apart seen from z away */
 export const inkGlsl = /* glsl */ `
 uniform float uPx;
@@ -49,6 +53,7 @@ vec3 inkTone(float lum) { return mix(uInkDark, uInkPale, smoothstep(.12, .8, lum
 const vert = /* glsl */ `
 ${buildGlsl}
 ${stirGlsl}
+${toneGlsl}
 ${inkGlsl}
 float flight(vec3 b) { return 0.22 + 0.13 * clamp(max(abs(b.x), abs(b.z)) / 84., 0., 1.); }
 uniform float uTime, uIntro, uFall, uPR, uScale, uVis, uStir, uPhoto, uInk;
@@ -64,6 +69,7 @@ varying float vLum, vAlpha, vScan, vPh, vPx;
 mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
 mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
 void main(){
+  float tone = toneOf(aLum, uInk);
   vec3 f = position;
   // the face follows the pointer, a little: it keeps looking out at the visitor
   mat3 look = rotY(uLook.x * 0.3) * rotX(-uLook.y * 0.16);
@@ -96,7 +102,7 @@ void main(){
   // a face drawn as a photograph (uPhoto): small points, each in its own tone, until they fall
   vPh = uPhoto * (1. - e);
   // (as a photograph a dark point is small, lit by little light)
-  float size = mix(0.9 + aLum * 1.9 + aRand.y * 0.6, (0.9 + aLum * 2.4) * FINE, vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
+  float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, (0.9 + tone * 2.4) * FINE, vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
   float px = size * (1. + st.z * 0.7) * uPR * (9. / -mv.z), cover = 1.;
   float show = 1.;
   // a point on the back of the head shows only while its side of the head is turned to the camera, as it would on
@@ -105,13 +111,13 @@ void main(){
   // on the light ground, a dot of ink: as large as the photograph is dark there, until it falls; what fades there
   // shrinks away, in the same tone
   if (uInk > .5) {
-    float ink = mix(inkDot(aLum, SPACING * uScale, -mv.z) * sqrt(show) * (1. + st.z * .4), px * .7, e);
+    float ink = mix(inkDot(tone, SPACING * uScale, -mv.z) * sqrt(show) * (1. + st.z * .4), px * .7, e);
     px = inkSize(ink); cover = inkCover(ink);
     show = 1.;
   }
   gl_PointSize = vPx = min(px, 48. * uPR);
 
-  vLum = aLum;
+  vLum = tone;
   vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * mix(show, 1., e) * uVis * cover;
   // once the board around a landed point is built, the point sinks into it and stays as a faint spark
   vAlpha *= 1. - e * 0.7 * smoothstep(0.4, 1., buildK(aBoard.xz, 0.));
@@ -181,9 +187,9 @@ function order(v: Float32Array) {
   return out;
 }
 
-/** bytes per point in face.bin (int16 x, y, z, uint8 brightness, int8 the turn that hides the point, in degrees) and in
+/** bytes per point in face.bin (int16 x, y, z, uint8 brightness, int8 the turn that hides the point, in degrees, or 127: the shirt) and in
  *  face-back.bin (int16 x, y, z, brightness, int8 the direction the surface faces, and a 0): see scripts/face-from-photo.mjs */
-const FRONT = 8, BACK = 12;
+const FRONT = 8, BACK = 12, CLOTH = 127;
 
 export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, backUrl?: string): Promise<Hologram> {
   const [buf, backBuf] = await Promise.all([
@@ -208,7 +214,8 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
       lum[i] = qByte.getUint8(i * FRONT + 6) / 255;
       // half gone at that turn (the shader fades a point out as its direction nears a right angle to the view)
       const turn = qByte.getInt8(i * FRONT + 7);
-      if (turn) {
+      if (turn === CLOTH) lum[i] += 2; // (see toneOf)
+      else if (turn) {
         const a = ((84 - Math.max(8, Math.abs(turn))) * Math.PI) / 180;
         nrm[i * 3] = Math.sign(turn) * Math.sin(a); nrm[i * 3 + 2] = Math.cos(a);
       }

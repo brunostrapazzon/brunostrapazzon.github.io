@@ -8,10 +8,11 @@ import {
   ShaderMaterial, Vector2, Vector3,
 } from "three";
 import { TRAIL, stirGlsl } from "./trail";
-import { FINE, LENS, inkBlend, inkColors, inkDisc, inkGlsl, inkTone, lit } from "./hologram";
+import { FINE, LENS, inkBlend, inkColors, inkDisc, inkGlsl, inkTone, lit, toneGlsl } from "./hologram";
 
 const vert = /* glsl */ `
 ${stirGlsl}
+${toneGlsl}
 ${inkGlsl}
 uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uInk, uThin;
 // how far apart the points are, on the light ground: the face's where they come from and where they go, the name's
@@ -27,6 +28,7 @@ attribute float aLum, aDim;
 attribute vec3 aNrm;
 varying float vLum, vFly, vDim, vHot, vPh, vPx;
 void main() {
+  float tone = toneOf(aLum, uInk);
   vec3 b = aB;
   // the first uNFace points can be a face that turns on its own (the intro's, towards the mouse)
   if (uBLocal > 0.5 && float(gl_VertexID) < uNFace) b = uPivot + uFaceRot * (b - uPivot);
@@ -50,19 +52,19 @@ void main() {
   float letter = mix(1.0, 0.8, uBLocal * e);
   // a face drawn as a photograph (uPhoto): once in place, its points are small and take their own tone
   vPh = isFace * e;
-  float size = mix((1.1 + aLum * 1.3 + aRand.y * 0.6) * letter, (0.9 + aLum * 2.4) * FINE, vPh);
+  float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, (0.9 + tone * 2.4) * FINE, vPh);
   float px = size * (1.0 + fly * 0.7 + vHot * 0.7) * uPR * (9.0 / -mv.z), cover = 1.0;
   float seen = mix(1.0, aDim, e);
   if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, smoothstep(0.02, 0.22, dot(uFaceRot * aNrm, normalize(-mv.xyz))), e * uBLocal);
   // on the light ground the face and the name are the same dots of ink (see hologram.ts)
   if (uInk > 0.5) {
     bool face = float(gl_VertexID) < uNFace;
-    float ink = (face ? inkDot(aLum, mix(uSpan.x, uSpan.y, e), -mv.z) * sqrt(seen) : uSpan.z * 1.3 * uPx / max(-mv.z, 0.001)) * (1.0 + vHot * 0.4);
+    float ink = (face ? inkDot(tone, mix(uSpan.x, uSpan.y, e), -mv.z) * sqrt(seen) : uSpan.z * 1.3 * uPx / max(-mv.z, 0.001)) * (1.0 + vHot * 0.4);
     px = inkSize(ink); cover = inkCover(ink) * (face ? 1.0 : seen);
   }
   gl_PointSize = vPx = min(px, 48.0 * uPR);
   // (the name is bright on the dark ground, so on the light one it is dark)
-  vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : aLum;
+  vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : tone;
   vFly = fly;
   vDim = uInk > 0.5 ? cover : seen * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
 }`;
