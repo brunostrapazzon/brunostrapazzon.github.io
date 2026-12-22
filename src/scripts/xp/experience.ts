@@ -114,16 +114,51 @@ export async function start(root: HTMLElement) {
   let posCurve: CatmullRomCurve3, lookCurve: CatmullRomCurve3;
   let xpTop = 0, xpRange = 1, pathA = 0, pathB = 1, prinA = 0, prinB = 1, contactA = 0, contactB = 1, readA = 0, readB = 1;
   const top = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
+  // how far the hero's text runs past the screen (small screens): it scrolls first, then the opening starts
+  const heroEl = root.querySelector<HTMLElement>(".xp-hero"), heroIn = root.querySelector<HTMLElement>(".xp-hero-in");
+  const stage = root.querySelector<HTMLElement>(".xp-stage");
+  let spill = 0, start = 0;
+  function measureHero() {
+    if (!heroEl || !heroIn || !root.classList.contains("xp-live")) return;
+    const now = Math.max(0, heroIn.offsetHeight - heroEl.clientHeight);
+    if (now === spill) return;
+    spill = now;
+    root.style.setProperty("--spill", `${spill}px`);
+  }
+  let heroMoved = 0;
+  function moveHero() {
+    const to = MathUtils.clamp(scrollY - xpTop, 0, spill);
+    if (!heroIn || to === heroMoved) return;
+    heroMoved = to;
+    heroIn.style.transform = `translateY(${-to}px)`;
+    // the text stops at the header, which is see-through here
+    heroIn.style.clipPath = to ? `inset(${to - 8}px -100vw -100vh)` : "";
+  }
+  // the keyboard reaching a link below the fold: show it here, or the browser scrolls past the whole hero and hides it
+  // (only the keyboard: moving a half-seen button under a pressed pointer would lose the click)
+  heroEl?.addEventListener("focusin", (e) => {
+    const link = e.target as Element;
+    if (!spill || !link.matches(":focus-visible")) return;
+    if (stage?.scrollTop) stage.scrollTop = 0; // browsers without overflow: clip
+    const seen = scrollY <= xpTop + spill && link.getBoundingClientRect().bottom < innerHeight;
+    if (seen) return;
+    scrollTo({ top: xpTop + spill, behavior: "instant" });
+    moveHero();
+  });
   let laid = "";
   function layout() {
     const ih = innerHeight;
+    measureHero();
     xpTop = top(root);
     // called often, for sections that get their real height late: with nothing moved, the curves stay as they are
-    const now = [xpTop, root.offsetHeight, ih, camera.aspect, document.documentElement.scrollHeight, ...Object.values(sections).flatMap((el) => (el ? [top(el), el.offsetHeight] : []))].join();
+    const now = [xpTop, root.offsetHeight, spill, ih, camera.aspect, document.documentElement.scrollHeight, ...Object.values(sections).flatMap((el) => (el ? [top(el), el.offsetHeight] : []))].join();
     if (now === laid) return;
     laid = now;
-    xpRange = Math.max(1, root.offsetHeight - ih);
-    const s: Stop[] = xpKeys.map((k) => ({ y: xpTop + k.p * xpRange, pos: k.pos, look: k.look }));
+    moveHero();
+    // reduced motion cuts to the next view: not right where the text ends, or a scroll to read its end would hide it
+    start = xpTop + spill + (reduce && spill ? ih * 0.4 : 0);
+    xpRange = Math.max(1, root.offsetHeight - ih - spill);
+    const s: Stop[] = xpKeys.map((k) => ({ y: start + k.p * xpRange, pos: k.pos, look: k.look }));
     const add = (y: number, pos: Vector3, look: Vector3) => s.push({ y, pos, look });
     const { projects, principles, path, about, contact } = sections;
     // the sections that are read: one still, high view of the whole board (the overview's, framed for the
@@ -321,7 +356,7 @@ export async function start(root: HTMLElement) {
   // reduced motion: nothing moves by itself, so the scene draws only for a few seconds after the visitor does
   // something (the camera and the highlights still ease into place) and then stops using the GPU
   if (reduce) for (const ev of ["scroll", "pointermove", "pointerdown", "keydown", "focusin", "resize"]) addEventListener(ev, () => { wakeUntil = performance.now() + 3000; }, { passive: true });
-  const heroEl = root.querySelector(".xp-hero"), hintEl = root.querySelector(".xp-hint");
+  const hintEl = root.querySelector(".xp-hint");
   const t0 = last;
   const look2 = new Vector2();
   function frame(now: number) {
@@ -345,7 +380,8 @@ export async function start(root: HTMLElement) {
     y += (targetY - y) * (reduce ? 1 : 1 - Math.exp(-dt * 5));
     look.lerp(lookTo, 1 - Math.exp(-dt * 3));
 
-    const xp = MathUtils.clamp((y - xpTop) / xpRange, 0, 1);
+    const xp = MathUtils.clamp((y - start) / xpRange, 0, 1);
+    moveHero();
     cameraAt(y);
     // the district of the project pointed at in the list: a low view from the south, a little to the side
     const ld = listSlug ? bySlug.get(listSlug) : undefined;
@@ -493,7 +529,9 @@ export async function start(root: HTMLElement) {
   // the opening grows tall once it is live; anyone already further down keeps their place
   const before = root.offsetHeight, wasY = scrollY;
   root.classList.add("xp-live");
-  if (wasY > 40) scrollTo(0, wasY + root.offsetHeight - before);
+  measureHero();
+  // (someone still reading a hero taller than the screen stays in it)
+  if (wasY > Math.max(40, spill)) scrollTo({ top: wasY + root.offsetHeight - before, behavior: "instant" });
   document.documentElement.classList.add("story-live");
   resize();
   y = targetY = scrollY;

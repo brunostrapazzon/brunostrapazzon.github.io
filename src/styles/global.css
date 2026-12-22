@@ -482,6 +482,7 @@ html[data-motion="reduce"]::view-transition-group(*), html[data-motion="reduce"]
 
 @media print {
   .xp-skip { display: none !important; }
+  .xp-hero-in { transform: none !important; clip-path: none !important; }
   .site-header, .row-go, .copy, .contact-actions, .site-footer, .skip { display: none !important; }
   body { background: #fff; color: #000; }
   .contact { background: #fff; color: #000; }
@@ -570,8 +571,11 @@ html[data-motion="reduce"].anim .sec-title:not(.in) .ch, html[data-motion="reduc
 html.on-xp .site-header { background: transparent; border-bottom-color: transparent; backdrop-filter: none; color: var(--ink); }
 .xp { position: relative; height: 100svh; margin-top: calc(-1 * var(--header-h)); background: var(--scene); color: var(--ink); }
 /* about four screens of opening: long enough for the face, the board and the project districts, short enough that the projects come quickly */
-.xp.xp-live:not(.xp-short) { height: 420vh; }
+.xp.xp-live { height: calc(100svh + var(--spill, 0px)); }
+.xp.xp-live:not(.xp-short) { height: calc(420vh + var(--spill, 0px)); }
+/* clip, not hidden: the keyboard reaching a link below the fold scrolls the page, never the stage inside it */
 .xp-stage { position: sticky; top: 0; height: 100svh; overflow: hidden; }
+@supports (overflow: clip) { .xp-stage { overflow: clip; } }
 .xp-gl { position: fixed; z-index: 0; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 1.2s var(--ease); }
 .xp-live .xp-gl { opacity: 1; }
 .xp-ui { position: absolute; inset: 0; z-index: 1; }
@@ -591,7 +595,16 @@ html.on-xp .site-header { background: transparent; border-bottom-color: transpar
 /* the short opening (reduced motion) is one screen: the link is only for the keyboard there */
 .xp-skip:focus-visible { opacity: 1 !important; visibility: visible !important; }
 .xp:not(.xp-live) .xp-skip:not(:focus-visible), .xp-short .xp-skip:not(:focus-visible) { left: -9999px; right: auto; }
-.xp-hero { left: var(--edge); right: var(--edge); bottom: clamp(24px, 6vh, 64px); max-width: 42rem; display: flex; flex-direction: column; gap: 16px; }
+/* the hero sits at the bottom of the space under the header. Taller than that space (small screens), it starts under the
+   header and runs past the fold: the opening gets that much taller (--spill) and the text scrolls first (experience.ts) */
+.xp-hero { --hero-t: calc(var(--header-h) + 8px); --hero-b: clamp(24px, 6vh, 64px); left: var(--edge); right: var(--edge); top: var(--hero-t); bottom: var(--hero-b); max-width: 42rem; display: flex; flex-direction: column; }
+.xp-hero-fit { position: relative; margin-top: auto; }
+.xp-hero-in { display: flex; flex-direction: column; gap: 16px; }
+/* without the live 3D the opening is plain page flow, as tall as its text */
+.xp:not(.xp-live) { height: auto; }
+.xp:not(.xp-live) .xp-stage { position: relative; height: auto; }
+.xp:not(.xp-live) .xp-ui { position: relative; min-height: 100svh; display: flex; flex-direction: column; }
+.xp:not(.xp-live) .xp-hero { position: relative; inset: auto; flex: 1 0 auto; margin: var(--hero-t) var(--edge) var(--hero-b); }
 .xp-hero .hero-meta { margin-bottom: 4px; }
 .xp-name { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(3rem, 0.8rem + 6.6vw, 8rem); line-height: 0.86; font-stretch: 118%; letter-spacing: -0.035em; text-wrap: balance; }
 .xp-name span { display: block; }
@@ -619,13 +632,15 @@ html.on-xp .site-header { background: transparent; border-bottom-color: transpar
 .xp:not(.xp-live) .xp-panel { display: none; }
 .xp:not(.xp-live) .xp-phase:not(.xp-hero) { display: none; }
 @media (max-width: 719px) {
-  .xp-hero { gap: 12px; }
-  .xp-hero::before { content: ""; position: absolute; inset: -40% calc(-1 * var(--gutter)) -10%; z-index: -1; background: linear-gradient(to top, var(--scene) 55%, transparent); }
+  .xp-hero-in { gap: 12px; }
+  .xp-hero-fit::before { content: ""; position: absolute; inset: -40% calc(-1 * var(--gutter)) -10%; z-index: -1; background: linear-gradient(to top, var(--scene) 55%, transparent); }
   .xp-lede { font-size: var(--t-s); }
   .xp-hero .hero-actions .btn { width: 100%; }
   .xp-hint { display: none; }
 }
-@media (max-height: 800px) and (min-width: 720px) { .xp-name { font-size: clamp(2.75rem, 10vh, 6rem); } .xp-hero { gap: 12px; } }
+@media (max-height: 800px) and (min-width: 720px) { .xp-name { font-size: clamp(2.75rem, 10vh, 6rem); } .xp-hero-in { gap: 12px; } }
+/* a common phone with the browser's bars showing: a little tighter, so the text still fits in one screen */
+@media (max-height: 760px) and (max-width: 719px) { .xp-hero { --hero-b: 20px; } .xp-hero-in { gap: 8px; } .xp-hero .hero-meta { gap: 6px 8px; } }
 
 /* ---------- apps: dock and windows ---------- */
 .dock { position: fixed; right: var(--edge); bottom: 20px; z-index: 45; display: flex; flex-direction: row; gap: 6px; transition: transform 0.45s var(--ease), opacity 0.3s; padding: 8px; border-radius: 18px; background: color-mix(in srgb, var(--surface) 82%, transparent); border: 1px solid var(--line); backdrop-filter: blur(14px); box-shadow: var(--shadow); }
@@ -753,11 +768,11 @@ html.intro .xp-stage::after { background: linear-gradient(to top, color-mix(in s
 .xp-caption::before { content: ""; position: absolute; inset: -45% -12%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--scene) 82%, transparent), transparent); }
 
 /* the hologram as a still image until the 3D starts, then it fades while the live points assemble */
-.xp-poster { position: absolute; left: 67%; top: 50%; height: 97vh; width: auto; max-width: none; aspect-ratio: 420 / 450; translate: -50% -50%; mask-image: radial-gradient(closest-side, #000 72%, transparent); -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); opacity: 0; transition: opacity 0.8s var(--ease); pointer-events: none; }
+.xp-poster { position: absolute; left: 67%; top: 50svh; height: 97vh; width: auto; max-width: none; aspect-ratio: 420 / 450; translate: -50% -50%; mask-image: radial-gradient(closest-side, #000 72%, transparent); -webkit-mask-image: radial-gradient(closest-side, #000 72%, transparent); opacity: 0; transition: opacity 0.8s var(--ease); pointer-events: none; }
 .xp-poster.on { opacity: 0.85; }
 .xp-live .xp-poster, .xp-live .xp-poster.on { opacity: 0; transition-duration: 2.2s; }
-@media (max-aspect-ratio: 11/10) { .xp-poster { left: 50%; top: 40%; height: 80vh; } }
-@media (max-aspect-ratio: 4/5) { .xp-poster { top: 30%; height: 62vh; } }
+@media (max-aspect-ratio: 11/10) { .xp-poster { left: 50%; top: 40svh; height: 80vh; } }
+@media (max-aspect-ratio: 4/5) { .xp-poster { top: 30svh; height: 62vh; } }
 
 /* ---------- project page: the district on the board ---------- */
 .p-app { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 18px; }
@@ -907,7 +922,7 @@ html.list-focus[data-theme="dark"] main:has(> .xp) > section[data-story="project
 /* ---------- the intro: only the face and the name, until the first scroll ---------- */
 .xp-intro { display: none; }
 html.intro { overflow: hidden; scrollbar-gutter: stable; background: var(--scene); }
-html.intro .xp-intro { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+html.intro .xp-intro { display: block; position: absolute; inset: 0 0 auto; height: 100svh; z-index: 2; pointer-events: none; }
 .xp-intro { --in-top: 69%; --in-size: clamp(3rem, 9.4vw, 11.5rem); --in-lines: 1; }
 .xp-intro-name {
   position: absolute; left: var(--gutter); right: var(--gutter); top: var(--in-top); margin: 0;

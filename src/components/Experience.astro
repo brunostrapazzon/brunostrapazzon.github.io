@@ -25,7 +25,7 @@ const s = lang === "pt"
         <p class="xp-intro-role">{t.role}</p>
         <p class="xp-intro-hint">{s.hint}</p>
       </div>
-      <div class="xp-phase xp-hero" data-range="0,0.11">
+      <div class="xp-phase xp-hero" data-range="0,0.11"><div class="xp-hero-fit"><div class="xp-hero-in">
         <div class="hero-meta">
           <span class="pill">{t.available}</span>
           <span class="pill">{t.role}</span>
@@ -39,7 +39,7 @@ const s = lang === "pt"
           <a class="btn btn-ghost" href={t.cvHref} type="application/pdf"><Icon name="download" />{t.ctaCv}</a>
         </div>
         <p class="hero-also">{t.also[0]} <a class="link" href={contact.linkedin} rel="noopener">LinkedIn</a> {t.also[1]} <a class="link" href={contact.github} rel="noopener">GitHub</a>.</p>
-      </div>
+      </div></div></div>
       <p class="xp-phase xp-hint" data-range="0,0.07" aria-hidden="true">{s.hint}</p>
       <p class="xp-phase xp-caption" data-range="0.36,0.49">{s.caption}</p>
       {boardProjects.map((p) => (
