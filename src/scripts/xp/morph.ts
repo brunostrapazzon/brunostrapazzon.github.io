@@ -8,7 +8,9 @@ import {
   ShaderMaterial, Vector2, Vector3,
 } from "three";
 import { TRAIL, stirGlsl } from "./trail";
-import { FINE, LENS, SHADE, inkBlend, inkColors, inkDisc, inkGlsl, inkTone, lit, seenGlsl, sizeGlsl, toneGlsl, turnGlsl } from "./hologram";
+import {
+  FINE, LENS, SHADE, inkBlend, inkColors, inkDisc, inkGlsl, inkTone, lit, seenGlsl, sizeGlsl, toneGlsl, turnGlsl, wholeGlsl,
+} from "./hologram";
 
 const vert = /* glsl */ `
 ${stirGlsl}
@@ -17,7 +19,8 @@ ${sizeGlsl}
 ${turnGlsl}
 ${seenGlsl}
 ${inkGlsl}
-uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uInk, uThin, uFlying;
+${wholeGlsl}
+uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uInk, uThin, uFlying, uFormed;
 // how far apart the points are, on the light ground: the face's where they come from and where they go, the name's
 uniform vec3 uSpan;
 uniform mat4 uCam;
@@ -54,9 +57,10 @@ void main() {
   gl_Position = projectionMatrix * mv;
   float fly = sin(d * 3.14159);
   // letters on screen are drawn with slightly bigger points, so the words read clearly
-  float letter = mix(1.0, 0.8, uBLocal * e);
+  // (uFormed: 1 when they leave from a face and a name already in place, which change only as each point sets off)
+  float letter = mix(1.0, 0.8, max(uBLocal * e, uFormed * (1.0 - e)));
   // a face drawn as a photograph (uPhoto): once in place, its points are small and take their own tone
-  vPh = isFace * e;
+  vPh = isFace * mix(e, 1.0 - fly, uFormed);
   float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, photoSize(tone, aLum), vPh);
   // (the name's points keep to the size of its letters: apart they would fade, crowded they would glare)
   float reach = float(gl_VertexID) < uNFace ? mix(uPR * 9.0 * uFlying, photoReach(uPx, min(1.0, mix(uSpan.x, uSpan.y, e) * 70.8)), vPh) : uSpan.z * uPx * 0.947;
@@ -68,12 +72,12 @@ void main() {
     bool face = float(gl_VertexID) < uNFace;
     float ink = (face ? inkDot(tone, mix(uSpan.x, uSpan.y, e), -mv.z) * sqrt(seen) : uSpan.z * 1.7 * uPx / max(-mv.z, 0.001)) * (1.0 + vHot * 0.4);
     px = inkSize(ink); cover = inkCover(ink) * (face ? 1.0 : seen);
-  }
+  } else px = wholeSize(px, cover);
   gl_PointSize = vPx = min(px, 48.0 * uPR);
   // (the name is bright on the dark ground, so on the light one it is dark)
   vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : tone;
   vFly = fly;
-  vDim = uInk > 0.5 ? cover : seen * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
+  vDim = uInk > 0.5 ? cover : cover * seen * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
 }`;
 const frag = /* glsl */ `
 uniform vec3 uColA, uColB, uColC;
@@ -117,7 +121,7 @@ export function buildMorph(start: Float32Array, lum: Float32Array, pr: number, n
     uE: { value: 1 }, uSwirl: { value: 1 }, uBLocal: { value: 0 }, uPR: { value: pr }, uTime: { value: 0 }, uAlpha: { value: 1 },
     uCam: { value: new Matrix4() }, uShift: { value: new Vector2() },
     uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") }, uColC: { value: new Color(SHADE) },
-    uInk: { value: 0 }, ...inkColors(), uSpan: { value: new Vector3() }, uThin: { value: 1 }, uFlying: { value: 1 },
+    uInk: { value: 0 }, ...inkColors(), uSpan: { value: new Vector3() }, uThin: { value: 1 }, uFlying: { value: 1 }, uFormed: { value: 0 },
     // reacting to the mouse (off by default), and a face among the points that turns (none by default)
     uStir: { value: 0 }, uNFace: { value: 0 }, uTurn: { value: new Vector2() }, uModel: { value: new Vector2(0, 1) }, uPivot: { value: new Vector3() },
     uPhoto: { value: 0 }, uGain: { value: 1 }, uLevel: { value: 1 },

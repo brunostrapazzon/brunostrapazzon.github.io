@@ -531,7 +531,8 @@ if (SHELL) {
   // seen from where the head turns to, folds and edges crowd their points into bright lines: there too each needs room
   const VIEWS = [-14, -8, 8, 14].map((a) => ({ c: Math.cos((a * Math.PI) / 180), s: Math.sin((a * Math.PI) / 180), cells: new Map() })), ROOM = GRID * 0.62;
   const crowded = (x, y, z, nx, nz) => {
-    const spots = VIEWS.filter((v) => nz * v.c - nx * v.s > 0.05).map((v) => ({ v, u: x * v.c + z * v.s }));
+    // (only where that side of the head is in sight: nearly edge on, a point would push all the others far away)
+    const spots = VIEWS.filter((v) => (Math.abs(nx) < 0.2 || nx * v.s < 0) && nz * v.c - nx * v.s > 0.15).map((v) => ({ v, u: x * v.c + z * v.s }));
     const cellOf = (u, w) => Math.floor(u / ROOM) * 65536 + Math.floor(w / ROOM);
     for (const { v, u } of spots) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++)
       for (const q of v.cells.get(cellOf(u + i * ROOM, y + j * ROOM)) ?? []) if ((q[0] - u) ** 2 + (q[1] - y) ** 2 < ROOM * ROOM) return true;
@@ -545,6 +546,7 @@ if (SHELL) {
     const v = VIEWS[i]; if (nz * v.c - nx * v.s < 0.05) continue;
     const [k, d] = spotOf(v, x, y, z); if (d > (front[i].get(k) ?? -Infinity)) front[i].set(k, d);
   }
+  for (const p of pts) if (p[1] < CHIN + 10) for (const i of [0, 3]) { const [k, d] = spotOf(VIEWS[i], p[0], p[1], p[2]); if (d > (front[i].get(k) ?? -Infinity)) front[i].set(k, d); }
   // (a steep surface, as the cheek's side is, runs far back within one cell: that is not something in front of it)
   const covered = (x, y, z, nx, nz) => {
     const i = wayOf(nx), v = VIEWS[i], [k, d] = spotOf(v, x, y, z), n = Math.max(0.05, nz * v.c - nx * v.s);

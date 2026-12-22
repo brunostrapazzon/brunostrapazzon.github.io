@@ -189,11 +189,15 @@ export function buildIntro(o: {
         tBegin = time;
         relayout = false;   // laid out just now
       }
-      if (relayout && (state === "forming" || state === "ready")) form(time, camera, 0.6);
+      if (relayout && (state === "forming" || state === "ready")) {
+        m.uniforms.uFormed.value = state === "ready" ? 1 : 0;
+        form(time, camera, 0.6);
+      }
       relayout = false;
       if (state === "forming" && m.progress(time) >= 0.97) { state = "ready"; html.classList.add("intro-formed"); }
       if (state === "ready" && wanted) {
         camera.updateMatrixWorld();
+        m.uniforms.uFormed.value = 1;
         m.to(landing(), time, camera.matrixWorld, 1.9);
         // a low arc: the cloud drifts across to the right instead of bursting upwards
         m.uniforms.uSwirl.value = 0.35;

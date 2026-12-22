@@ -36,6 +36,10 @@ ${hot}
 float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 ? tone : max(tone, .45)) * 1.95) * FINE; }
 // (they keep to the size the face has on the screen: apart they would fade, crowded they would glare)
 float photoReach(float px, float k) { return px * .00953 * k; }`;
+/** wholeSize(px, cover): a point smaller than about a pixel would blink as it drifts between them: it is drawn that large,
+ *  and as much fainter */
+export const wholeGlsl = /* glsl */ `
+float wholeSize(float px, inout float cover) { float d = max(px, 1.6), k = px / d; cover *= k * k; return d; }`;
 /** headTurn(y, look): the head turns on its neck towards the mouse, and the shoulders all but stay where they are.
  *  y: how high in the face's model, look: how far it turns, sideways and up or down, in radians */
 export const turnGlsl = /* glsl */ `
@@ -84,6 +88,7 @@ ${sizeGlsl}
 ${turnGlsl}
 ${seenGlsl}
 ${inkGlsl}
+${wholeGlsl}
 float flight(vec3 b) { return 0.22 + 0.13 * clamp(max(abs(b.x), abs(b.z)) / 84., 0., 1.); }
 uniform float uTime, uIntro, uFall, uPR, uScale, uVis, uStir, uPhoto, uInk;
 uniform vec2 uLook;
@@ -141,7 +146,7 @@ void main(){
     float ink = mix(inkDot(tone, SPACING * uScale, -mv.z) * sqrt(show) * (1. + st.z * .4), px * .7, e);
     px = inkSize(ink); cover = inkCover(ink);
     show = 1.;
-  }
+  } else px = wholeSize(px, cover);
   gl_PointSize = vPx = min(px, 48. * uPR);
 
   vLum = tone;
