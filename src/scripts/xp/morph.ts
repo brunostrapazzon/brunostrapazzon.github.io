@@ -8,12 +8,14 @@ import {
   ShaderMaterial, Vector2, Vector3,
 } from "three";
 import { TRAIL, stirGlsl } from "./trail";
-import { FINE, LENS, SHADE, inkBlend, inkColors, inkDisc, inkGlsl, inkTone, lit, toneGlsl, turnGlsl } from "./hologram";
+import { FINE, LENS, SHADE, inkBlend, inkColors, inkDisc, inkGlsl, inkTone, lit, seenGlsl, sizeGlsl, toneGlsl, turnGlsl } from "./hologram";
 
 const vert = /* glsl */ `
 ${stirGlsl}
 ${toneGlsl}
+${sizeGlsl}
 ${turnGlsl}
+${seenGlsl}
 ${inkGlsl}
 uniform float uE, uBLocal, uPR, uTime, uSwirl, uStir, uNFace, uPhoto, uInk, uThin;
 // how far apart the points are, on the light ground: the face's where they come from and where they go, the name's
@@ -55,14 +57,14 @@ void main() {
   float letter = mix(1.0, 0.8, uBLocal * e);
   // a face drawn as a photograph (uPhoto): once in place, its points are small and take their own tone
   vPh = isFace * e;
-  float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, (1.25 + tone * 1.95) * FINE, vPh);
+  float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, photoSize(tone, aLum), vPh);
   float px = size * (1.0 + fly * 0.7 + vHot * 0.7) * uPR * (9.0 / -mv.z), cover = 1.0;
   float seen = mix(1.0, aDim, e);
-  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, smoothstep(0.02, 0.22, dot(turn * aNrm, normalize(-mv.xyz))), e * uBLocal);
+  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, seenAt(aNrm, dot(turn * aNrm, normalize(-mv.xyz))), e * uBLocal);
   // on the light ground the face and the name are the same dots of ink (see hologram.ts)
   if (uInk > 0.5) {
     bool face = float(gl_VertexID) < uNFace;
-    float ink = (face ? inkDot(tone, mix(uSpan.x, uSpan.y, e), -mv.z) * sqrt(seen) : uSpan.z * 1.3 * uPx / max(-mv.z, 0.001)) * (1.0 + vHot * 0.4);
+    float ink = (face ? inkDot(tone, mix(uSpan.x, uSpan.y, e), -mv.z) * sqrt(seen) : uSpan.z * 1.7 * uPx / max(-mv.z, 0.001)) * (1.0 + vHot * 0.4);
     px = inkSize(ink); cover = inkCover(ink) * (face ? 1.0 : seen);
   }
   gl_PointSize = vPx = min(px, 48.0 * uPR);
@@ -85,7 +87,7 @@ void main() {
   if (uInk > 0.5) { gl_FragColor = vec4(inkTone(vLum), inkDisc(r, vPx) * min(1.0, uAlpha * vDim)); return; }
   vec3 c = mix(mix(uColA, uColC, vPh), uColB, max(smoothstep(0.15, 0.9, vLum + vHot * 0.5), vCloth * vPh));
   // as a photograph, shade follows the tone all the way down: dark hair, brows and eyes stay dark
-  c *= mix(0.7 + vLum * 0.5 + vFly * 0.9 + vHot * 0.9, lit(vLum) + vHot * 0.6, vPh);
+  c *= mix(0.7 + vLum * 0.5 + vFly * 0.9 + vHot * 0.9, lit(vLum) + vHot * 0.6 * hotOf(vLum), vPh);
   gl_FragColor = vec4(c * m * uAlpha * vDim * mix(uLevel, uGain, vPh), 1.0);
 }`;
 

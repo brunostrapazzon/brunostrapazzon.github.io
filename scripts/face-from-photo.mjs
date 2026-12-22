@@ -399,7 +399,7 @@ for (let row = 0; TOP + (row - JITTER / 2) * SY < END; row++) {
     const away = (Math.atan2(-gx, 1) * 180) / Math.PI, turn = cloth[k] || y < FY - FRY * 0.1 || Math.abs(away) < 62 ? 0 : Math.sign(away) * Math.max(8, 86 - Math.abs(away));
     // (at the jaw's outline the depth falls away to the wall's: those points would hang beside the face as it turns)
     const z = y > FY && y < CHIN - 40 && D[k] < RIM ? Math.max(smooth(x, y), smooth(xi, yi) - 26) : smooth(x, y);
-    pts.push([JITTER ? xf : x, JITTER ? yf : y, z, cloth[k] ? shade : lum * (1 - 0.4 * under), cloth[k], turn]);
+    pts.push([JITTER ? xf : x, JITTER ? yf : y, z, cloth[k] ? shade : lum * (1 - 0.3 * under), cloth[k], turn]);
   }
 }
 if (!pts.length) { console.error("no points: check --crop, --chin and the mask"); process.exit(1); }
@@ -421,7 +421,10 @@ if (SHELL) {
   const P = V.map((p) => {
     const X = p[0] - mx, Zz = p[2] - mz;
     const x = X * c + Zz * sn, z = -X * sn + Zz * c;
-    return [fromJaw(cx + sx * x, cy - sy * p[1]), cy - sy * p[1], dMean + 0.75 * (z * sx + off - dMean)];
+    const px = fromJaw(cx + sx * x, cy - sy * p[1]), y = cy - sy * p[1], d = dMean + 0.75 * (z * sx + off - dMean);
+    // (the scan's hair is pressed flat behind the ears: there the head is filled out a little, rounded down to the nape)
+    const full = 0.1 * FRX * ss(FRX * 0.3, FRX * 1.1, dMean - d) * Math.exp(-(((y - FY - FRY * 0.1) / (FRY * 0.6)) ** 2));
+    return [px + Math.sign(px - FX) * full, y, d];
   });
   const cross = ([i, j, k]) => {
     const A = P[i], B = P[j], C = P[k], u = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], v = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
@@ -519,7 +522,7 @@ if (SHELL) {
     // (beside the face, the ear and the hair behind it run together into one soft shade: told apart, the ear would be a
     // bright slit between two dark strips)
     const ear = 0.8 * ss(FY - FRY * 0.35, FY - FRY * 0.05, y);
-    const p = [x, y, z, Math.min(0.42, lum) * (1 - ear) + 0.27 * ear, nx, -ny, nz];
+    const p = [x, y, z, Math.min(0.42, lum) * (1 - ear) + 0.36 * ear, nx, -ny, nz];
     place(p);
     // (the direction in the hologram's axes: y up, z towards the viewer; the depth is already eased in P)
     back.push(p);
