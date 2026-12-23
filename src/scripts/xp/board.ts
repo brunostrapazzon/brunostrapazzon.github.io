@@ -20,7 +20,7 @@ import { slots } from "../../data/slots";
 import { lightOf, themeTree } from "./theme";
 import { buildParts } from "./parts";
 import { buildSilk } from "./silk";
-import { FAR_LINE, LINE, outlined } from "./outline";
+import { FAR_LINE, HORIZON_LINE, LINE, outlined } from "./outline";
 import { BUILD, makeBuildable } from "./build";
 import { matsFor, type Models } from "./models";
 
@@ -416,6 +416,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       bodyTop.color.set(light ? "#5d6985" : "#273259");
       LINE.color.set(light ? "#2c3652" : "#4c63bd");
       FAR_LINE.color.set(light ? "#0b1230" : "#4c63bd");
+      HORIZON_LINE.color.set(light ? "#8791b0" : "#232f66");
       for (const o of objs) o.children[2].visible = !light;
       vacantMat.color.set(light ? "#2f50e8" : "#a9c4ff");
       // (what is lit is drawn again in the new theme's way)

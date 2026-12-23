@@ -8,7 +8,7 @@ import {
   MeshBasicMaterial, MeshToonMaterial, Quaternion, RingGeometry, SRGBColorSpace, Vector3, type Material, type Texture,
 } from "three";
 import { matsFor, type Models } from "./models";
-import { FAR_LINE, outlined } from "./outline";
+import { FAR_LINE, HORIZON_LINE, outlined } from "./outline";
 import { BOARD, CAP, CHOKES, CHOKE_STEP, COOLER, DIMMS, HOLES, PARTS, SATA, SMD, type Rect, type Row } from "./plan";
 
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): Texture {
@@ -263,7 +263,7 @@ export function buildParts(o: {
     m.receiveShadow = true;
     m.userData.keepTheme = slate.has(name);
     group.add(m);
-    if (drawn.has(name)) group.add(outlined(m, tall.get(name), tall.has(name) ? { mat: FAR_LINE } : {}));
+    if (drawn.has(name)) group.add(outlined(m, tall.get(name), name === "shroud" ? { mat: HORIZON_LINE } : tall.has(name) ? { mat: FAR_LINE } : {}));
   }
   return group;
 }

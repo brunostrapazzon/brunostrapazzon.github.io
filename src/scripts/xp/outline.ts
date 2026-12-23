@@ -1,10 +1,12 @@
 // The drawn line round the board's buildings and parts, as the projects' own objects have one: each shape once more,
-// a little larger all round, inside out. Two materials for all of them, so the theme sets their colour in one place.
+// a little larger all round, inside out. Three materials for all of them, so the theme sets their colour in one place.
 import { BackSide, BufferGeometry, InstancedMesh, MeshBasicMaterial, Object3D, Vector3 } from "three";
 
 export const LINE = new MeshBasicMaterial({ side: BackSide });
 /** the tall hardware at the board's edges, seen from the streets through the haze: its line starts darker */
 export const FAR_LINE = new MeshBasicMaterial({ side: BackSide });
+/** and the ports' cover, the furthest of all: a thin line on the horizon, the same through any haze */
+export const HORIZON_LINE = new MeshBasicMaterial({ side: BackSide, fog: false });
 const tmp = new Object3D();
 
 /** The outline of an instanced mesh, `by` wide in the board's units, standing on the same ground as the shape. A shape

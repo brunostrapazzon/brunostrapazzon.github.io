@@ -122,7 +122,7 @@ export async function start(root: HTMLElement) {
   const panelKeys: number[] = [];
   const near = (xp: number, key: number) => 1 - MathUtils.smoothstep(Math.abs(xp - key), 0.02 * close, 0.05 * close);
   // On wide screens the second project is seen from the far side of its lot: the camera turns off the avenue
-  // before it, goes round it by the side streets, and meets the avenue again at the next one. (Tall screens are too
+  // before it, goes round it by the side streets with the project in view all the way, and meets the avenue again at the next one. (Tall screens are too
   // narrow for the turns and stay on the avenue.) It needs the next project across the avenue, one block further on.
   const second = tour[1], third = tour[2];
   const round = second && third && tour[0].z - second.z >= 16 && second.z - third.z === 16 && second.x * third.x < 0 ? second : null;
@@ -138,7 +138,7 @@ export async function start(root: HTMLElement) {
     // two views, nearly the same: the camera all but rests at each district for a moment (it still creeps forwards:
     // between two equal ones the curve would swing back)
     const tall = [0.3, -0.3].map((e): View => ({ x: 0, z: z + step + e + STAND + 5, look: [lx * 1.6, ly - 3.6, d.z] }));
-    const wide = d === round ? [facing(s * 13.1, z + 9.6, s * -40, 2.6), facing(s * 13.6, z + 9.3, s * -43, 2.6)]
+    const wide = d === round ? [facing(s * 17.4, z + 4.9, s * -71, 2.5), facing(s * 17.4, z + 4.3, s * -74, 2.5)]
       : round && d === third ? [facing(s * -1.2, z + 8, s * 37, 2.4), facing(s * -0.5, z + 7.6, s * 36, 2.4)]
       : [0.3, -0.3].map((e): View => ({ x: 0, z: z + step + e + STAND, look: [lx, ly, d.z] }));
     return { d, p, s, wide, tall };
@@ -151,8 +151,11 @@ export async function start(root: HTMLElement) {
     if (!next || next.d.z >= d.z) return;
     // and between two stops, where it passes: each `f` of the way there
     const t = next.s;
-    const ways: [number, View][] = next.d === round ? [[0.42, facing(0, next.d.z + 13, t * -6, 2)], [0.63, facing(t * 4.8, next.d.z + 8.6, t * -20, 2)]]
-      : d === round ? [[0.32, facing(s * 16, d.z - 2.4, s * -62, 2)], [0.6, facing(s * 10.6, d.z - 7.8, s * -58, 2)]]
+    const ways: [number, View][] = next.d === round ? [
+      [0.19, facing(0, next.d.z + 17.4, t * -2, 2)], [0.38, facing(t * 2, next.d.z + 10.6, t * 5, 2.1)],
+      [0.7, facing(t * 11.8, next.d.z + 9.1, t * -24, 1.8)], [0.92, facing(t * 15.8, next.d.z + 8, t * -51, 2)],
+    ]
+      : d === round ? [[0.4, facing(s * 14.6, d.z - 6.4, s * -66, 2)], [0.6, facing(s * 10.6, d.z - 7.8, s * -58, 2)]]
       : [[0.5, facing(0, (wide[1].z + next.wide[0].z) / 2, s * 4, 2)]];
     for (const [f, view] of ways) {
       const a = tall[1], b = next.tall[0], mix = (k: 0 | 1 | 2) => MathUtils.lerp(a.look[k], b.look[k], f);
@@ -162,8 +165,9 @@ export async function start(root: HTMLElement) {
   // the opening ends high over the avenue: the camera lifts off, backwards, until every district and the processor
   // are in view, with the front of the board left clear under the closing words
   const above = { p: 1, pos: V(0, 0, 0), look: V(0, 0, 0) };
-  // (leaving with a last look at the project it stopped at)
-  xpKeys.push({ p: 0.91, pos: V(0, B + 26, 16), look: V((tour[n - 1]?.x ?? 0) * 0.4, B, -18) }, above);
+  // (it climbs fast and leaves with a last look at the project it stopped at)
+  const end = tour[n - 1];
+  xpKeys.push({ p: 0.91, pos: V((end?.x ?? 0) * 0.4, B + 33, 18), look: V((end?.x ?? 0) * 0.8, B, (end?.z ?? -16) - 2) }, above);
 
   // ---------- the stops after the opening, anchored to the sections ----------
   const story = (name: string) => document.querySelector<HTMLElement>(`[data-story="${name}"]`);
