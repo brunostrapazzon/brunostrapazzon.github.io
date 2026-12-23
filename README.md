@@ -13,7 +13,7 @@ então o site se lê completo sem WebGL, com leitor de tela ou com movimento red
    onde o mouse passa acendem e giram de leve em volta dele. A página espera ali até a primeira rolagem (ou tecla); então os
    pontos saem do rosto grande e do nome e voam até o lugar do holograma, à direita, e a abertura aparece.
    Não há introdução com movimento reduzido, ao voltar pelo navegador ou ao abrir um link para uma seção.
-2. **Abertura.** O rosto em holograma, feito de cerca de 28 mil pontos, acompanha o ponteiro.
+2. **Abertura.** O rosto em holograma, feito de cerca de 31 mil pontos, acompanha o ponteiro.
    No tema claro ele e o nome são impressos como retícula, em tons de cinza: pontos do mesmo tipo, maiores e mais escuros onde a foto é escura.
    Na rolagem, os pontos caem como chuva e a placa-mãe nasce deles: antes não há nada, e cada parte se forma
    onde os pontos pousam, primeiro como pontinhos azuis, depois sólida, subindo da placa. Os primeiros pontos
@@ -76,10 +76,10 @@ o quanto a mandíbula do holograma é mais larga que a da foto, tem de ser o mes
 ```sh
 blender -b --factory-startup --python scripts/blender/head.py -- escaneamento.obj mascara.png cabeca.blend
 blender -b cabeca.blend --python scripts/blender/export-head.py -- cabeca.obj
-node scripts/face-from-photo.mjs foto.jpg --mask mascara.png --scan cabeca.obj --shell cabeca.obj --align cx,cy,sx,sy --center x,z --grid 4.8 --jitter 0.9 --shirt 1 --collar linha --detail 2 --hair 0.09
+node scripts/face-from-photo.mjs foto.jpg --mask mascara.png --scan cabeca.obj --shell cabeca.obj --align cx,cy,sx,sy --center x,z --grid 4.8 --jitter 0.9 --shirt 1.4 --collar linha --detail 2 --hair 0.09
 ```
 
-`--collar` termina o busto em linha reta logo abaixo da gola, `--shirt` diz quantos dos seus pontos a camisa guarda (com `--jitter`),
+`--collar` termina o busto em linha reta logo abaixo da gola, `--shirt` diz quantos dos seus pontos a camisa guarda (acima de 1, quantas vezes mais ela tem; com `--jitter`),
 `--detail` a força das mechas e da barba, e `--hair` o quanto o cabelo escuro clareia. O script mostra a distância entre
 os pontos: se o `--grid` mudar, ela vai em `SPACING`, em `src/scripts/xp/hologram.ts`.
 

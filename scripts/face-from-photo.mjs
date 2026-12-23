@@ -38,7 +38,7 @@
 //          real depth, which turns much more of the face away than the cushion does)
 // --jaw    how much wider and squarer the hologram's jaw is than the photo's (0.1: a tenth at its corners; default 0);
 //          the scan given must already have it (JAW in scripts/blender/head.py)
-// --shirt  how many of its points the shirt keeps (default 0.25; needs --jitter)
+// --shirt  how many of its points the shirt keeps (default 0.25; above 1 it gets that many times more; needs --jitter)
 // --detail how hard the fine light and dark is drawn, against the photo's (default 1)
 // --cloth  the photo the shirt's folds are taken from, when the one given has a plain one, and --cloth-at x,y: where its
 //          corner lies on it (default 0,0)
@@ -364,8 +364,7 @@ if (CLOTH) {
 
 // ---------- the points: a grid, like a halftone print ----------
 // Rows of points, every other row shifted by half a step; each point as bright (and, in the hologram, as large)
-// as the photo is light around it, so the eye reads the grid as a picture. The shirt keeps fewer (--shirt).
-const SY = GRID * Math.sqrt(3) / 2;
+// as the photo is light around it, so the eye reads the grid as a picture. The shirt keeps fewer, or has a finer grid of its own (--shirt).
 const pts = [];
 // the collar's width, and the seam under it, in photo pixels
 const BAND = 26, SEAM = 8;
@@ -394,54 +393,60 @@ const toneAt = (x, y, wide = 1) => {
 };
 let seed = 7;
 const rand = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5;
-for (let row = 0; TOP + (row - JITTER / 2) * SY < END; row++) {
-  for (let col = 0; ; col++) {
-    const x0 = col * GRID + (row % 2 ? GRID / 2 : 0);
-    if (x0 >= W) break;
-    // (both random draws always taken, so a point's offset does not depend on which points before it were kept)
-    const jx = rand() * JITTER * GRID, jy = rand() * JITTER * SY;
-    const xf = Math.min(W - 1, Math.max(0, x0 + jx)), yf = Math.max(TOP, TOP + row * SY + jy);
-    if (yf >= END) continue;
-    const x = Math.round(xf), y = Math.min(BOTTOM - 1, Math.round(yf));
-    const k = y * W + x;
-    if (!fg[k]) continue;
-    // 0 on the head and neck, 1 on the shirt: below the neck, and beside it on the shoulders
-    const body = Math.max(ss(CHIN + 20, CHIN + 160, y), ss(FRX * 0.6, FRX * 0.85, Math.abs(x - FX)) * ss(CHIN + 10, CHIN + 60, y), ss(FRX * 0.85, FRX * 1.1, Math.abs(x - FX)) * ss(CHIN - 40, CHIN, y));
-    // the shirt keeps a share of its points: every other row and column, or (scattered) taken out of each
-    // three neighbours in turn, so the ones left stay evenly spread
-    const keep = ((((col - (row >> 1) - row) % 3) + 3) % 3 + rand() + 0.5) / 3;
-    if (JITTER ? keep > 1 - (1 - SHIRT) * body : body > 0.5 && (row % 2 || col % 2)) continue;
-    // (the light and dark of the strands and the beard drawn a little harder than the photo has them)
-    const [xi, yi] = inward(x, y), broad = toneAt(xi, yi, 5);
-    // the hair, above the brows and beside the face: a little lighter, its strands a little harder still, or it would be
-    // one dark patch of points; and no light from the wall through its loose ends
-    const hair = Math.max(ss(FY - FRY * 0.55, FY - FRY * 0.8, y), ss(FRX * 0.9, FRX * 1.05, Math.abs(x - FX)) * ss(FY + FRY * 0.2, FY - FRY * 0.1, y)) * ss(0.5, 0.3, broad);
-    let t = Math.min(1, Math.max(0, broad + HAIR_LIFT * hair + DETAIL * (1 + 0.5 * hair) * (toneAt(xi, yi) - broad)));
-    if (hair > 0 || y < FY - FRY * 0.8) t = Math.min(t, 0.32 + 0.6 * ss(RIM, RIM * 4, D[k]));
-    // a chain on the neck, or the light on the collar's edge, would shine alone on the dark ground
-    const neck = ss(CHIN - 40, CHIN - 20, y);
-    t = Math.min(t, 1 - neck * (1 - broad));
-    const e = (D[k] < RIM ? 0 : edge[k]) * (1 - neck);
-    // how squarely the surface faces the viewer: where it turns away (the sides of the face and head) the
-    // points would bunch into a bright line as the head turns, so they are dimmer there
-    const xa = Math.max(0, x - 4), xb = Math.min(W - 1, x + 4), ya = Math.max(TOP, y - 4), yb = Math.min(BOTTOM - 1, y + 4);
-    const own = LAYER[k], gx = (smooth(xb, y, own) - smooth(xa, y, own)) / (xb - xa), gy = (smooth(x, yb, own) - smooth(x, ya, own)) / Math.max(1, yb - ya);
-    const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
-    const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.15 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
-    // the shirt: its shading alone, lit like the face: lightest over the collarbones, falling away round the shoulders,
-    // with the cloth's own folds; the collar a band round the neck with its seam's shadow under it
-    const nk = fromNeck[k], round = (0.45 + 0.55 * ss(0, 70, D[k])) * (1 - 0.55 * ss(FRX * 0.6, FRX * 3.2, Math.abs(x - FX)));
-    const shade = nk >= BAND && nk < BAND + SEAM ? 0 : Math.min(1, Math.max(0.08, (nk < BAND ? 0.7 : 0.58 + 0.16 * Math.exp(-(((nk - 85) / 45) ** 2))) * round + 0.3 * folds[k] * (0.35 + 0.65 * round)));
-    if (!cloth[k] && lum < 0.02) continue;
-    // the jaw's shadow on the neck: the face stands well in front just above
-    const under = cloth[k] || y < CHIN - 60 ? 0 : ss(8, 60, smooth(x, Math.max(TOP, y - 34)) - smooth(x, y));
-    // (and the neck lifted a little out of the photo's own shadow, which cut the head off from the shirt)
-    const lift = 0.7 * ss(CHIN - 22, CHIN + 14, y);
-    // the turn that takes the surface out of sight there, or its points would bunch into a line at the face's edge
-    const away = (Math.atan2(-gx, 1) * 180) / Math.PI, turn = cloth[k] || y < FY - FRY * 0.1 || Math.abs(away) < 62 ? 0 : Math.sign(away) * Math.max(8, 86 - Math.abs(away));
-    // (at the jaw's outline the depth falls away to the wall's: those points would hang beside the face as it turns)
-    const z = y > FY && y < CHIN - 40 && D[k] < RIM && !own ? Math.max(smooth(x, y), smooth(xi, yi) - 26) : smooth(x, y);
-    pts.push([JITTER ? xf : x, JITTER ? yf : y, z, cloth[k] ? shade : lum * (1 - 0.3 * under) * (1 - lift) + 0.52 * lift, cloth[k], turn]);
+const SY = GRID * Math.sqrt(3) / 2;
+// (a finer grid is laid after the head's, whose points stay as they are without it)
+for (const only of SHIRT > 1 ? ["head", "shirt"] : [""]) {
+  const fine = only === "shirt" ? 1 / Math.sqrt(SHIRT) : 1, STEP = GRID * fine, ROW = SY * fine;
+  for (let row = 0; TOP + (row - JITTER / 2) * ROW < END; row++) {
+    for (let col = 0; ; col++) {
+      const x0 = col * STEP + (row % 2 ? STEP / 2 : 0);
+      if (x0 >= W) break;
+      // (both random draws always taken, so a point's offset does not depend on which points before it were kept)
+      const jx = rand() * JITTER * STEP, jy = rand() * JITTER * ROW;
+      const xf = Math.min(W - 1, Math.max(0, x0 + jx)), yf = Math.max(TOP, TOP + row * ROW + jy);
+      if (yf >= END) continue;
+      const x = Math.round(xf), y = Math.min(BOTTOM - 1, Math.round(yf));
+      const k = y * W + x;
+      if (!fg[k]) continue;
+      // 0 on the head and neck, 1 on the shirt: below the neck, and beside it on the shoulders
+      const body = Math.max(ss(CHIN + 20, CHIN + 160, y), ss(FRX * 0.6, FRX * 0.85, Math.abs(x - FX)) * ss(CHIN + 10, CHIN + 60, y), ss(FRX * 0.85, FRX * 1.1, Math.abs(x - FX)) * ss(CHIN - 40, CHIN, y));
+      // the shirt keeps a share of its points: every other row and column, or (scattered) taken out of each
+      // three neighbours in turn, so the ones left stay evenly spread
+      const keep = ((((col - (row >> 1) - row) % 3) + 3) % 3 + rand() + 0.5) / 3;
+      if (JITTER ? keep > 1 - (1 - SHIRT) * body : body > 0.5 && (row % 2 || col % 2)) continue;
+      if (only && (only === "shirt") !== Boolean(cloth[k])) continue;
+      // (the light and dark of the strands and the beard drawn a little harder than the photo has them)
+      const [xi, yi] = inward(x, y), broad = toneAt(xi, yi, 5);
+      // the hair, above the brows and beside the face: a little lighter, its strands a little harder still, or it would be
+      // one dark patch of points; and no light from the wall through its loose ends
+      const hair = Math.max(ss(FY - FRY * 0.55, FY - FRY * 0.8, y), ss(FRX * 0.9, FRX * 1.05, Math.abs(x - FX)) * ss(FY + FRY * 0.2, FY - FRY * 0.1, y)) * ss(0.5, 0.3, broad);
+      let t = Math.min(1, Math.max(0, broad + HAIR_LIFT * hair + DETAIL * (1 + 0.5 * hair) * (toneAt(xi, yi) - broad)));
+      if (hair > 0 || y < FY - FRY * 0.8) t = Math.min(t, 0.32 + 0.6 * ss(RIM, RIM * 4, D[k]));
+      // a chain on the neck, or the light on the collar's edge, would shine alone on the dark ground
+      const neck = ss(CHIN - 40, CHIN - 20, y);
+      t = Math.min(t, 1 - neck * (1 - broad));
+      const e = (D[k] < RIM ? 0 : edge[k]) * (1 - neck);
+      // how squarely the surface faces the viewer: where it turns away (the sides of the face and head) the
+      // points would bunch into a bright line as the head turns, so they are dimmer there
+      const xa = Math.max(0, x - 4), xb = Math.min(W - 1, x + 4), ya = Math.max(TOP, y - 4), yb = Math.min(BOTTOM - 1, y + 4);
+      const own = LAYER[k], gx = (smooth(xb, y, own) - smooth(xa, y, own)) / (xb - xa), gy = (smooth(x, yb, own) - smooth(x, ya, own)) / Math.max(1, yb - ya);
+      const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
+      const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.15 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
+      // the shirt: its shading alone, lit like the face: lightest over the collarbones, falling away round the shoulders,
+      // with the cloth's own folds; the collar a band round the neck with its seam's shadow under it
+      const nk = fromNeck[k], round = (0.45 + 0.55 * ss(0, 70, D[k])) * (1 - 0.55 * ss(FRX * 0.6, FRX * 3.2, Math.abs(x - FX)));
+      const shade = nk >= BAND && nk < BAND + SEAM ? 0 : Math.min(1, Math.max(0.08, (nk < BAND ? 0.7 : 0.58 + 0.16 * Math.exp(-(((nk - 85) / 45) ** 2))) * round + 0.3 * folds[k] * (0.35 + 0.65 * round)));
+      if (!cloth[k] && lum < 0.02) continue;
+      // the jaw's shadow on the neck: the face stands well in front just above
+      const under = cloth[k] || y < CHIN - 60 ? 0 : ss(8, 60, smooth(x, Math.max(TOP, y - 34)) - smooth(x, y));
+      // (and the neck lifted a little out of the photo's own shadow, which cut the head off from the shirt)
+      const lift = 0.7 * ss(CHIN - 22, CHIN + 14, y);
+      // the turn that takes the surface out of sight there, or its points would bunch into a line at the face's edge
+      const away = (Math.atan2(-gx, 1) * 180) / Math.PI, turn = cloth[k] || y < FY - FRY * 0.1 || Math.abs(away) < 62 ? 0 : Math.sign(away) * Math.max(8, 86 - Math.abs(away));
+      // (at the jaw's outline the depth falls away to the wall's: those points would hang beside the face as it turns)
+      const z = y > FY && y < CHIN - 40 && D[k] < RIM && !own ? Math.max(smooth(x, y), smooth(xi, yi) - 26) : smooth(x, y);
+      pts.push([JITTER ? xf : x, JITTER ? yf : y, z, cloth[k] ? shade : lum * (1 - 0.3 * under) * (1 - lift) + 0.52 * lift, cloth[k], turn]);
+    }
   }
 }
 if (!pts.length) { console.error("no points: check --crop, --chin and the mask"); process.exit(1); }

@@ -61,7 +61,7 @@ void main() {
   float letter = mix(1.0, 0.8, max(uBLocal * e, uFormed * (1.0 - e)));
   // a face drawn as a photograph (uPhoto): once in place, its points are small and take their own tone
   vPh = isFace * mix(e, 1.0 - fly, uFormed);
-  float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, photoSize(tone, aLum), vPh);
+  float size = mix((1.1 + tone * 1.3 + aRand.y * 0.6) * letter, photoSize(tone, aLum) * fineOf(aLum, 0.0), vPh);
   // (the name's points keep to the size of its letters: apart they would fade, crowded they would glare)
   float reach = float(gl_VertexID) < uNFace ? mix(uPR * 9.0 * uFlying, photoReach(uPx, min(1.0, mix(uSpan.x, uSpan.y, e) * 70.8)), vPh) : uSpan.z * uPx * 0.947;
   float px = size * (1.0 + fly * 0.7 + vHot * 0.7 * mix(1.0, hotOf(tone), vPh)) * reach / -mv.z, cover = 1.0;
@@ -70,12 +70,12 @@ void main() {
   // on the light ground the face and the name are the same dots of ink (see hologram.ts)
   if (uInk > 0.5) {
     bool face = float(gl_VertexID) < uNFace;
-    float ink = (face ? inkDot(tone, mix(uSpan.x, uSpan.y, e), -mv.z) * sqrt(seen) : uSpan.z * 1.7 * uPx / max(-mv.z, 0.001)) * (1.0 + vHot * 0.4);
+    float ink = (face ? inkDot(tone, mix(uSpan.x, uSpan.y, e) * fineOf(aLum, 1.0), -mv.z) * sqrt(seen) : uSpan.z * 1.7 * uPx / max(-mv.z, 0.001)) * (1.0 + vHot * 0.4);
     px = inkSize(ink); cover = inkCover(ink) * (face ? 1.0 : seen);
   } else px = wholeSize(px, cover);
   gl_PointSize = vPx = min(px, 48.0 * uPR);
   // (the name is bright on the dark ground, so on the light one it is dark)
-  vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : tone;
+  vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : printOf(aLum, tone, uInk);
   vFly = fly;
   vDim = uInk > 0.5 ? cover : cover * seen * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
 }`;

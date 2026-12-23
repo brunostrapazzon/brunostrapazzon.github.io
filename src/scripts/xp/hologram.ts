@@ -25,7 +25,11 @@ export const LENS = { uPx: { value: 1000 } };
 /** toneOf(lum): the shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .48 : .04 + .3 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }`;
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
+// the shirt's points stand closer than the face's (--shirt 1.4) and are as much smaller, so that a black or a white one has
+// the skin's fine grain; in ink a little smaller still, for the paper to show between them, and their grey stays dark
+float fineOf(float lum, float ink) { return lum < 1.5 ? 1. : ink > .5 ? .84 : .845; }
+float printOf(float lum, float tone, float ink) { return lum > 1.5 && ink > .5 ? tone * .6 : tone; }`;
 /** hotOf(lum): what the mouse lights up gains less where it is already light, or the forehead would burn out */
 const hot = /* glsl */ `
 float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
@@ -134,7 +138,7 @@ void main(){
   // a face drawn as a photograph (uPhoto): small points, each in its own tone, until they fall
   vPh = uPhoto * (1. - e);
   // (as a photograph a dark point is small, lit by little light)
-  float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, photoSize(tone, aLum), vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
+  float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, photoSize(tone, aLum) * fineOf(aLum, 0.), vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
   float px = size * (1. + st.z * 0.7 * mix(1., hotOf(tone), vPh)) * mix(uPR * 9., photoReach(uPx, 1.), vPh) / -mv.z, cover = 1.;
   float show = 1.;
   // a point on the back of the head shows only while its side of the head is turned to the camera, as it would on
@@ -143,13 +147,13 @@ void main(){
   // on the light ground, a dot of ink: as large as the photograph is dark there, until it falls; what fades there
   // shrinks away, in the same tone
   if (uInk > .5) {
-    float ink = mix(inkDot(tone, SPACING * uScale, -mv.z) * sqrt(show) * (1. + st.z * .4), px * .7, e);
+    float ink = mix(inkDot(tone, SPACING * uScale * fineOf(aLum, 1.), -mv.z) * sqrt(show) * (1. + st.z * .4), px * .7, e);
     px = inkSize(ink); cover = inkCover(ink);
     show = 1.;
   } else px = wholeSize(px, cover);
   gl_PointSize = vPx = min(px, 48. * uPR);
 
-  vLum = tone;
+  vLum = printOf(aLum, tone, uInk);
   vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * mix(show, 1., e) * uVis * cover;
   // once the board around a landed point is built, the point sinks into it and stays as a faint spark
   vAlpha *= 1. - e * 0.7 * smoothstep(0.4, 1., buildK(aBoard.xz, 0.));
