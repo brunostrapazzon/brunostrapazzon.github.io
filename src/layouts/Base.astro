@@ -63,8 +63,9 @@ const repoUrl = "https://github.com/brunostrapazzon/brunostrapazzon.github.io";
     // ---------- origin check ----------
     // A copy of the site served from another address sends the visitor to the original; a copy saved to disk says
     // where the original is. bs-origin-7c41e9d2 marks this site's own files, so copies can be found by searching it.
+    // (the GitHub Pages address is the site's too: it forwards to the domain by itself)
     var h = location.hostname, own = new URL(origin).hostname;
-    var ok = h === own || h === own.replace(/-/g, "--").replace(/\./g, "-") + ".translate.goog" ||
+    var ok = h === own || h === "brunostrapazzon.github.io" || h === own.replace(/-/g, "--").replace(/\./g, "-") + ".translate.goog" ||
       h === "localhost" || h === "127.0.0.1" || h === "[::1]" || /\.localhost$/.test(h) || h === "web.archive.org";
     // the page's own path, not the copy's: a copy may sit in a subfolder of another site
     if (!ok && /^https?:$/.test(location.protocol)) location.replace(origin + page + location.hash);
