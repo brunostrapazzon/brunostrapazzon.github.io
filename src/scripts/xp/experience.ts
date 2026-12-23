@@ -122,8 +122,9 @@ export async function start(root: HTMLElement) {
   const panelKeys: number[] = [];
   const near = (xp: number, key: number) => 1 - MathUtils.smoothstep(Math.abs(xp - key), 0.02 * close, 0.05 * close);
   // On wide screens the second project is seen from the far side of its lot: the camera turns off the avenue
-  // before it, goes round it by the side streets with the project in view all the way, and meets the avenue again at the next one. (Tall screens are too
-  // narrow for the turns and stay on the avenue.) It needs the next project across the avenue, one block further on.
+  // before it, goes round it by the side streets with the project in view all the way, and meets the avenue again at
+  // the next one. (Tall screens are too narrow for the turns and stay on the avenue.) It needs the next project
+  // across the avenue, one block further on.
   const second = tour[1], third = tour[2];
   const round = second && third && tour[0].z - second.z >= 16 && second.z - third.z === 16 && second.x * third.x < 0 ? second : null;
   const rest = 0.0115 * close;
