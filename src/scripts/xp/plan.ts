@@ -47,7 +47,7 @@ export const PARTS = {
   coolN: { x: 0, z: -67.4, w: 30, d: 3.4 },
   coolW: { x: -21, z: -53, w: 3.4, d: 24 },
   eps: { x: -34, z: -67.5, w: 4.6, d: 2.4 },
-  io: { x: -53.6, z: -48, w: 10, d: 30 },
+  io: { x: -52.6, z: -48, w: 10, d: 30 },
   atx: { x: 57, z: -8, w: 3.4, d: 14 },
   pcie1: { x: -31.5, z: 48, w: 41.4, d: 2.4 },
   pcie2: { x: -47.4, z: 55.5, w: 9.4, d: 2.4 },
@@ -158,7 +158,7 @@ export function planCity(districts: { slug: string; x: number; z: number }[], lo
     ...bundle([[44, 47.6], [44, 46.5], [51.5, 39], [51.5, -29], [48, -32.5], [20.5, -32.5], [17, -36], [17, -40.9], [13.5, -44.4], [11.4, -44.4]], 4, 0.3),
     // the first slot's, up the left side to the network chip, and the two chips beside the ports
     ...bundle([[-44, 46.5], [-44, 46], [-51.5, 38.5], [-51.5, -27.5], [-48, -31], [-38, -31], [-36, -33], [-36, -38.6]], 4, 0.3),
-    ...[-41, -55].flatMap((z) => bundle([[-38.4, z], [-48.4, z]], 6, 0.5)),
+    ...[-41, -55].flatMap((z) => bundle([[-38.4, z], [-47.4, z]], 6, 0.5)),
     // the chipset's drives
     ...SATA.map((p): Wire => ({ pts: [[48.2, p.z], [55.9, p.z]] })),
     ...bundle([[33.8, 50.4], [31, 50.4], [28.6, 48], [26.3, 48]], 4, 0.3),

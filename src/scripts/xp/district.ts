@@ -20,7 +20,6 @@ export async function start(root: HTMLElement) {
   const FOG = 0.024;
   const view = buildView(canvas, { small, fov: 36, glow: 0.28 });
   const { scene, camera, sky, sun, fog, haze } = view;
-  fog.density = FOG;
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); root.classList.remove("live"); });
   let wakeUntil = 0; // reduced motion: the still view draws only until this time
   canvas.addEventListener("webglcontextrestored", () => { root.classList.add("live"); wakeUntil = performance.now() + 1000; });
@@ -29,7 +28,6 @@ export async function start(root: HTMLElement) {
   const d = districts.find((x) => x.slug === root.dataset.slug) ?? districts[0];
   await pause();
   const board = buildBoard(districts, JSON.parse(root.dataset.marks!), await models, { lite: small, quiet: d.slug });
-  board.setFog(FOG);
   scene.add(board.group);
   sun.target.position.set(d.x, BOARD_Y, d.z);
   sun.position.set(d.x + 12, BOARD_Y + 29, d.z + 10);
@@ -43,6 +41,9 @@ export async function start(root: HTMLElement) {
   function setTheme(l: boolean) {
     view.setTheme(l);
     fog.color.copy(haze);
+    // (thinner by day, as in the opening: a pale haze hides more than a dark one)
+    fog.density = l ? FOG * 0.45 : FOG;
+    board.setFog(fog.density);
     board.setFogColor(haze);
     board.setTheme(l);
     // (the other projects stay in the background of this one's page)
@@ -66,7 +67,7 @@ export async function start(root: HTMLElement) {
     camera.fov = w / h < 0.8 ? 52 : 36;
     camera.updateProjectionMatrix();
     // the project's object sits right of the title on wide screens, above it on tall ones (clear of the way back)
-    offX = w / h > 1.1 ? -0.23 * w : w / h < 0.8 ? -0.1 * w : 0;
+    offX = w / h > 1.1 ? -0.23 * w : w / h < 0.8 ? -0.125 * w : 0;
     // (and smaller there, so it fits over the title)
     offY = w / h < 0.8 ? 0.245 * h : w / h < 1.1 ? 0.2 * h : 0.06 * h;
     far = w / h < 0.8 ? 1.5 : 1;

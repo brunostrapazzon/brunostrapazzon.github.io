@@ -1,15 +1,17 @@
 // The drawn line round the board's buildings and parts, as the projects' own objects have one: each shape once more,
-// a little larger all round, inside out. One material for all of them, so the theme sets its colour in one place.
+// a little larger all round, inside out. Two materials for all of them, so the theme sets their colour in one place.
 import { BackSide, BufferGeometry, InstancedMesh, MeshBasicMaterial, Object3D, Vector3 } from "three";
 
 export const LINE = new MeshBasicMaterial({ side: BackSide });
+/** the tall hardware at the board's edges, seen from the streets through the haze: its line starts darker */
+export const FAR_LINE = new MeshBasicMaterial({ side: BackSide });
 const tmp = new Object3D();
 
 /** The outline of an instanced mesh, `by` wide in the board's units, standing on the same ground as the shape. A shape
  *  of stacked pieces needs care: raised, the underside of its upper piece would cover the roof below. So it gives a
  *  plain shape of the same size to outline instead (`as`), or an outline a little lower than itself (`rise` < 0). */
-export function outlined(mesh: InstancedMesh, by = 0.055, { as = mesh.geometry, rise = by }: { as?: BufferGeometry; rise?: number } = {}) {
-  const line = new InstancedMesh(as, LINE, mesh.count);
+export function outlined(mesh: InstancedMesh, by = 0.055, { as = mesh.geometry, rise = by, mat = LINE }: { as?: BufferGeometry; rise?: number; mat?: MeshBasicMaterial } = {}) {
+  const line = new InstancedMesh(as, mat, mesh.count);
   as.computeBoundingBox();
   const { min } = as.boundingBox!, size = as.boundingBox!.getSize(new Vector3());
   for (let i = 0; i < mesh.count; i++) {

@@ -146,6 +146,10 @@ wins.forEach((w) => {
 // the terminal can open the other apps
 addEventListener("app:open", (e) => openApp((e as CustomEvent<string>).detail));
 
+// the dock stays away while the project list is under it, or it would cover the end of a row
+const list = document.querySelector(".rows");
+if (list) new IntersectionObserver(([e]) => document.documentElement.classList.toggle("on-list", e.isIntersecting), { rootMargin: "-86% 0px 0px 0px" }).observe(list);
+
 // the dock steps aside while reading downwards and comes back on the way up
 let lastY = 0;
 addEventListener("scroll", () => {

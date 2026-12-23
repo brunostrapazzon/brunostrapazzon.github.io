@@ -9,7 +9,7 @@
 // The board is not there at first: it forms where the hologram's points land (see build.ts).
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, DataTexture, DoubleSide, Group, InstancedMesh, LineDashedMaterial,
-  LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, Object3D, PlaneGeometry, RedFormat, ShadowMaterial, SphereGeometry,
+  LineSegments, MathUtils, Matrix4, Mesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, Object3D, PlaneGeometry, RedFormat, ShadowMaterial, SphereGeometry,
   Vector2, Vector3,
 } from "three";
 import { buildFlat } from "../objects";
@@ -20,7 +20,7 @@ import { slots } from "../../data/slots";
 import { lightOf, themeTree } from "./theme";
 import { buildParts } from "./parts";
 import { buildSilk } from "./silk";
-import { LINE, outlined } from "./outline";
+import { FAR_LINE, LINE, outlined } from "./outline";
 import { BUILD, makeBuildable } from "./build";
 import { matsFor, type Models } from "./models";
 
@@ -69,6 +69,8 @@ export interface Board {
   light(slug: string, k: number): void;
   /** the projects' objects as the camera goes up: larger, and leaning back to face it, so they still read from there */
   setAloft(size: number, tilt: number): void;
+  /** turn a project's object from the avenue, where it looks by itself, to `eye` (`k`: how far, 0..1) */
+  face(slug: string, eye: Vector3, k: number): void;
   /** the opening's last view (0..1): the lots still empty are outlined in light, and each project's way to the
    *  processor is drawn broad enough to be seen from up there; `beat`: a slow pulse */
   setFinale(k: number, beat: number): void;
@@ -227,14 +229,17 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     }
     if (c.obj) {
       const obj = buildFlat(c.obj, c.ring!);
-      obj.scale.setScalar(OBJ);
-      obj.position.set(c.x, TOP + c.h + 2.15, c.z);
+      // (on its own page the camera looks down on it: a little smaller and higher, or its foot would touch the roof's edge)
+      const own = c.slug === opts.quiet;
+      obj.userData.size = own ? OBJ * 0.88 : OBJ;
+      obj.position.set(c.x, TOP + c.h + (own ? 2.4 : 2.15), c.z);
       obj.rotation.order = "YXZ";
       obj.userData.home = obj.position.clone();
       obj.userData.keepTheme = true;
       // it faces the camera where it stops for it, on the avenue (see experience.ts)
       obj.rotation.y = obj.userData.turn = Math.atan2(-c.x, STAND);
       obj.userData.phase = r() * 6;
+      obj.userData.slug = c.slug;
       group.add(obj);
       objs.push(obj);
       const solid = (obj.children[0] as Mesh<BufferGeometry, MeshToonMaterial>).material, ring = ringed.indexOf(c);
@@ -275,7 +280,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     for (let i = 0; i < 9; i++) { tmp.position.set(x - 2 + i * 0.5, TOP + 1.5 + 0.55, z); tmp.scale.set(0.12, 1.1, 3.4); tmp.updateMatrix(); fins.setMatrixAt(p * 9 + i, tmp.matrix); }
   });
   fins.castShadow = true;
-  group.add(fins);
+  group.add(fins, outlined(fins, 0.05));
 
   // ---------- wires ----------
   const traces: Trace[] = plan.wires.map(({ pts: xz, slug }) => {
@@ -410,6 +415,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       // (by day the blocks' roofs are slate, as a chip is dark on its board; the landmarks' stay pale and stand out)
       bodyTop.color.set(light ? "#5d6985" : "#273259");
       LINE.color.set(light ? "#2c3652" : "#4c63bd");
+      FAR_LINE.color.set(light ? "#0b1230" : "#4c63bd");
       for (const o of objs) o.children[2].visible = !light;
       vacantMat.color.set(light ? "#2f50e8" : "#a9c4ff");
       // (what is lit is drawn again in the new theme's way)
@@ -419,6 +425,10 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       shadeMat.opacity = light ? 0.3 : 0.55;
     },
     setAloft(k, tilt) { objK = k; lean = tilt; },
+    face(slug, eye, k) {
+      const o = objs.find((x) => x.userData.slug === slug);
+      if (o) o.userData.toward = MathUtils.lerp(o.userData.turn, Math.atan2(eye.x - o.position.x, eye.z - o.position.z), k);
+    },
     setFinale(k, beat) {
       vacantMat.opacity = k * beat;
       vacancy.visible = k > 0.01;
@@ -447,9 +457,9 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       }
       packets.instanceMatrix.needsUpdate = true;
       for (const o of objs) {
-        o.rotation.y = (o.userData.turn + Math.sin(t * 0.5 + o.userData.phase) * 0.16) * (1 - lean / (Math.PI / 2));
+        o.rotation.y = ((o.userData.toward ?? o.userData.turn) + Math.sin(t * 0.5 + o.userData.phase) * 0.16) * (1 - lean / (Math.PI / 2));
         o.rotation.x = -lean;
-        o.scale.setScalar(OBJ * objK);
+        o.scale.setScalar(o.userData.size * objK);
         o.position.y = o.userData.home.y + (objK - 1) * OBJ + Math.sin(t * 1.1 + o.userData.phase) * 0.15;
       }
     },
