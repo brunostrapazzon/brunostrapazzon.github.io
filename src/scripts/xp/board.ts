@@ -397,7 +397,12 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       const first = ZONES.path[0] - 8, last = -first;
       roads.uniforms.uBusX.value = k <= 0 ? -999 : first + (last - first) * Math.min(1, k / ZONES.path.length);
     },
-    setFog(density) { ground.uniforms.uFog.value = density; roads.uniforms.uFog.value = density; },
+    setFog(density) {
+      ground.uniforms.uFog.value = density;
+      roads.uniforms.uFog.value = density;
+      HORIZON_LINE.opacity = 1 - MathUtils.smoothstep(density, 0.026, 0.05);
+      HORIZON_LINE.visible = HORIZON_LINE.opacity > 0;
+    },
     setFogColor(c) { ground.uniforms.uFogColor.value.copy(c); roads.uniforms.uFogColor.value.copy(c); },
     setTheme(light) {
       themeTree(group, light);

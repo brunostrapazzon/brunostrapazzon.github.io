@@ -621,13 +621,14 @@ export async function start(root: HTMLElement) {
     // (and among the districts, or the projects' own white parts would lose their shape)
     bloom.strength = 0.85 - 0.55 * faceUp - 0.57 * MathUtils.smoothstep(xp, 0.2, 0.36) * (1 - faceUp) - 0.12 * MathUtils.smoothstep(xp, 0.55, 0.62) * (1 - MathUtils.smoothstep(xp, 0.92, 0.97));
     // the board stays in fog until the face starts to fall
-    let fogD = MathUtils.lerp(0.02, 0.13, 1 - MathUtils.smoothstep(xp, 0.12, 0.32));
-    // high above the board the fog thins out, so the whole board is seen clearly (and in daylight it is always thinner:
-    // a pale haze hides more than a dark one)
+    const fallen = MathUtils.smoothstep(xp, 0.12, 0.32);
+    let fogD = MathUtils.lerp(0.13, 0.02, fallen);
+    // high above the board the fog thins out, so the whole board is seen clearly (and in daylight it is thinner from
+    // then on: a pale haze hides more than a dark one)
     const aloft = MathUtils.smoothstep(height, 20, 90);
     board.setAloft(1 + 1.4 * aloft, MathUtils.smoothstep(height, 13, 28) * Math.atan2(height, Math.hypot(camera.position.x - camLook.x, camera.position.z - camLook.z)) * 0.85);
     const far = Math.max(height, camera.position.distanceTo(CORE_FACE));
-    fogD = MathUtils.lerp(day ? fogD * 0.45 : fogD, 0.17 / far, MathUtils.smoothstep(height, 13, 40));
+    fogD = MathUtils.lerp(day ? fogD * MathUtils.lerp(1, 0.45, fallen) : fogD, 0.17 / far, MathUtils.smoothstep(height, 13, 40));
     // and at the contact it closes in completely: the board is gone, the face is alone on the background
     fogD = MathUtils.lerp(fogD, 0.6, faceOnly);
     fog.density = fogD;

@@ -5,8 +5,9 @@ import { BackSide, BufferGeometry, InstancedMesh, MeshBasicMaterial, Object3D, V
 export const LINE = new MeshBasicMaterial({ side: BackSide });
 /** the tall hardware at the board's edges, seen from the streets through the haze: its line starts darker */
 export const FAR_LINE = new MeshBasicMaterial({ side: BackSide });
-/** and the ports' cover, the furthest of all: a thin line on the horizon, the same through any haze */
-export const HORIZON_LINE = new MeshBasicMaterial({ side: BackSide, fog: false });
+/** and the ports' cover, the furthest of all: a thin line on the horizon, the same through the
+ *  city's haze (board.setFog takes it away in a fog that hides the board) */
+export const HORIZON_LINE = new MeshBasicMaterial({ side: BackSide, fog: false, transparent: true });
 const tmp = new Object3D();
 
 /** The outline of an instanced mesh, `by` wide in the board's units, standing on the same ground as the shape. A shape
