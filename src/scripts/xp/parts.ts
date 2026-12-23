@@ -1,6 +1,6 @@
 // The motherboard's own parts, drawn where the plan puts them (plan.ts): the CPU socket with its retention frame
 // and lever, the power stage around it (finned heatsinks over rows of chokes), four memory slots with two modules
-// standing in them, the rear I/O shroud with its ports past the board's edge, three expansion slots and the coin
+// standing in them, the rear I/O shroud with its ports at the board's edge, three expansion slots and the coin
 // battery, the chipset heatsink and two M.2 slots, the 24-pin power connector and the SATA ports; and the small
 // ones of the city's blocks, capacitors and surface-mount parts in rows. Each kind is one instanced draw.
 import {
@@ -8,6 +8,7 @@ import {
   MeshBasicMaterial, MeshToonMaterial, Quaternion, RingGeometry, SRGBColorSpace, Vector3, type Material, type Texture,
 } from "three";
 import { matsFor, type Models } from "./models";
+import { outlined } from "./outline";
 import { BOARD, CAP, CHOKES, CHOKE_STEP, COOLER, DIMMS, HOLES, PARTS, SATA, SMD, type Rect, type Row } from "./plan";
 
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): Texture {
@@ -57,16 +58,16 @@ export function buildParts(o: {
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText("+", 64, 38); g.fillText("CR2032", 64, 70); g.fillText("3V", 64, 96);
   }));
-  const dark = toonMat("#26304c"), slotDark = toonMat("#36425f"), latch = toonMat("#7a849f");
+  const dark = toonMat("#2e3a5a"), slotDark = toonMat("#414e70"), latch = toonMat("#7a849f");
   const silver = toonMat("#848da5"), moduleBoard = toonMat("#1f4296"), memChip = toonMat("#090c14");
   // the module's heat spreader: brushed aluminium, with a dark raised panel on each face
   const spreader = toonMat("#6b779a"), accent = toonMat("#0f1422"), dimmLatch = toonMat("#4d5672");
-  const smdBody = toonMat("#151a27"), smdEnd = toonMat("#a6aec2");
+  const smdBody = toonMat("#151a27"), smdEnd = toonMat("#6f7a99");
   const glow = new MeshBasicMaterial({ color: new Color("#5b78ff").multiplyScalar(1.35), toneMapped: false });
-  const metal = toonMat("#6f7891"), sink = toonMat("#27304a"), fin = toonMat("#3a4566"), plate = toonMat("#1a2034");
+  const metal = toonMat("#6f7891"), sink = toonMat("#303b5a"), fin = toonMat("#46527a"), plate = toonMat("#1a2034");
   const shroudTop = toonMat("", canvasTex(256, 64, (g) => {
-    g.fillStyle = "#161c2d"; g.fillRect(0, 0, 256, 64);
-    g.strokeStyle = "#26304a"; g.lineWidth = 6;
+    g.fillStyle = "#27314c"; g.fillRect(0, 0, 256, 64);
+    g.strokeStyle = "#36425f"; g.lineWidth = 6;
     for (let x = -64; x < 256; x += 28) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 40, 0); g.stroke(); }
   }));
   const pinsTop = (cols: number, rows: number) => toonMat("", canvasTex(cols * 16, rows * 16, (g) => {
@@ -80,7 +81,6 @@ export function buildParts(o: {
     for (let x = 8; x < 256; x += 18) g.fillRect(x, 6, 8, 52);
   }));
   const ssd = toonMat("#142a5e"), sata = toonMat("#2a3657");
-  const jack = ["#5f8a45", "#a5637b", "#4b77a8"].map((c) => toonMat(c));
   const silkLine = new MeshBasicMaterial({ color: "#c6cfee", transparent: true, opacity: 0.34, depthWrite: false });
   const drill = new MeshBasicMaterial({ color: "#020308" });
 
@@ -127,7 +127,6 @@ export function buildParts(o: {
   kind("m2", box, [sink, m2Top]);
   kind("ssd", box, ssd);
   kind("sata", box, sata);
-  jack.forEach((m, i) => kind(`jack${i}`, cyl, m));
   kind("holeDrill", flat(new CircleGeometry(0.42, 28)), drill, false);
   const q = new Quaternion(), up = new Vector3(0, 1, 0);
   const put = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, ry = 0) =>
@@ -188,15 +187,14 @@ export function buildParts(o: {
     if (i % 2 === 1) put("dimm", x, top + 0.8, z, 1, 1, 1);
   });
 
-  // ---------- the rear I/O: a shroud on the left edge, its ports past the board's ----------
+  // ---------- the rear I/O: a shroud on the left edge, its ports just past the board's ----------
   {
     const { x, z, w, d } = PARTS.io;
     // (its length runs down the board: the printed stripes keep running along it)
     put("shroud", x, top + 1.8, z, d, 3.6, w, Math.PI / 2);
     put("glow", x + w / 2, top + 3.55, z, 0.14, 0.08, d);
-    const ex = BOARD.x0 - 1.2;
-    for (const [dz, len, h] of [[-13, 2.6, 2.8], [-9, 2.4, 2.4], [-5, 2.4, 2.4], [-0.8, 3.0, 1.4], [3.4, 2.4, 2.4], [7.4, 2.4, 2.4]]) put("port", ex, top + h / 2, z + dz, 3.6, h, len);
-    jack.forEach((_, i) => put(`jack${i}`, ex + 0.3, top + 0.45 + i * 0.9, z + 11.6, 0.4, 0.8, 0.4));
+    // (network over USB, two USB stacks, the two video ports, and the audio block)
+    for (const [dz, len, h] of [[-11.6, 3.4, 3], [-7, 2.6, 2.6], [-3.4, 2.6, 2.6], [0.6, 3, 1.3], [4.4, 2.4, 1.3], [10, 5, 2.8]]) put("port", BOARD.x0 + 0.2, top + h / 2, z + dz, 1.8, h, len);
     label("LAN", 0.6, -36, -44.2);
     label("USB", 0.6, -36, -51.6);
   }
@@ -253,6 +251,8 @@ export function buildParts(o: {
 
   // by day these stay slate, as they are at night: a pale board needs its dark hardware to read as one
   const slate = new Set(["slot", "dimmSlot", "sink", "fin", "shroud", "atx", "header", "eps", "m2", "sata", "holder"]);
+  // the ones with a drawn line round them
+  const drawn = new Set(["cap", "slot", "armor", "sink", "shroud", "port", "atx", "header", "eps", "m2", "sata", "holder", "metal"]);
   for (const [name, k] of kinds) {
     if (!k.list.length) continue;
     const m = new InstancedMesh(k.geo, k.mat, k.list.length);
@@ -261,6 +261,7 @@ export function buildParts(o: {
     m.receiveShadow = true;
     m.userData.keepTheme = slate.has(name);
     group.add(m);
+    if (drawn.has(name)) group.add(outlined(m, 0.045, k.geo === cyl ? 1 : 2));
   }
   return group;
 }

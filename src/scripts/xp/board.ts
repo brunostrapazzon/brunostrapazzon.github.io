@@ -8,8 +8,8 @@
 // camera stops there. Where everything goes is in plan.ts; this only draws it.
 // The board is not there at first: it forms where the hologram's points land (see build.ts).
 import {
-  BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, DataTexture, DoubleSide, Group, InstancedMesh, LineDashedMaterial,
-  LineSegments, Mesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, Object3D, PlaneGeometry, RedFormat, ShadowMaterial, SphereGeometry,
+  BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, DataTexture, DoubleSide, Group, InstancedMesh, LineDashedMaterial,
+  LineSegments, Matrix4, Mesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, Object3D, PlaneGeometry, RedFormat, ShadowMaterial, SphereGeometry,
   Vector2, Vector3,
 } from "three";
 import { buildFlat } from "../objects";
@@ -20,6 +20,7 @@ import { slots } from "../../data/slots";
 import { lightOf, themeTree } from "./theme";
 import { buildParts } from "./parts";
 import { buildSilk } from "./silk";
+import { LINE, outlined } from "./outline";
 import { BUILD, makeBuildable } from "./build";
 import { matsFor, type Models } from "./models";
 
@@ -66,8 +67,10 @@ export interface Board {
   setFogColor(c: Color): void;
   /** how brightly a district shows (1: as it is): its ring, and on the dark board its object too */
   light(slug: string, k: number): void;
-  /** the projects' objects, larger as the camera goes up, so they still read from there */
-  setObjectScale(k: number): void;
+  /** the projects' objects as the camera goes up: larger, and leaning back to face it, so they still read from there */
+  setAloft(size: number, tilt: number): void;
+  /** light up the outlines of the lots still empty (0..1) */
+  setVacant(k: number): void;
   /** light a project's way to the processor (0..1) */
   setRoute(slug: string, k: number): void;
   /** the dark board or the light one (the projects' own objects and colours stay as they are) */
@@ -127,6 +130,15 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   yards.setAttribute("position", new BufferAttribute(new Float32Array(yardPos), 3));
   yards.setAttribute("lineDistance", new BufferAttribute(new Float32Array(yardLen), 1));
   group.add(new LineSegments(yards, dashed), silk.mesh());
+  // round each empty lot, broad dashes of light that come up at the end of the opening (see setVacant)
+  const vacantMat = new MeshBasicMaterial({ color: "#a9c4ff", transparent: true, opacity: 0, depthWrite: false, toneMapped: false });
+  const dashes: [number, number, number, number][] = [];
+  for (const [x, z] of plan.vacant) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) dashes.push([x + (i - 2) * 1.4, z + s * 3.1, 0.9, 0.24], [x + s * 3.1, z + (i - 2) * 1.4, 0.24, 0.9]);
+  const vacancy = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), vacantMat, dashes.length);
+  dashes.forEach(([x, z, w, d], i) => vacancy.setMatrixAt(i, new Matrix4().makeScale(w, 1, d).setPosition(x, TOP + 0.03, z)));
+  vacancy.userData.keepTheme = true;
+  vacancy.visible = false;
+  group.add(vacancy);
 
   // ---------- streets and the light that runs along them ----------
   const roads = buildRoads(streets);
@@ -158,12 +170,15 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   const lightRing = (i: number, k: number) => {
     if (ringK[i] === k) return;
     ringK[i] = k;
-    rings.setColorAt(i, tint.copy(ringCol[i]).multiplyScalar(k));
+    // (one that goes quiet darkens at night; by day it pales, or it would draw the eye instead)
+    if (DAY.value && k < 1) tint.copy(PALE).lerp(ringCol[i], k); else tint.copy(ringCol[i]).multiplyScalar(k);
+    rings.setColorAt(i, tint);
     rings.instanceColor!.needsUpdate = true;
   };
   const tint = new Color();
   // (the three processors are quiet hardware until the story comes to them)
-  const restOf = (i: number) => (i >= districts.length && i < districts.length + ZONES.principles.length ? 0.45 : 1);
+  const PALE = new Color("#a9b5d2");
+  const restOf = (i: number) => (i >= districts.length && i < districts.length + ZONES.principles.length ? 0.35 : 1);
   ringed.forEach((c, i) => {
     tmp.position.set(c.x, TOP + c.h + 0.02, c.z); tmp.scale.set(c.w * 0.86, 0.04, c.d * 0.86); tmp.updateMatrix();
     rings.setMatrixAt(i, tmp.matrix);
@@ -175,7 +190,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   rings.userData.keepTheme = true;
   group.add(rings, roofs);
   const objs: Object3D[] = [], OBJ = 1.25;
-  let objK = 1;
+  let objK = 1, lean = 0;
   const picks: Board["picks"] = [];
   const lit = new Map<string, (k: number) => void>();
   // the empty lots' sockets: a low frame round a field of contacts, and the pins of a chip that is not there yet
@@ -184,7 +199,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   const frame = new InstancedMesh(box, trim, frames.length);
   frames.forEach(([x, z, w, d], i) => { tmp.position.set(x, TOP + 0.16, z); tmp.scale.set(w, 0.32, d); tmp.updateMatrix(); frame.setMatrixAt(i, tmp.matrix); });
   frame.castShadow = frame.receiveShadow = true;
-  group.add(frame);
+  group.add(frame, outlined(frame));
   for (const [x, z] of plan.vacant) for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (Math.max(Math.abs(i - 3.5), Math.abs(j - 3.5)) > 1.5) pins.push([x + (i - 3.5) * 0.45, z + (j - 3.5) * 0.45, 0.18, 0.18]);
   for (const [x, z] of plan.vacant) for (let i = 0; i < 10; i++) for (const s of [-1, 1]) pins.push([x - LOT / 2 + (i + 0.5) * (LOT / 10), z + s * (LOT / 2 + 0.12), 0.14, 0.26]);
   chips.forEach((c) => {
@@ -211,7 +226,8 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     if (c.obj) {
       const obj = buildFlat(c.obj, c.ring!);
       obj.scale.setScalar(OBJ);
-      obj.position.set(c.x, TOP + c.h + 1.95, c.z);
+      obj.position.set(c.x, TOP + c.h + 2.15, c.z);
+      obj.rotation.order = "YXZ";
       obj.userData.home = obj.position.clone();
       obj.userData.keepTheme = true;
       // it faces the camera where it stops for it, on the avenue (see experience.ts)
@@ -219,31 +235,20 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       obj.userData.phase = r() * 6;
       group.add(obj);
       objs.push(obj);
-      const solid = (obj.children[0] as Mesh<BufferGeometry, MeshToonMaterial>).material;
+      const solid = (obj.children[0] as Mesh<BufferGeometry, MeshToonMaterial>).material, ring = ringed.indexOf(c);
+      // (its line is its own: it fades with it)
+      const line = obj.children[1] as Mesh<BufferGeometry, MeshBasicMaterial>, ink = line.material.color.clone();
+      line.material = line.material.clone();
       if (c.slug) lit.set(c.slug, (k) => {
-        // (by day nothing goes darker: on the pale board that would draw the eye instead)
-        const on = DAY.value ? Math.max(1, k) : k;
-        lightRing(ringed.indexOf(c), on);
-        solid.color.setScalar(Math.min(1, on));
+        const on = Math.min(1, k), pale = DAY.value ? 1 - on : 0;
+        lightRing(ring, k);
+        solid.color.setScalar(on);
+        solid.emissive.copy(PALE).multiplyScalar(pale * 0.8);
+        line.material.color.copy(ink).lerp(PALE, pale * 0.8);
       });
     }
   });
-  // every building has a thin outline, as the projects' objects do: the same shape again, a little wider, inside out
-  // (and a little lower, or it would show through the roof)
-  const lineMat = new MeshBasicMaterial({ side: BackSide }), LINE = 0.035;
-  for (const { mesh } of bodies.values()) {
-    const line = new InstancedMesh(mesh.geometry, lineMat, mesh.count);
-    for (let i = 0; i < mesh.count; i++) {
-      mesh.getMatrixAt(i, tmp.matrix);
-      tmp.matrix.decompose(tmp.position, tmp.quaternion, tmp.scale);
-      tmp.scale.set(tmp.scale.x + LINE * 2, tmp.scale.y * 0.97, tmp.scale.z + LINE * 2);
-      tmp.updateMatrix();
-      line.setMatrixAt(i, tmp.matrix);
-    }
-    tmp.rotation.set(0, 0, 0);
-    line.userData.keepTheme = true;
-    group.add(mesh, line);
-  }
+  for (const { mesh } of bodies.values()) group.add(mesh, outlined(mesh));
   // a soft dark foot round every chip, so it stands on the board (the sun's shadow falls on one side only)
   const footMat = new MeshBasicMaterial({ color: "#050814", map: softShade(), transparent: true, opacity: 0.6, depthWrite: false });
   const feet = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), footMat, chips.length);
@@ -251,6 +256,11 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   feet.userData.keepTheme = true;
   feet.userData.buildGlow = 0;
   group.add(feet);
+  // and on each project's roof, right under its object, a flat round one: the object floats over it
+  const under = new InstancedMesh(new CircleGeometry(1, 32).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#050814", transparent: true, opacity: 0.24, depthWrite: false }), objs.length);
+  objs.forEach((o, i) => { tmp.position.set(o.position.x, TOP + 0.99, o.position.z); tmp.scale.set(0.95, 1, 0.62); tmp.updateMatrix(); under.setMatrixAt(i, tmp.matrix); });
+  under.userData.keepTheme = true;
+  group.add(under);
   const pinMesh = new InstancedMesh(box, new MeshToonMaterial({ color: "#4a5470", gradientMap: toon }), pins.length);
   pins.forEach(([x, z, w, d], i) => { tmp.position.set(x, TOP + 0.05, z); tmp.scale.set(w, 0.1, d); tmp.updateMatrix(); pinMesh.setMatrixAt(i, tmp.matrix); });
   group.add(pinMesh);
@@ -283,7 +293,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
     return new Mesh(g, mat);
   };
-  const COPPER = new Color("#2f4fc8"), copperNow = COPPER.clone();
+  const COPPER = new Color("#2a47b4"), copperNow = COPPER.clone();
   group.add(copper(traces.filter((t) => !t.slug), new MeshBasicMaterial({ color: COPPER, side: DoubleSide })));
   // each project's way to the processor is a mesh of its own, for it takes the project's colour when it lights up
   const routes = new Map(districts.map((d) => {
@@ -292,7 +302,11 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     const mesh = copper(traces.filter((t) => t.slug === d.slug), new MeshBasicMaterial({ color: COPPER, side: DoubleSide }));
     mesh.userData.keepTheme = true;
     group.add(mesh);
-    return [d.slug, { mesh, tone: tone.multiplyScalar(glow), k: 0 }];
+    tone.multiplyScalar(glow);
+    // (a blue one is told from the copper around it by being paler, and by day more of a cyan)
+    const blue = tone.b > 2 * Math.max(tone.r, tone.g), day = blue ? new Color("#0590e0") : tone.clone();
+    if (blue) tone.lerp(new Color("#8fd0ff"), 0.6);
+    return [d.slug, { mesh, tone, day, k: 0 }];
   }));
   // (flat discs, just over the copper)
   const vias = new InstancedMesh(new CircleGeometry(0.11, 10).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#5b78ff" }), traces.length * 2);
@@ -361,7 +375,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
         lightRing(nd + np + i, 0.18 + on * 1.4);
       });
       // the timeline's kerbs light up to the last milestone reached
-      const first = ZONES.path[0] - 14, last = -first;
+      const first = ZONES.path[0] - 8, last = -first;
       roads.uniforms.uBusX.value = k <= 0 ? -999 : first + (last - first) * Math.min(1, k / ZONES.path.length);
     },
     setFog(density) { ground.uniforms.uFog.value = density; roads.uniforms.uFog.value = density; },
@@ -373,23 +387,27 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       traffic.setTheme(light);
       DAY.value = light ? 1 : 0;
       copperNow.copy(light ? lightOf(COPPER) : COPPER);
-      for (const { mesh, tone, k } of routes.values()) mesh.material.color.lerpColors(copperNow, tone, k);
+      for (const { mesh, tone, day, k } of routes.values()) mesh.material.color.lerpColors(copperNow, light ? day : tone, k);
       // (what runs on the wires is light in the dark and blue by day: black dots would look like insects)
       packets.material.color.set(light ? "#5f7df0" : "#cfe0ff");
       // (by day the blocks' roofs are slate, as a chip is dark on its board; the landmarks' stay pale and stand out)
       bodyTop.color.set(light ? "#5d6985" : "#273259");
-      lineMat.color.set(light ? "#4a5674" : "#2a3a75");
+      LINE.color.set(light ? "#3c4866" : "#4c63bd");
+      vacantMat.color.set(light ? "#2f50e8" : "#a9c4ff");
+      // (what is lit is drawn again in the new theme's way)
+      ringK.forEach((k, i) => { ringK[i] = -1; lightRing(i, k); });
       footMat.opacity = light ? 0.42 : 0.6;
       // shadows on a pale board are a soft grey, not a black
       shadeMat.opacity = light ? 0.3 : 0.55;
     },
-    setObjectScale(k) { objK = k; },
+    setAloft(k, tilt) { objK = k; lean = tilt; },
+    setVacant(k) { vacantMat.opacity = k; vacancy.visible = k > 0.01; },
     light(slug, k) { lit.get(slug)?.(k); },
     setRoute(slug, k) {
       const way = routes.get(slug);
       if (!way) return;
       way.k = k;
-      way.mesh.material.color.lerpColors(copperNow, way.tone, k);
+      way.mesh.material.color.lerpColors(copperNow, DAY.value ? way.day : way.tone, k);
     },
     setFocus(i, amount) {
       ZONES.principles.forEach((_, j) => lightRing(nd + j, j === i ? 1 + amount * 1.2 : restOf(nd + j)));
@@ -406,7 +424,8 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       }
       packets.instanceMatrix.needsUpdate = true;
       for (const o of objs) {
-        o.rotation.y = o.userData.turn + Math.sin(t * 0.5 + o.userData.phase) * 0.16;
+        o.rotation.y = (o.userData.turn + Math.sin(t * 0.5 + o.userData.phase) * 0.16) * (1 - lean / (Math.PI / 2));
+        o.rotation.x = -lean;
         o.scale.setScalar(OBJ * objK);
         o.position.y = o.userData.home.y + (objK - 1) * OBJ + Math.sin(t * 1.1 + o.userData.phase) * 0.15;
       }

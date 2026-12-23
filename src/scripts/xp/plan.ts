@@ -4,7 +4,7 @@
 //
 // It is laid out like a real motherboard standing up: the processor at the top with its power stage and its memory
 // beside it, the ports on the left edge, the expansion slots and the chipset at the bottom. A straight avenue runs
-// from the front edge up to the processor, and the projects sit along it, on both sides.
+// up to the processor, and the projects sit along it, on both sides.
 
 /** a rectangle on the board: its middle and its size */
 export interface Rect { x: number; z: number; w: number; d: number }
@@ -35,9 +35,9 @@ export const ZONES = {
 // ---------- streets ----------
 const AVENUE = 1.6, STREET = 1, EDGE = 48;
 export const STREETS: Street[] = [
-  { along: "z", at: 0, from: BOARD.z1, to: ZONES.busZ, half: AVENUE },
+  { along: "z", at: 0, from: 40, to: ZONES.busZ, half: AVENUE },
   ...[-48, -32, -16, 16, 32, 48].map((at): Street => ({ along: "z", at, from: 40, to: ZONES.busZ, half: STREET })),
-  { along: "x", at: ZONES.busZ, from: -54, to: 54, half: STREET, bus: true },
+  { along: "x", at: ZONES.busZ, from: -EDGE, to: EDGE, half: STREET, bus: true },
   ...[-8, 8, 24, 40].map((at): Street => ({ along: "x", at, from: -EDGE, to: EDGE, half: STREET })),
 ];
 
@@ -47,7 +47,7 @@ export const PARTS = {
   coolN: { x: 0, z: -67.4, w: 30, d: 3.4 },
   coolW: { x: -21, z: -53, w: 3.4, d: 24 },
   eps: { x: -34, z: -67.5, w: 4.6, d: 2.4 },
-  io: { x: -54.5, z: -48, w: 10, d: 30 },
+  io: { x: -54, z: -48, w: 10, d: 30 },
   atx: { x: 57, z: -8, w: 3.4, d: 14 },
   pcie1: { x: -31.5, z: 48, w: 41.4, d: 2.4 },
   pcie2: { x: -47.4, z: 55.5, w: 9.4, d: 2.4 },
@@ -60,7 +60,7 @@ export const PARTS = {
   headerR: { x: 14, z: 69, w: 8, d: 1.8 },
 } satisfies Record<string, Rect>;
 export const DIMMS: Rect[] = [33, 38, 43, 48].map((x) => ({ x, z: -50, w: 1.6, d: 32.6 }));
-export const SATA: Rect[] = [50, 53.4, 56.8, 60.2].map((z) => ({ x: 58.4, z, w: 2.6, d: 1.4 }));
+export const SATA: Rect[] = [50, 53.4, 56.8, 60.2].map((z) => ({ x: 57.4, z, w: 2.6, d: 1.4 }));
 /** the cooler's four mounting holes, around the processor */
 export const COOLER: P[] = SIDES.flatMap((a) => SIDES.map((b): P => [a * 12.5, ZONES.core[1] + b * 12.5]));
 export const CHOKES: Row[] = [{ x: 0, z: -63.9, n: 12, alongX: true }, { x: -17, z: -53, n: 12, alongX: false }];
@@ -126,9 +126,8 @@ export function planCity(districts: { slug: string; x: number; z: number }[], lo
       wires.push(...bundle(mirror([[10.8, z], [i % 2 ? 18.5 : 18.3, z]], s), 3, 0.36));
       for (const v of [-3.6, 3.6]) wires.push(...bundle(mirror([[29, z + v], [34.9, z + v]], s), 3, 0.36));
       // the lot's own small parts
-      // (the tall ones on the near corner only: behind the project's object, as the avenue sees it, everything is flat)
-      caps.push({ x: s * 12.9, z: z + 3.8, n: 3, alongX: false });
-      smd.push({ x: s * 12.9, z: z - 3.8, n: 7, alongX: false });
+      // (all of them flat: nothing stands between the avenue and the project's object, or behind it)
+      for (const v of [-3.8, 3.8]) smd.push({ x: s * 12.9, z: z + v, n: 7, alongX: false });
       for (const v of [-5.2, 5.4]) smd.push({ x: s * 8, z: z + v, n: 9, alongX: true });
     });
     // the edges, outside the streets
@@ -159,9 +158,9 @@ export function planCity(districts: { slug: string; x: number; z: number }[], lo
     ...bundle([[44, 47.6], [44, 46.5], [51.5, 39], [51.5, -29], [48, -32.5], [20.5, -32.5], [17, -36], [17, -40.9], [13.5, -44.4], [11.4, -44.4]], 4, 0.3),
     // the first slot's, up the left side to the network chip, and the two chips beside the ports
     ...bundle([[-44, 46.5], [-44, 46], [-51.5, 38.5], [-51.5, -27.5], [-48, -31], [-38, -31], [-36, -33], [-36, -38.6]], 4, 0.3),
-    ...[-41, -55].flatMap((z) => bundle([[-38.4, z], [-49.3, z]], 6, 0.5)),
+    ...[-41, -55].flatMap((z) => bundle([[-38.4, z], [-48.8, z]], 6, 0.5)),
     // the chipset's drives
-    ...SATA.map((p): Wire => ({ pts: [[48.2, p.z], [56.9, p.z]] })),
+    ...SATA.map((p): Wire => ({ pts: [[48.2, p.z], [55.9, p.z]] })),
     ...bundle([[33.8, 50.4], [31, 50.4], [28.6, 48], [26.3, 48]], 4, 0.3),
     ...bundle([[33.8, 59.6], [31, 59.6], [28.6, 62], [26.3, 62]], 4, 0.3),
   );
