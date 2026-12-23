@@ -13,11 +13,11 @@ import {
   Vector2, Vector3,
 } from "three";
 import { buildFlat } from "../objects";
-import { buildGround } from "./ground";
+import { buildGround, softShade } from "./ground";
 import { DAY, addWindows, buildRoads, buildTraffic, streetSegs } from "./city";
 import { BOARD, CORE, LOT, MILESTONE, PRINCIPLE, ZONES, planCity, type Building } from "./plan";
 import { slots } from "../../data/slots";
-import { themeTree } from "./theme";
+import { lightOf, themeTree } from "./theme";
 import { buildParts } from "./parts";
 import { buildSilk } from "./silk";
 import { BUILD, makeBuildable } from "./build";
@@ -53,8 +53,8 @@ interface Trace { pts: Vector3[]; len: number[]; total: number; slug?: string }
 
 export interface Board {
   group: Group;
-  /** the districts' chips and objects, for picking with the pointer (those with a page) and for lighting up */
-  picks: { slug: string; href?: string; target: Object3D; light(k: number): void }[];
+  /** the districts' chips and objects, for picking with the pointer (those with a page) */
+  picks: { slug: string; href?: string; target: Object3D }[];
   /** n positions along the wires all over the board, where the face's points land */
   sample(n: number): Float32Array;
   /** light the timeline avenue and its milestones up to milestone k (fractional) */
@@ -64,6 +64,8 @@ export interface Board {
   /** keep the board's own shaders in step with the scene's fog */
   setFog(density: number): void;
   setFogColor(c: Color): void;
+  /** how brightly a district shows (1: as it is): its ring, and on the dark board its object too */
+  light(slug: string, k: number): void;
   /** light a project's way to the processor (0..1) */
   setRoute(slug: string, k: number): void;
   /** the dark board or the light one (the projects' own objects and colours stay as they are) */
@@ -117,7 +119,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   marks.principles.forEach((p, i) => yard(ZONES.principles[i][0], ZONES.principles[i][1], 3.5, `CPU${i}  ${p.label.toUpperCase()}`, 0.55));
   ZONES.path.forEach((x, i) => silk.add((marks.path[i]?.label ?? "").toUpperCase(), 0.5, x, TOP + 0.022, ZONES.pathZ + 1.85));
   yard(ZONES.core[0], ZONES.core[1], 5.4, marks.core.toUpperCase(), 0.8);
-  // the lots still empty: a project's outline and its pads, waiting for the next one
+  // the lots still empty: a project's outline and an empty socket, waiting for the next one
   plan.vacant.forEach(([x, z]) => yard(x, z, 3.1, "", 0.62));
   const yards = new BufferGeometry();
   yards.setAttribute("position", new BufferAttribute(new Float32Array(yardPos), 3));
@@ -170,7 +172,15 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   group.add(rings, roofs);
   const objs: Object3D[] = [];
   const picks: Board["picks"] = [];
-  // the empty lots' pads: the pins of a chip that is not there yet
+  const lit = new Map<string, (k: number) => void>();
+  // the empty lots' sockets: a low frame round a field of contacts, and the pins of a chip that is not there yet
+  const frames: [number, number, number, number][] = [], F = LOT / 2;
+  for (const [x, z] of plan.vacant) for (const s of [-1, 1]) frames.push([x, z + s * (F - 0.2), LOT, 0.4], [x + s * (F - 0.2), z, 0.4, LOT - 0.8]);
+  const frame = new InstancedMesh(box, trim, frames.length);
+  frames.forEach(([x, z, w, d], i) => { tmp.position.set(x, TOP + 0.16, z); tmp.scale.set(w, 0.32, d); tmp.updateMatrix(); frame.setMatrixAt(i, tmp.matrix); });
+  frame.castShadow = frame.receiveShadow = true;
+  group.add(frame);
+  for (const [x, z] of plan.vacant) for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) if (Math.max(Math.abs(i - 3.5), Math.abs(j - 3.5)) > 1.5) pins.push([x + (i - 3.5) * 0.45, z + (j - 3.5) * 0.45, 0.18, 0.18]);
   for (const [x, z] of plan.vacant) for (let i = 0; i < 10; i++) for (const s of [-1, 1]) pins.push([x - LOT / 2 + (i + 0.5) * (LOT / 10), z + s * (LOT / 2 + 0.12), 0.14, 0.26]);
   chips.forEach((c) => {
     tmp.position.set(c.x, TOP + c.h / 2, c.z); tmp.scale.set(c.w, c.h, c.d); tmp.updateMatrix();
@@ -188,10 +198,10 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     }
     if (c.slug) {
       // an invisible box over the whole district makes it easy to point at
-      const hit = new Mesh(new BoxGeometry(c.w + 1, 4, c.d + 1), new MeshBasicMaterial({ visible: false })), ring = ringed.indexOf(c);
+      const hit = new Mesh(new BoxGeometry(c.w + 1, 4, c.d + 1), new MeshBasicMaterial({ visible: false }));
       hit.position.set(c.x, TOP + 2, c.z);
       group.add(hit);
-      picks.push({ slug: c.slug, href: hrefOf.get(c.slug), target: hit, light: (k) => lightRing(ring, k) });
+      picks.push({ slug: c.slug, href: hrefOf.get(c.slug), target: hit });
     }
     if (c.obj) {
       const obj = buildFlat(c.obj, c.ring!);
@@ -204,9 +214,23 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       obj.userData.phase = r() * 6;
       group.add(obj);
       objs.push(obj);
+      const solid = (obj.children[0] as Mesh<BufferGeometry, MeshToonMaterial>).material;
+      if (c.slug) lit.set(c.slug, (k) => {
+        // (by day nothing goes darker: on the pale board that would draw the eye instead)
+        const on = DAY.value ? Math.max(1, k) : k;
+        lightRing(ringed.indexOf(c), on);
+        solid.color.setScalar(Math.min(1, on));
+      });
     }
   });
   for (const b of bodies.values()) group.add(b.mesh);
+  // a soft dark foot round every chip, so it stands on the board (the sun's shadow falls on one side only)
+  const footMat = new MeshBasicMaterial({ color: "#050814", map: softShade(), transparent: true, opacity: 0.6, depthWrite: false });
+  const feet = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), footMat, chips.length);
+  chips.forEach((c, i) => { tmp.position.set(c.x, TOP + 0.005, c.z); tmp.scale.set(c.w * 1.18 + 0.7, 1, c.d * 1.18 + 0.7); tmp.updateMatrix(); feet.setMatrixAt(i, tmp.matrix); });
+  feet.userData.keepTheme = true;
+  feet.userData.buildGlow = 0;
+  group.add(feet);
   const pinMesh = new InstancedMesh(box, new MeshToonMaterial({ color: "#4a5470", gradientMap: toon }), pins.length);
   pins.forEach(([x, z, w, d], i) => { tmp.position.set(x, TOP + 0.05, z); tmp.scale.set(w, 0.1, d); tmp.updateMatrix(); pinMesh.setMatrixAt(i, tmp.matrix); });
   group.add(pinMesh);
@@ -226,36 +250,35 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     return { pts, len, total: len[len.length - 1], slug };
   });
   /** flat copper along the wires, in one mesh */
-  const copper = (list: Trace[], mat: MeshBasicMaterial, y = 0) => {
+  const copper = (list: Trace[], mat: MeshBasicMaterial) => {
     const pos: number[] = [], w = 0.05;
     for (const t of list) for (let k = 1; k < t.pts.length; k++) {
       const p = t.pts[k - 1], q = t.pts[k];
       const dir = new Vector3().subVectors(q, p).normalize();
       const n = new Vector3(-dir.z, 0, dir.x).multiplyScalar(w), ext = dir.clone().multiplyScalar(w * 0.6);
       const a0 = p.clone().sub(ext).add(n), a1 = p.clone().sub(ext).sub(n), b0 = q.clone().add(ext).add(n), b1 = q.clone().add(ext).sub(n);
-      for (const v of [a0, a1, b0, a1, b1, b0]) pos.push(v.x, v.y + y, v.z);
+      for (const v of [a0, a1, b0, a1, b1, b0]) pos.push(v.x, v.y, v.z);
     }
     const g = new BufferGeometry();
     g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
     return new Mesh(g, mat);
   };
-  group.add(copper(traces, new MeshBasicMaterial({ color: "#2f4fc8", side: DoubleSide })));
-  // each project's way to the processor again, in its colour, over the streets and the vias so that it shows whole:
-  // it fades in when it lights up
+  const COPPER = new Color("#2f4fc8"), copperNow = COPPER.clone();
+  group.add(copper(traces.filter((t) => !t.slug), new MeshBasicMaterial({ color: COPPER, side: DoubleSide })));
+  // each project's way to the processor is a mesh of its own, for it takes the project's colour when it lights up
   const routes = new Map(districts.map((d) => {
     // (a pale colour is drawn darker, or it would flare: all the ways glow alike)
     const tone = new Color(d.color), glow = Math.min(1, 0.3 / (0.2126 * tone.r + 0.7152 * tone.g + 0.0722 * tone.b));
-    const mat = new MeshBasicMaterial({ color: tone.multiplyScalar(glow), side: DoubleSide, transparent: true, opacity: 0, depthWrite: false });
-    const mesh = copper(traces.filter((t) => t.slug === d.slug), mat, 0.016);
-    mesh.visible = false;
+    const mesh = copper(traces.filter((t) => t.slug === d.slug), new MeshBasicMaterial({ color: COPPER, side: DoubleSide }));
     mesh.userData.keepTheme = true;
     group.add(mesh);
-    return [d.slug, mesh];
+    return [d.slug, { mesh, tone: tone.multiplyScalar(glow), k: 0 }];
   }));
   // (flat discs, just over the copper)
   const vias = new InstancedMesh(new CircleGeometry(0.11, 10).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: "#5b78ff" }), traces.length * 2);
   tmp.scale.setScalar(1);
   traces.forEach((t, i) => [t.pts[0], t.pts[t.pts.length - 1]].forEach((p, j) => { tmp.position.set(p.x, p.y + 0.012, p.z); tmp.updateMatrix(); vias.setMatrixAt(i * 2 + j, tmp.matrix); }));
+  vias.userData.keepTheme = true;
   group.add(vias);
 
   // ---------- packets on the wires ----------
@@ -265,6 +288,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   // (they only move: each frame writes their places straight into the matrices)
   for (let i = 0; i < N; i++) packets.setMatrixAt(i, tmp.matrix.identity());
   packets.frustumCulled = false;
+  packets.userData.keepTheme = true;
   group.add(packets);
   const at = (tr: Trace, u: number, out: Vector3) => {
     const s = u * tr.total;
@@ -328,14 +352,20 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       roads.setTheme(light);
       traffic.setTheme(light);
       DAY.value = light ? 1 : 0;
+      copperNow.copy(light ? lightOf(COPPER) : COPPER);
+      for (const { mesh, tone, k } of routes.values()) mesh.material.color.lerpColors(copperNow, tone, k);
+      // (what runs on the wires is light in the dark and blue by day: black dots would look like insects)
+      packets.material.color.set(light ? "#5f7df0" : "#cfe0ff");
+      footMat.opacity = light ? 0.42 : 0.6;
       // shadows on a pale board are a soft grey, not a black
       shadeMat.opacity = light ? 0.3 : 0.55;
     },
+    light(slug, k) { lit.get(slug)?.(k); },
     setRoute(slug, k) {
-      const mesh = routes.get(slug);
-      if (!mesh) return;
-      mesh.visible = k > 0.01;
-      mesh.material.opacity = k;
+      const way = routes.get(slug);
+      if (!way) return;
+      way.k = k;
+      way.mesh.material.color.lerpColors(copperNow, way.tone, k);
     },
     setFocus(i, amount) {
       ZONES.principles.forEach((_, j) => lightRing(nd + j, j === i ? 1 + amount * 1.2 : 1));

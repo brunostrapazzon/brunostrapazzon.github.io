@@ -57,10 +57,10 @@ export function buildParts(o: {
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText("+", 64, 38); g.fillText("CR2032", 64, 70); g.fillText("3V", 64, 96);
   }));
-  const dark = toonMat("#0e121d"), slotDark = toonMat("#242c44"), latch = toonMat("#7a849f");
+  const dark = toonMat("#1a2238"), slotDark = toonMat("#36425f"), latch = toonMat("#7a849f");
   const silver = toonMat("#848da5"), moduleBoard = toonMat("#1f4296"), memChip = toonMat("#090c14");
   // the module's heat spreader: brushed aluminium, with a dark raised panel on each face
-  const spreader = toonMat("#56617f"), accent = toonMat("#0f1422"), dimmLatch = toonMat("#4d5672");
+  const spreader = toonMat("#6b779a"), accent = toonMat("#0f1422"), dimmLatch = toonMat("#4d5672");
   const smdBody = toonMat("#151a27"), smdEnd = toonMat("#a6aec2");
   const glow = new MeshBasicMaterial({ color: new Color("#5b78ff").multiplyScalar(1.35), toneMapped: false });
   const metal = toonMat("#6f7891"), sink = toonMat("#27304a"), fin = toonMat("#3a4566"), plate = toonMat("#1a2034");

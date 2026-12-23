@@ -11,7 +11,10 @@ const taken = new Set(onBoard.map((p) => p.slot).filter((s) => s !== undefined))
 const free = slots.map((_, i) => i).filter((i) => !taken.has(i));
 const slotOf = onBoard.map((p) => p.slot ?? free.shift()!);
 /** the projects the opening stops at, in the order the camera meets them on its way up the avenue */
-export const boardProjects = onBoard.map((p, i) => ({ p, z: slots[slotOf[i]][1] })).filter((o) => o.p.page).sort((a, b) => b.z - a.z).map((o) => o.p);
+const stops = onBoard.map((p, i) => ({ p, x: slots[slotOf[i]][0], z: slots[slotOf[i]][1] })).filter((o) => o.p.page).sort((a, b) => b.z - a.z);
+export const boardProjects = stops.map((o) => o.p);
+/** those on the avenue's left: their panel goes on the right of the screen, clear of the district */
+export const onLeft = new Set(stops.filter((o) => o.x < 0).map((o) => o.p.slug));
 
 export const districts = (lang: Lang) =>
   onBoard.map((p, i) => ({

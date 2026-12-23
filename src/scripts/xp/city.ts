@@ -182,7 +182,7 @@ export function buildRoads(all: Seg[]) {
   // daylight: pale grey asphalt a shade under the board, kerbs in the page's blue, white lines, an amber avenue
   const dark = Object.fromEntries(Object.entries(uniforms).map(([k, u]) => [k, u.value instanceof Color ? u.value.clone() : null]));
   const light: Record<string, Color> = {
-    uAsphalt: shown("#c4ccdc", EXPOSURE), uCurb: new Color("#3d63ff"), uLane: new Color(0.5, 0.52, 0.58), uLit: new Color("#e8920c"),
+    uAsphalt: shown("#aeb9d1", EXPOSURE), uCurb: new Color("#3d63ff"), uLane: new Color(0.7, 0.72, 0.78), uLit: new Color("#e8920c"),
   };
   return {
     mesh, uniforms,
@@ -199,8 +199,8 @@ export function buildTraffic(segs: Seg[], count: number, r: () => number) {
   mesh.userData.keepTheme = true; // white, tinted per car: setTheme picks the day colours itself
   // (dim enough not to flare as they pass right under the camera on the avenue)
   const head = new Color(0.62, 0.68, 0.9), tail = new Color(0.72, 0.07, 0.06);
-  // in daylight the cars are dark: navy one way, red the other
-  const headDay = new Color("#1b2552"), tailDay = new Color("#c4261c");
+  // in daylight the cars are plain colours: blue one way, red the other
+  const headDay = new Color("#3553c4"), tailDay = new Color("#c4261c");
   const total = segs.reduce((s, x) => s + x.len, 0);
   const pick = () => { let t = r() * total, i = 0; while (i < segs.length - 1 && t > segs[i].len) { t -= segs[i].len; i++; } return i; };
   const cars = Array.from({ length: count }, (_, i) => {

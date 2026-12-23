@@ -46,7 +46,7 @@ export function buildView(canvas: HTMLCanvasElement, o: { small: boolean; fov: n
   const sky = buildSky();
   scene.add(sky.mesh);
   const camera = new PerspectiveCamera(o.fov, 1, 0.3, 420);
-  const hemi = new HemisphereLight(0x9fb4ff, 0x0a0c14, 1.1);
+  const hemi = new HemisphereLight(0x9fb4ff, 0x0a0c14, 1.5);
   scene.add(hemi);
   const sun = new DirectionalLight(0xffffff, 2.6);
   sun.castShadow = true;
@@ -97,7 +97,7 @@ export function buildView(canvas: HTMLCanvasElement, o: { small: boolean; fov: n
       sky.setTheme(on);
       hemi.color.set(on ? 0xf2f5ff : 0x9fb4ff);
       hemi.groundColor.set(on ? 0x8c95ab : 0x0a0c14);
-      hemi.intensity = on ? 1.5 : 1.1;
+      hemi.intensity = 1.5;
       bloom.enabled = !light && level < 2;
     },
     /** draws a frame; the shadows are drawn again only now and then, and not at all while they do not show */

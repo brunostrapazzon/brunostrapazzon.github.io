@@ -29,6 +29,7 @@ então o site se lê completo sem WebGL, com leitor de tela ou com movimento red
 5. **Os projetos.** Cada projeto é um bairro à beira da avenida; os lotes vazios esperam os próximos. A câmera sobe a avenida
    pelo meio da rua, sempre para a frente, e só vira o olhar para o lado de cada projeto que tem página, enquanto o caminho
    dele até o processador acende; dá para clicar no bairro e a câmera mergulha nele antes de abrir a página do projeto.
+   No fim ela levanta voo da avenida, de costas, até a placa inteira e todos os bairros caberem na tela.
 6. **O resto da página.** A câmera segue uma curva Catmull-Rom pelas seções: a placa vista do alto (na lista
    de projetos, apontar para um projeto deixa o vidro fosco e leva a câmera devagar até o bairro dele),
    três processadores ("Como eu trabalho"), um barramento que acende a cada marco ("Até aqui")

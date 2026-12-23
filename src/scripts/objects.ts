@@ -49,10 +49,11 @@ function router(c: string) {
     l.position.set(-0.45 + i * 0.22, 0.05, 0.54);
     g.add(l);
   });
-  [0.35, 0.6, 0.85].forEach((r, i) => {
+  // (over the antennas, clear of their tips)
+  [0.24, 0.45, 0.66].forEach((r, i) => {
     const arc = part(new TorusGeometry(r, 0.055, 8, 32, Math.PI * 0.6), "#ffffff", 0.06);
     arc.rotation.z = Math.PI * 0.2;
-    arc.position.set(0, 0.55 + i * 0.02, 0.15);
+    arc.position.set(0, 0.95, -0.1);
     arc.userData.pulse = i;
     g.add(arc);
   });
@@ -183,6 +184,21 @@ export function build(kind: string, color: string): Object3D {
   return g;
 }
 
+/** the same surface, `by` further out along its normals (those of a corner's faces together, so it does not tear) */
+function fatter(pos: ArrayLike<number>, nor: ArrayLike<number>, by: number) {
+  const at = (i: number) => `${Math.round(pos[i] * 1e4)},${Math.round(pos[i + 1] * 1e4)},${Math.round(pos[i + 2] * 1e4)}`;
+  const sum = new Map<string, Vector3>();
+  for (let i = 0; i < pos.length; i += 3) {
+    const k = at(i), n = sum.get(k) ?? new Vector3();
+    n.x += nor[i]; n.y += nor[i + 1]; n.z += nor[i + 2];
+    sum.set(k, n);
+  }
+  for (const n of sum.values()) n.normalize().multiplyScalar(by);
+  const out: number[] = [];
+  for (let i = 0; i < pos.length; i += 3) { const n = sum.get(at(i))!; out.push(pos[i] + n.x, pos[i + 1] + n.y, pos[i + 2] + n.z); }
+  return out;
+}
+
 /** The same object as two meshes, its solid parts (coloured point by point) and their outlines, however many parts it
  *  has: for the board, where it turns as one piece. */
 export function buildFlat(kind: string, color: string): Object3D {
@@ -194,9 +210,11 @@ export function buildFlat(kind: string, color: string): Object3D {
     if (!m.isMesh) return;
     const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
     const pos = geo.getAttribute("position").array, nor = geo.getAttribute("normal").array, c = m.material.color;
-    const outline = (m.material as unknown) === outlineMat;
+    // (each part's outline is the part itself, a little fatter all round: scaled up, as the live objects draw it,
+    // it would be thick on one side of an arc and missing on the other)
+    if ((m.material as unknown) === outlineMat) return;
+    line.push(...fatter(pos, nor, 0.022));
     for (let i = 0; i < pos.length; i++) {
-      if (outline) { line.push(pos[i]); continue; }
       solid.pos.push(pos[i]); solid.nor.push(nor[i]); solid.col.push(i % 3 === 0 ? c.r : i % 3 === 1 ? c.g : c.b);
     }
   });
