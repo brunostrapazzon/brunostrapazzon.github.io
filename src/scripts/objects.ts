@@ -208,14 +208,15 @@ export function buildFlat(kind: string, color: string): Object3D {
   const solid = { pos: [] as number[], nor: [] as number[], col: [] as number[] }, line: number[] = [], rim: number[] = [];
   src.traverse((o) => {
     const m = o as Mesh<BufferGeometry, MeshToonMaterial>;
-    if (!m.isMesh) return;
+    if (!m.isMesh || (m.material as unknown) === outlineMat) return;
     const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
     const pos = geo.getAttribute("position").array, nor = geo.getAttribute("normal").array, c = m.material.color;
-    // (each part's outline is the part itself, a little fatter all round: scaled up, as the live objects draw it,
-    // it would be thick on one side of an arc and missing on the other)
-    if ((m.material as unknown) === outlineMat) return;
-    line.push(...fatter(pos, nor, 0.03));
-    rim.push(...fatter(pos, nor, 0.05));
+    // (the outline of each part that has one is the part itself, a little fatter all round: scaled up, as the live
+    // objects draw it, it would be thick on one side of an arc and missing on the other)
+    if (m.parent!.children.some((k) => (k as Mesh).material === outlineMat)) {
+      line.push(...fatter(pos, nor, 0.03));
+      rim.push(...fatter(pos, nor, 0.05));
+    }
     for (let i = 0; i < pos.length; i++) {
       solid.pos.push(pos[i]); solid.nor.push(nor[i]); solid.col.push(i % 3 === 0 ? c.r : i % 3 === 1 ? c.g : c.b);
     }

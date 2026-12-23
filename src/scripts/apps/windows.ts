@@ -151,7 +151,7 @@ const list = document.querySelector(".rows");
 if (list) new IntersectionObserver(([e]) => document.documentElement.classList.toggle("on-list", e.isIntersecting), { rootMargin: "-86% 0px 0px 0px" }).observe(list);
 
 // the dock steps aside while reading downwards and comes back on the way up
-let lastY = 0;
+let lastY = scrollY;
 addEventListener("scroll", () => {
   const y = scrollY, root = document.documentElement;
   if (Math.abs(y - lastY) < 6) return;

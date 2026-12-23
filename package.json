@@ -5,7 +5,8 @@
   "scripts": {
     "gen": "node scripts/generate.mjs",
     "dev": "npm run gen && astro dev",
-    "build": "npm run gen && astro build",
+    "check": "node scripts/check-city.mjs",
+    "build": "npm run gen && npm run check && astro build",
     "preview": "astro preview"
   },
   "dependencies": {

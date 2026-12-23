@@ -448,7 +448,8 @@ export async function start(root: HTMLElement) {
     // the end: the whole board between the header and the closing words, from as near as it fits
     {
       const eye = new PerspectiveCamera(camera.fov, w / h), up = MathUtils.degToRad(tall ? 62 : 41), v = V(0, 0, 0);
-      const top = 1 - (2 * 84) / h, low = 1 - (2 * (h - (tall ? 230 : 222))) / h;
+      // (on low windows, as a phone lying down, the header and the words take their share of the height, not more)
+      const top = 1 - 2 * Math.min(84 / h, 0.15), low = 2 * Math.min((tall ? 230 : 222) / h, 0.43) - 1;
       const seen = (d: number, z: number) => {
         eye.position.set(0, B + d * Math.sin(up), z + d * Math.cos(up));
         eye.lookAt(0, B, z);
@@ -459,7 +460,8 @@ export async function start(root: HTMLElement) {
       let d = 200, z = 0;
       for (let i = 0; i < 40; i++) {
         const s = seen(d, z);
-        d *= 1 + 0.5 * (Math.max((s.back - s.front) / (top - low), s.wide / 0.95) - 1);
+        // (never past what the camera can see)
+        d = Math.min(360, d * (1 + 0.5 * (Math.max((s.back - s.front) / (top - low), s.wide / 0.95) - 1)));
         // (looking further down the board moves it up the screen)
         z += ((top + low) / 2 - (s.back + s.front) / 2) * d * 0.25;
       }
@@ -567,7 +569,8 @@ export async function start(root: HTMLElement) {
     const height = camera.position.y - B;
     // looking straight down there is no sky to tell which way is up: there the top of the screen is the board's far
     // edge (without this the view would spin as it passes the vertical, or with the pointer)
-    camera.up.set(0, 1, xp < 0.6 ? -MathUtils.smoothstep(height, 14, 40) : 0);
+    const down = (camera.position.y - camLook.y) / Math.max(0.001, camera.position.distanceTo(camLook));
+    camera.up.set(0, 1, -MathUtils.smoothstep(down, 0.9, 0.99));
     camera.lookAt(camLook);
     // (from high up nothing is near: a nearer limit there would only make thin layers flicker)
     camera.near = 0.3 + Math.max(0, height - 20) * 0.4;

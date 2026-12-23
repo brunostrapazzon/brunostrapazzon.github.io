@@ -53,9 +53,9 @@ então o site se lê completo sem WebGL, com leitor de tela ou com movimento red
 ```sh
 npm ci            # instala as dependências
 npm run dev       # servidor de desenvolvimento
-npm run build     # gera as imagens e o site em dist/
+npm run build     # confere a planta da cidade, gera as imagens e o site em dist/
 npm run preview   # serve o dist/ localmente
-node scripts/check-city.mjs  # confere a planta da cidade: nada sobreposto, cruzado ou fora de simetria
+npm run check     # só confere a planta da cidade: nada sobreposto, cruzado ou fora de simetria
 ```
 
 Os pontos do holograma vêm de `public/xp/face.bin`, feito a partir de uma foto de frente (cabeça e ombros

@@ -656,7 +656,7 @@ html.on-xp .site-header { background: no-repeat linear-gradient(color-mix(in srg
 @media (hover: hover) and (pointer: fine) { .dock-btn:hover { background: color-mix(in srgb, var(--ac) 22%, transparent); transform: scale(1.06); } .dock-btn:hover .dock-tip { opacity: 1; translate: -50% 0; } }
 .dock-btn:active { transform: scale(0.96); }
 .dock-tip { position: absolute; left: 50%; bottom: calc(100% + 12px); translate: -50% 6px; white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: var(--t-s); font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.15s, translate 0.2s var(--ease); }
-html.dock-away .dock, html.on-list .dock:not(:focus-within), html.on-xp.on-tour .dock { transform: translateY(calc(100% + 32px)); opacity: 0; }
+html:is(.dock-away, .on-list, .on-xp.on-tour) .dock:not(:focus-within) { transform: translateY(calc(100% + 32px)); opacity: 0; }
 @media (max-width: 959px) { .dock { right: 12px; bottom: 12px; } html.on-xp .dock { display: none; } }
 html.win-sheet .dock { display: none; }
 
