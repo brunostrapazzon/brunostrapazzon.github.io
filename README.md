@@ -1,7 +1,7 @@
 # brunostrapazzon.github.io
 
 Portfólio de Bruno Strapazzon: automação e IA aplicada, em português e inglês.
-Site: <https://brunostrapazzon.github.io>
+Site: <https://brunostrapazzon.dev>
 
 ## Como o site funciona
 

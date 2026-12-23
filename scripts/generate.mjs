@@ -127,7 +127,7 @@ function og({ kicker, title, sub, art }) {
   for (const l of tl) { parts.push(`<text x="60" y="${y.toFixed(0)}" font-family="Mona Sans" font-weight="800" font-size="${size}" letter-spacing="${-size * 0.035}" fill="#ffffff">${esc(l)}</text>`); y += size * 0.9; }
   const top = `<text x="62" y="92" font-family="Mona Sans" font-weight="800" font-size="30" fill="#ffffff">${esc(kicker)}</text>` +
     `<text x="62" y="130" font-family="Mona Sans" font-weight="500" font-size="26" fill="#ffffff" fill-opacity=".82">${esc(sub)}</text>` +
-    `<text x="${W - 62}" y="92" text-anchor="end" font-family="Mona Sans" font-weight="500" font-size="24" fill="#ffffff" fill-opacity=".82">brunostrapazzon.github.io</text>`;
+    `<text x="${W - 62}" y="92" text-anchor="end" font-family="Mona Sans" font-weight="500" font-size="24" fill="#ffffff" fill-opacity=".82">brunostrapazzon.dev</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${art.defs}<linearGradient id="shade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset=".3" stop-color="#000" stop-opacity="0"/><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></linearGradient></defs><svg width="${W}" height="${H}" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice">${art.body}</svg><rect width="${W}" height="${H}" fill="url(#shade)"/>${top}${parts.join("")}</svg>`;
 }
 function png(svg) {
