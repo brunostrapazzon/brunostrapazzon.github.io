@@ -62,7 +62,7 @@ export function buildParts(o: {
   const silver = toonMat("#848da5"), moduleBoard = toonMat("#1f4296"), memChip = toonMat("#090c14");
   // the module's heat spreader: brushed aluminium, with a dark raised panel on each face
   const spreader = toonMat("#6b779a"), accent = toonMat("#0f1422"), dimmLatch = toonMat("#4d5672");
-  const smdBody = toonMat("#151a27"), smdEnd = toonMat("#6f7a99");
+  const smdBody = toonMat("#151a27"), smdEnd = toonMat("#4a5473");
   const glow = new MeshBasicMaterial({ color: new Color("#5b78ff").multiplyScalar(1.35), toneMapped: false });
   const metal = toonMat("#6f7891"), sink = toonMat("#303b5a"), fin = toonMat("#46527a"), plate = toonMat("#1a2034");
   const shroudTop = toonMat("", canvasTex(256, 64, (g) => {
@@ -194,7 +194,7 @@ export function buildParts(o: {
     put("shroud", x, top + 1.8, z, d, 3.6, w, Math.PI / 2);
     put("glow", x + w / 2, top + 3.55, z, 0.14, 0.08, d);
     // (network over USB, two USB stacks, the two video ports, and the audio block)
-    for (const [dz, len, h] of [[-11.6, 3.4, 3], [-7, 2.6, 2.6], [-3.4, 2.6, 2.6], [0.6, 3, 1.3], [4.4, 2.4, 1.3], [10, 5, 2.8]]) put("port", BOARD.x0 + 0.2, top + h / 2, z + dz, 1.8, h, len);
+    for (const [dz, len, h] of [[-11.6, 3.4, 3], [-7, 2.6, 2.6], [-3.4, 2.6, 2.6], [0.6, 3, 1.3], [4.4, 2.4, 1.3], [10, 5, 2.8]]) put("port", BOARD.x0 + 0.4, top + h / 2, z + dz, 2.4, h, len);
     label("LAN", 0.6, -36, -44.2);
     label("USB", 0.6, -36, -51.6);
   }
@@ -252,7 +252,7 @@ export function buildParts(o: {
   // by day these stay slate, as they are at night: a pale board needs its dark hardware to read as one
   const slate = new Set(["slot", "dimmSlot", "sink", "fin", "shroud", "atx", "header", "eps", "m2", "sata", "holder"]);
   // the ones with a drawn line round them
-  const drawn = new Set(["cap", "slot", "armor", "sink", "shroud", "port", "atx", "header", "eps", "m2", "sata", "holder", "metal"]);
+  const drawn = new Set(["cap", "slot", "dimmSlot", "dimm", "armor", "sink", "fin", "shroud", "port", "atx", "header", "eps", "m2", "sata", "holder", "metal"]);
   for (const [name, k] of kinds) {
     if (!k.list.length) continue;
     const m = new InstancedMesh(k.geo, k.mat, k.list.length);
@@ -261,7 +261,7 @@ export function buildParts(o: {
     m.receiveShadow = true;
     m.userData.keepTheme = slate.has(name);
     group.add(m);
-    if (drawn.has(name)) group.add(outlined(m, 0.045, k.geo === cyl ? 1 : 2));
+    if (drawn.has(name)) group.add(outlined(m));
   }
   return group;
 }

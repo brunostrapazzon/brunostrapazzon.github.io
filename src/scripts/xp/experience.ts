@@ -107,7 +107,7 @@ export async function start(root: HTMLElement) {
   };
   // down over the front edge, looking up the avenue
   const door = tour[0]?.z ?? 20;
-  road(0.59, door + 20, 0, 0, door - 8, 5);
+  road(0.59, door + 10, 0, 0, door - 14, 4.5);
   // a panel's window is ±0.055 of the opening, once the camera has turned to its project; with stops closer than twice that, it shrinks to half the gap
   const panelFit = n > 1 ? Math.min(1, span / (n - 1) / 0.14) : 1;
   // (and with more than the four of today, so do the rest at each stop and the time its way stays lit)
@@ -122,17 +122,19 @@ export async function start(root: HTMLElement) {
     from = z;
     // two keys with nearly the same view: the camera all but rests at each district for a moment (it still creeps
     // forwards: between two equal keys the curve would swing back)
-    road(p - rest, z + 0.3, d.x * 0.62, 1.7, d.z);
-    road(p + rest, z - 0.3, d.x * 0.62, 1.7, d.z);
+    // (every other one from closer by, its building larger, so the four views are not one stamp)
+    const step = i % 2 ? -2.4 : 0, lx = d.x * (i % 2 ? 0.66 : 0.6), ly = i % 2 ? 2.6 : 2.3;
+    road(p - rest, z + step + 0.3, lx, ly, d.z);
+    road(p + rest, z + step - 0.3, lx, ly, d.z);
     panelKeys.push(p);
     // and between two of them it looks ahead, up the road, already leaning to the next one's side
     const next = tour[i + 1];
-    if (next && next.z < d.z) road(p + span / (n - 1) / 2, (z + next.z) / 2, next.x * 0.25, 1.3, next.z - 12, -0.4);
+    if (next && next.z < d.z) road(p + span / (n - 1) / 2, (z + next.z) / 2, next.x * 0.25, 1.3, next.z - 12, 0.8);
   });
   // the opening ends high over the avenue: the camera lifts off, backwards, until every district and the processor
   // are in view, with the front of the board left clear under the closing words
   const above = { p: 1, pos: V(0, 0, 0), look: V(0, 0, 0) };
-  xpKeys.push({ p: 0.925, pos: V(0, B + 19, 20), look: V(0, B, -20) }, above);
+  xpKeys.push({ p: 0.92, pos: V(0, B + 22, 20), look: V(0, B, -18) }, above);
 
   // ---------- the stops after the opening, anchored to the sections ----------
   const story = (name: string) => document.querySelector<HTMLElement>(`[data-story="${name}"]`);
@@ -390,15 +392,15 @@ export async function start(root: HTMLElement) {
     listOffX = w / h > 1.1 ? -0.2 * w : 0;
     offY = w / h < 0.8 ? 0.2 * h : w / h < 1.1 ? 0.12 * h : 0;
     // the avenue, higher and further back on tall screens, where the view is narrower
-    const tall = w / h < 0.8, eye = tall ? 6.4 : 4.7, back = tall ? STAND + 5.5 : STAND;
+    const tall = w / h < 0.8, eye = tall ? 6.2 : 3.5, back = tall ? STAND + 5 : STAND;
     for (const { key, z, look: [lx, ly, lz], high } of drive) {
       key.pos.set(0, B + eye + high, z + back);
       // (there the project is in the middle of the screen, over its panel, not beside it)
-      key.look.set(tall ? lx * 1.6 : lx, B + (tall ? ly - 3 : ly), lz);
+      key.look.set(tall ? lx * 1.6 : lx, B + (tall ? ly - 3.6 : ly), lz);
     }
     // (narrow screens see that first pair from further off, whole)
-    xpKeys[2].pos.set(0, B + (tall ? 52 : 30), tall ? 20 : -7);
-    xpKeys[2].look.set(0, B, tall ? -8 : -12);
+    xpKeys[2].pos.set(0, B + 52, tall ? 14 : 0);
+    xpKeys[2].look.set(0, B, tall ? -8.5 : -8.6);
     // the end: the whole board between the header and the closing words, from as near as it fits
     {
       const eye = new PerspectiveCamera(camera.fov, w / h), up = MathUtils.degToRad(tall ? 62 : 41), v = V(0, 0, 0);
@@ -570,13 +572,13 @@ export async function start(root: HTMLElement) {
     // stays sharp enough to be recognised
     const faceUp = Math.max(1 - MathUtils.smoothstep(xp, 0.06, 0.2), rebuild);
     // (and among the districts, or the projects' own white parts would lose their shape)
-    bloom.strength = 0.85 - 0.55 * faceUp - 0.57 * MathUtils.smoothstep(xp, 0.2, 0.36) * (1 - faceUp);
+    bloom.strength = 0.85 - 0.55 * faceUp - 0.57 * MathUtils.smoothstep(xp, 0.2, 0.36) * (1 - faceUp) - 0.12 * MathUtils.smoothstep(xp, 0.55, 0.62) * (1 - MathUtils.smoothstep(xp, 0.92, 0.97));
     // the board stays in fog until the face starts to fall
     let fogD = MathUtils.lerp(0.02, 0.13, 1 - MathUtils.smoothstep(xp, 0.12, 0.32));
     // high above the board the fog thins out, so the whole board is seen clearly (and in daylight it is always thinner:
     // a pale haze hides more than a dark one)
     const aloft = MathUtils.smoothstep(height, 20, 90);
-    board.setAloft(1 + 1.1 * aloft, MathUtils.smoothstep(height, 13, 28) * Math.atan2(height, Math.hypot(camera.position.x - camLook.x, camera.position.z - camLook.z)) * 0.85);
+    board.setAloft(1 + 1.4 * aloft, MathUtils.smoothstep(height, 13, 28) * Math.atan2(height, Math.hypot(camera.position.x - camLook.x, camera.position.z - camLook.z)) * 0.85);
     const far = Math.max(height, camera.position.distanceTo(CORE_FACE));
     fogD = MathUtils.lerp(day ? fogD * 0.45 : fogD, 0.17 / far, MathUtils.smoothstep(height, 13, 40));
     // and at the contact it closes in completely: the board is gone, the face is alone on the background
@@ -642,7 +644,7 @@ export async function start(root: HTMLElement) {
     // empty lots show where the next projects go
     const passing = MathUtils.smoothstep(xp, 0.55, 0.6) * (1 - MathUtils.smoothstep(xp, 0.92, 0.97));
     const all = MathUtils.smoothstep(xp, 0.95, 1) * (1 - blurIn);
-    board.setVacant(all * (reduce ? 1 : 0.8 + 0.2 * Math.sin(time * 2.4)));
+    board.setFinale(all, reduce ? 1 : 0.8 + 0.2 * Math.sin(time * 2.4));
     const shownAt = Math.max(listW, ...panelKeys.map((k) => near(xp, k)));
     for (const d of districts) {
       const i = tour.indexOf(d), at = Math.max(i < 0 ? 0 : near(xp, panelKeys[i]), d.slug === listSlug ? listW : 0);

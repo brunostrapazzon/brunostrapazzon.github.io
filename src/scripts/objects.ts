@@ -199,12 +199,13 @@ function fatter(pos: ArrayLike<number>, nor: ArrayLike<number>, by: number) {
   return out;
 }
 
-/** The same object as two meshes, its solid parts (coloured point by point) and their outlines, however many parts it
- *  has: for the board, where it turns as one piece. */
+/** The same object as three meshes, however many parts it has: its solid parts (coloured point by point), their
+ *  outlines, and a thin pale rim outside those, for the dark board, where a dark line alone would not show. For the
+ *  board, where it turns as one piece. */
 export function buildFlat(kind: string, color: string): Object3D {
   const src = build(kind, color);
   src.updateMatrixWorld(true);
-  const solid = { pos: [] as number[], nor: [] as number[], col: [] as number[] }, line: number[] = [];
+  const solid = { pos: [] as number[], nor: [] as number[], col: [] as number[] }, line: number[] = [], rim: number[] = [];
   src.traverse((o) => {
     const m = o as Mesh<BufferGeometry, MeshToonMaterial>;
     if (!m.isMesh) return;
@@ -213,7 +214,8 @@ export function buildFlat(kind: string, color: string): Object3D {
     // (each part's outline is the part itself, a little fatter all round: scaled up, as the live objects draw it,
     // it would be thick on one side of an arc and missing on the other)
     if ((m.material as unknown) === outlineMat) return;
-    line.push(...fatter(pos, nor, 0.022));
+    line.push(...fatter(pos, nor, 0.03));
+    rim.push(...fatter(pos, nor, 0.05));
     for (let i = 0; i < pos.length; i++) {
       solid.pos.push(pos[i]); solid.nor.push(nor[i]); solid.col.push(i % 3 === 0 ? c.r : i % 3 === 1 ? c.g : c.b);
     }
@@ -226,7 +228,8 @@ export function buildFlat(kind: string, color: string): Object3D {
   const body = new Mesh(geo({ position: solid.pos, normal: solid.nor, color: solid.col }), new MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() }));
   body.castShadow = true;
   const g = new Group();
-  g.add(body, new Mesh(geo({ position: line }), outlineMat));
+  const pale = new Color(color).lerp(new Color("#ffffff"), 0.45);
+  g.add(body, new Mesh(geo({ position: line }), outlineMat), new Mesh(geo({ position: rim }), new MeshBasicMaterial({ color: pale, side: BackSide })));
   return g;
 }
 

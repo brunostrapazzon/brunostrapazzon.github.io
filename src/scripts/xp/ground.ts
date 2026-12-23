@@ -70,7 +70,9 @@ export function buildGround(y: number, center: Vector2, half: Vector2) {
   const side = new Mesh(new BoxGeometry(half.x * 2, T, half.y * 2), new MeshBasicMaterial({ color: "#0a1024" }));
   side.position.set(center.x, y - T / 2 - 0.01, center.y);
   // the case floor: plain and dark, far enough below to read as a separate surface
-  const floor = new Mesh(new PlaneGeometry(1600, 1600), new MeshBasicMaterial({ color: "#04060b" }));
+  const NIGHT = new Color("#04060b"), PAPER = shown("#eef0f5", EXPOSURE);
+  const floor = new Mesh(new PlaneGeometry(1600, 1600), new MeshBasicMaterial({ color: NIGHT }));
+  floor.userData.keepTheme = true;
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = y - 4;
   // the board forms with the hologram's points; its wide surfaces glow less as they do, and the case was always there
@@ -94,6 +96,8 @@ export function buildGround(y: number, center: Vector2, half: Vector2) {
     mesh: group, uniforms,
     setTheme(on: boolean) {
       shadow.visible = on;
+      // (by day as pale as the page's paper)
+      floor.material.color.copy(on ? PAPER : NIGHT);
       uniforms.uBase.value.copy(on ? light.base : darkCols.base);
       uniforms.uTrace.value.copy(on ? light.trace : darkCols.trace);
       uniforms.uHot.value.copy(on ? light.hot : darkCols.hot);

@@ -28,7 +28,7 @@ export async function start(root: HTMLElement) {
   const districts: District[] = JSON.parse(root.dataset.districts!);
   const d = districts.find((x) => x.slug === root.dataset.slug) ?? districts[0];
   await pause();
-  const board = buildBoard(districts, JSON.parse(root.dataset.marks!), await models, { lite: small });
+  const board = buildBoard(districts, JSON.parse(root.dataset.marks!), await models, { lite: small, quiet: d.slug });
   board.setFog(FOG);
   scene.add(board.group);
   sun.target.position.set(d.x, BOARD_Y, d.z);
@@ -45,6 +45,8 @@ export async function start(root: HTMLElement) {
     fog.color.copy(haze);
     board.setFogColor(haze);
     board.setTheme(l);
+    // (the other projects stay in the background of this one's page)
+    for (const o of districts) board.light(o.slug, o === d ? 1 : 0.3);
     skip = true; // the next frame draws, even when reading
     wakeUntil = performance.now() + 1000;
   }
@@ -66,7 +68,7 @@ export async function start(root: HTMLElement) {
     // the project's object sits right of the title on wide screens, above it on tall ones (clear of the way back)
     offX = w / h > 1.1 ? -0.23 * w : w / h < 0.8 ? -0.1 * w : 0;
     // (and smaller there, so it fits over the title)
-    offY = w / h < 0.8 ? 0.22 * h : w / h < 1.1 ? 0.2 * h : 0.06 * h;
+    offY = w / h < 0.8 ? 0.245 * h : w / h < 1.1 ? 0.2 * h : 0.06 * h;
     far = w / h < 0.8 ? 1.5 : 1;
   }
   addEventListener("resize", resize);

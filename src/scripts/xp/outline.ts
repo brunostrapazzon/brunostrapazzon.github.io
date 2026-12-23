@@ -1,19 +1,23 @@
 // The drawn line round the board's buildings and parts, as the projects' own objects have one: each shape once more,
-// a little wider, inside out. One material for all of them, so the theme sets its colour in one place.
-import { BackSide, InstancedMesh, MeshBasicMaterial, Object3D } from "three";
+// a little larger all round, inside out. One material for all of them, so the theme sets its colour in one place.
+import { BackSide, BufferGeometry, InstancedMesh, MeshBasicMaterial, Object3D, Vector3 } from "three";
 
 export const LINE = new MeshBasicMaterial({ side: BackSide });
 const tmp = new Object3D();
 
-/** the outline of an instanced mesh, `by` wide in the board's units (`k`: 2 for shapes 1 across, 1 for those 1 in radius) */
-export function outlined(mesh: InstancedMesh, by = 0.045, k = 2) {
-  const line = new InstancedMesh(mesh.geometry, LINE, mesh.count);
+/** The outline of an instanced mesh, `by` wide in the board's units, standing on the same ground as the shape. A shape
+ *  of stacked pieces needs care: raised, the underside of its upper piece would cover the roof below. So it gives a
+ *  plain shape of the same size to outline instead (`as`), or an outline a little lower than itself (`rise` < 0). */
+export function outlined(mesh: InstancedMesh, by = 0.055, { as = mesh.geometry, rise = by }: { as?: BufferGeometry; rise?: number } = {}) {
+  const line = new InstancedMesh(as, LINE, mesh.count);
+  as.computeBoundingBox();
+  const { min } = as.boundingBox!, size = as.boundingBox!.getSize(new Vector3());
   for (let i = 0; i < mesh.count; i++) {
     mesh.getMatrixAt(i, tmp.matrix);
     tmp.matrix.decompose(tmp.position, tmp.quaternion, tmp.scale);
-    // (and lower than the shape, standing on the same ground, or it would show through the roof)
-    tmp.position.y -= tmp.scale.y * 0.06;
-    tmp.scale.set(tmp.scale.x + by * k, tmp.scale.y * 0.88, tmp.scale.z + by * k);
+    const grow = rise / size.y;
+    tmp.position.y -= grow * min.y;
+    tmp.scale.set(tmp.scale.x + (2 * by) / size.x, tmp.scale.y + grow, tmp.scale.z + (2 * by) / size.z);
     tmp.updateMatrix();
     line.setMatrixAt(i, tmp.matrix);
   }
