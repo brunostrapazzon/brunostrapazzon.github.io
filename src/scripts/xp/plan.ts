@@ -94,7 +94,7 @@ const FAR: Block[] = [{
 const ROWS = [-16, 0, 16, 32];
 
 /** `n` parallel wires, `gap` apart, along the line through `mid`: their corners are mitred, so they never meet */
-export function bundle(mid: P[], n: number, gap: number, slug?: string): Wire[] {
+function bundle(mid: P[], n: number, gap: number, slug?: string): Wire[] {
   const dir = mid.slice(1).map(([x, z], i): P => { const dx = x - mid[i][0], dz = z - mid[i][1], l = Math.hypot(dx, dz); return [dx / l, dz / l]; });
   return Array.from({ length: n }, (_, k) => {
     const off = (k - (n - 1) / 2) * gap;

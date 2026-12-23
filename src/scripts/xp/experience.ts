@@ -92,7 +92,8 @@ export async function start(root: HTMLElement) {
   const overview = [{ p: 0.5, pos: V(0, 0, 0), look: V(0, 0, 0) }, { p: 0.57, pos: V(0, 0, 0), look: V(0, 0, 0) }];
   xpKeys.push(...overview);
   // the opening stops at the districts of the projects with a page
-  const tour = districts.filter((d) => d.stop);
+  // (in the order it meets them; the panels come in the same one: see boardProjects)
+  const tour = districts.filter((d) => d.stop).sort((a, b) => b.z - a.z);
   const FIRST = 0.66, LAST = 0.9, span = LAST - FIRST, n = tour.length;
   // the avenue's own views (their height and how far before each project, for the screen, in resize): the camera
   // stays over the middle of the road and only its look goes to the side
@@ -103,21 +104,28 @@ export async function start(root: HTMLElement) {
     drive.push({ key, z, look: [lx, ly, lz], high });
   };
   // down over the front edge, looking up the avenue
-  road(0.615, (tour[0]?.z ?? 20) + 22, 0, 0, 24, 9);
+  const door = tour[0]?.z ?? 20;
+  road(0.615, door + 22, 0, 0, door - 8, 9);
+  // a panel's window is ±0.07 of the opening; with stops closer than twice that, it shrinks to half the gap
+  const panelFit = n > 1 ? Math.min(1, span / (n - 1) / 0.14) : 1;
+  // (and with more than the four of today, so do the rest at each stop and the time its way stays lit)
+  const close = n > 1 ? Math.min(1, span / (n - 1) / 0.08) : 1;
   const panelKeys: number[] = [];
+  let from = Infinity;
   tour.forEach((d, i) => {
-    const p = n > 1 ? FIRST + (span * i) / (n - 1) : 0.75, rest = 0.014;
+    const p = n > 1 ? FIRST + (span * i) / (n - 1) : 0.75, rest = 0.014 * close;
+    // (of two projects facing each other, the second is seen from a step further on: the camera never goes back)
+    const z = Math.min(d.z, from - 1.5);
+    from = z;
     // two keys with nearly the same view: the camera all but rests at each district for a moment (it still creeps
     // forwards: between two equal keys the curve would swing back)
-    road(p - rest, d.z + 0.3, d.x * 0.62, 1.5, d.z);
-    road(p + rest, d.z - 0.3, d.x * 0.62, 1.5, d.z);
+    road(p - rest, z + 0.3, d.x * 0.62, 1.5, d.z);
+    road(p + rest, z - 0.3, d.x * 0.62, 1.5, d.z);
     panelKeys.push(p);
     // and between two of them it looks ahead, up the road, already leaning to the next one's side
     const next = tour[i + 1];
-    if (next) road(p + span / (n - 1) / 2, (d.z + next.z) / 2, next.x * 0.25, 1.3, next.z - 12, 0.3);
+    if (next && next.z < d.z) road(p + span / (n - 1) / 2, (z + next.z) / 2, next.x * 0.25, 1.3, next.z - 12, 0.3);
   });
-  // a panel's window is ±0.07 of the opening; with stops closer than twice that, it shrinks to half the gap
-  const panelFit = n > 1 ? Math.min(1, span / (n - 1) / 0.14) : 1;
   // the opening ends at the top of the avenue, before the processor, looking down enough to leave clear ground
   // under the closing words
   road(1, -25, 0, 0, ZONES.core[1] + 13.5, 3);
@@ -582,10 +590,10 @@ export async function start(root: HTMLElement) {
       setVis(s.el, o, (1 - o) * 14, waits && s.el === heroEl && inn * out > 0.02);
     }
     // the project the camera stops at (or the one pointed at in the list): its way to the processor lights up
-    tour.forEach((d, i) => {
-      const at = 1 - MathUtils.smoothstep(Math.abs(xp - panelKeys[i]), 0.02, 0.05);
+    for (const d of districts) {
+      const i = tour.indexOf(d), at = i < 0 ? 0 : 1 - MathUtils.smoothstep(Math.abs(xp - panelKeys[i]), 0.02 * close, 0.05 * close);
       board.setRoute(d.slug, Math.max(at, d.slug === listSlug ? listW : 0));
-    });
+    }
     for (const p of panels) {
       // each panel holds for a while, then gives way before the next stop (the window narrows with more stops,
       // so it is gone by the halfway point and two panels never show at once)

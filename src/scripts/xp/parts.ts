@@ -197,7 +197,7 @@ export function buildParts(o: {
     const ex = BOARD.x0 - 1.2;
     for (const [dz, len, h] of [[-13, 2.6, 2.8], [-9, 2.4, 2.4], [-5, 2.4, 2.4], [-0.8, 3.0, 1.4], [3.4, 2.4, 2.4], [7.4, 2.4, 2.4]]) put("port", ex, top + h / 2, z + dz, 3.6, h, len);
     jack.forEach((_, i) => put(`jack${i}`, ex + 0.3, top + 0.45 + i * 0.9, z + 11.6, 0.4, 0.8, 0.4));
-    label("LAN", 0.6, -36, -37.6);
+    label("LAN", 0.6, -36, -44.2);
     label("USB", 0.6, -36, -51.6);
   }
 

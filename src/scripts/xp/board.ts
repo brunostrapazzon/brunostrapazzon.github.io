@@ -200,7 +200,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       obj.userData.home = obj.position.clone();
       obj.userData.keepTheme = true;
       // it faces the camera where it stops for it, on the avenue (see experience.ts)
-      obj.userData.turn = Math.atan2(-c.x, STAND);
+      obj.rotation.y = obj.userData.turn = Math.atan2(-c.x, STAND);
       obj.userData.phase = r() * 6;
       group.add(obj);
       objs.push(obj);
@@ -240,12 +240,13 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     return new Mesh(g, mat);
   };
   group.add(copper(traces, new MeshBasicMaterial({ color: "#2f4fc8", side: DoubleSide })));
-  // each project's way to the processor again, just over the first, in its colour: it fades in when it lights up
+  // each project's way to the processor again, in its colour, over the streets and the vias so that it shows whole:
+  // it fades in when it lights up
   const routes = new Map(districts.map((d) => {
     // (a pale colour is drawn darker, or it would flare: all the ways glow alike)
     const tone = new Color(d.color), glow = Math.min(1, 0.3 / (0.2126 * tone.r + 0.7152 * tone.g + 0.0722 * tone.b));
     const mat = new MeshBasicMaterial({ color: tone.multiplyScalar(glow), side: DoubleSide, transparent: true, opacity: 0, depthWrite: false });
-    const mesh = copper(traces.filter((t) => t.slug === d.slug), mat, 0.012);
+    const mesh = copper(traces.filter((t) => t.slug === d.slug), mat, 0.016);
     mesh.visible = false;
     mesh.userData.keepTheme = true;
     group.add(mesh);
