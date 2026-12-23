@@ -48,7 +48,7 @@ export function init(root: HTMLElement) {
     const [cmd, ...args] = raw.trim().toLowerCase().split(/\s+/);
     line(`<span class="term-ps">$</span> ${esc(raw)}`, "term-echo");
     if (!cmd) return;
-    if (cmd === C.help || cmd === "help" || cmd === "ajuda") line(d.help.map(([c, w]) => `<b>${c}</b>  ${w}`).join("<br>"));
+    if (cmd === C.help || cmd === "help" || cmd === "ajuda") line(d.help.map(([c, w]) => `<b>${esc(c)}</b>  ${esc(w)}`).join("<br>"));
     else if (cmd === C.about || cmd === "whoami") line(esc(d.about));
     else if (cmd === C.projects || cmd === "ls") line(`${d.projects}<br>${links.map((l) => a(l.href, l.title)).join("<br>")}`);
     else if (cmd === C.open || cmd === "open") {

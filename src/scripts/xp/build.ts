@@ -22,7 +22,7 @@ uniform float uBuildR, uBuildW, uBuildY; uniform vec3 uBuildCol;
 float bHash(vec2 p) { p = fract(p * vec2(234.34, 435.345)); p += dot(p, p + 34.23); return fract(p.x * p.y); }
 // how far the front is past a point: 0 not reached yet, 1 finished
 float buildK(vec2 xz, float fine) {
-  vec2 block = floor(vec2(xz.x - 6.0, xz.y) / 12.0);
+  vec2 block = floor(vec2(xz.x, xz.y - 8.0) / 16.0);
   float d = max(abs(xz.x), abs(xz.y)) + bHash(block + 3.1) * 5.0 + fine * (bHash(floor(xz / 1.5)) - 0.5) * 3.0;
   return clamp((uBuildR - d) / uBuildW, 0.0, 1.0);
 }`;

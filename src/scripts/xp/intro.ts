@@ -8,16 +8,15 @@
 // The intro is armed before the first paint by a small script in the page head (see Base.astro), which also
 // drops it for reduced motion, links to a section and the back button. The page's own start-up script lets
 // the page open normally if the 3D cannot start in time.
-import { MathUtils, Matrix4, Vector2, Vector3, type PerspectiveCamera } from "three";
+import { MathUtils, Vector2, Vector3, type PerspectiveCamera } from "three";
+import { SPACING } from "./hologram";
 import { buildMorph, sampleText, type Formation } from "./morph";
 
 /** how far in front of the camera the large face and the name are drawn */
 const D = 7;
 /** the part of the face model that is fitted on screen: from the top of the head down to the neck
- *  (the bust below it fades out, as in the hologram) */
-const NECK = -0.8;
-/** how far a point's twin sits from it (the light ground draws the face with twice the points), in the model's units */
-const JIT = 0.024;
+ *  (the bust ends just above, under the collar: the rest is room between it and the name) */
+const NECK = -1.3;
 
 export interface IntroView {
   /** the rest of the opening (0 hidden, 1 shown) */
@@ -35,17 +34,18 @@ export interface IntroView {
 const DONE: IntroView = { hero: 1, offset: 1, holo: 1, look: 1, busy: false };
 
 export function buildIntro(o: {
-  /** the face model (x, y, z per point) and the brightness of each point */
-  model: Float32Array; lum: Float32Array;
-  /** and its tone as painted on the light ground, and how much of it is painted (see softLum and bustKeep in hologram.ts) */
-  soft: Float32Array; keep: Float32Array;
+  /** the face model (x, y, z per point), the brightness of each point and the direction it has to be seen from */
+  model: Float32Array; lum: Float32Array; nrm: Float32Array;
   /** where each of the hologram's points is in the scene, its face formed and still */
   face: Float32Array;
   /** the hologram's scale, which the face lands in */
   faceScale: number;
   /** the name's text, laid out by the page; its letters are filled with points */
   name: HTMLElement;
-  nName: number; pr: number;
+  /** how many points it has, and how much each one glows on the dark ground (more points, less each) */
+  nName: number; thin: number; pr: number;
+  /** how large the face's points are in flight, against their usual size (small screens crowd them) */
+  flying: number;
   /** how bright each of the face's points is, drawn as a photograph (dense faces need less) */
   gain: number;
 }) {
@@ -54,12 +54,14 @@ export function buildIntro(o: {
   const lum = new Float32Array(n);
   lum.set(o.lum);
   lum.fill(0.85, nFace);
-  const soft = new Float32Array(lum), keep = new Float32Array(n).fill(1);
-  soft.set(o.soft);
-  keep.set(o.keep);
-  const m = buildMorph(new Float32Array(n * 3), lum, o.pr, soft, keep);
+  const nrm = new Float32Array(n * 3);
+  nrm.set(o.nrm);
+  const m = buildMorph(new Float32Array(n * 3), lum, o.pr, nrm);
   // the face's points (the first ones) turn together, towards the mouse
   m.uniforms.uNFace.value = nFace;
+  // the name has many fine points, close together: each glows a little less, or the letters would blur into one light
+  m.uniforms.uThin.value = o.thin;
+  m.uniforms.uFlying.value = o.flying;
   // drawn as a photograph, like the hologram it hands over to
   m.uniforms.uPhoto.value = 1;
   m.uniforms.uGain.value = o.gain;
@@ -67,9 +69,6 @@ export function buildIntro(o: {
   m.points.visible = true;
   m.uniforms.uAlpha.value = 0;
 
-  // the bust fades out below the neck, as in the hologram
-  const bust = new Float32Array(n);
-  for (let i = 0; i < nFace; i++) bust[i] = MathUtils.smoothstep(o.model[i * 3 + 1], -1.95, -0.95);
 
   // the part of the model that has to fit on screen
   let xMin = Infinity, xMax = -Infinity, yMax = -Infinity, zSum = 0, zN = 0;
@@ -93,38 +92,49 @@ export function buildIntro(o: {
   const into = Array.from({ length: o.nName }, () => Math.floor(r() * nFace));
 
   /** the large face, centred above the name, and the name itself, in the camera's own space */
-  function formation(camera: PerspectiveCamera): Formation {
+  function formation(camera: PerspectiveCamera): Formation & { turn(): void } {
     const pts = new Float32Array(n * 3), dim = new Float32Array(n);
     const ih = innerHeight;
     const halfH = D * Math.tan(MathUtils.degToRad(camera.fov / 2)), halfW = halfH * camera.aspect;
     const unit = (2 * halfH) / ih;                       // local units per screen pixel
     const nr = o.name.getBoundingClientRect();
-    // the face fills the space between the top of the screen and the name, its neck reaching into the name
+    // the face fills the space between the top of the screen and the name, its collar ending just over the name
     // (a margin at the top: the head has depth, and its front comes out larger than the plane it is fitted in)
-    const top = ih * 0.12, bottom = nr.top + nr.height * 0.2;
+    const top = ih * 0.12, bottom = nr.top;
     const k = Math.min(((bottom - top) * unit) / (yMax - NECK), (2 * halfW * 0.74) / (xMax - xMin));
-    const midY = halfH - ((top + bottom) / 2) * unit, xc = (xMin + xMax) / 2;
+    // (where the width limits it, on tall screens, the room left goes mostly over it: it stays near the name)
+    const spare = (bottom - top) * unit - (yMax - NECK) * k;
+    const midY = halfH - ((top + bottom) / 2) * unit - spare * 0.28, xc = (xMin + xMax) / 2;
     for (let i = 0; i < nFace; i++) {
       pts[i * 3] = (o.model[i * 3] - xc) * k;
       pts[i * 3 + 1] = midY + (o.model[i * 3 + 1] - (yMax + NECK) / 2) * k;
       pts[i * 3 + 2] = -D + o.model[i * 3 + 2] * k;
-      dim[i] = bust[i];
+      dim[i] = 1;
     }
-    pts.set(sampleText(o.name, o.nName, camera, D), nFace * 3);
+    const name = sampleText(o.name, o.nName, camera, D);
+    pts.set(name.pts, nFace * 3);
     dim.fill(1.1, nFace);
-    // the head turns about its own middle
-    m.uniforms.uPivot.value.set(0, midY, -D + zMid * k);
-    m.uniforms.uJit.value = JIT * k;
-    return { local: true, pts, dim };
+    return { local: true, pts, dim, turn() {
+      // the head turns about its own middle
+      m.uniforms.uPivot.value.set(0, midY, -D + zMid * k);
+      m.uniforms.uModel.value.set((yMax + NECK) / 2, k);
+      m.uniforms.uSpan.value.set(SPACING * k, SPACING * k, name.span);
+    } };
+  }
+  /** flies to it; how its head turns is set only then, for the flight starts from where the last one's points are */
+  function form(time: number, camera: PerspectiveCamera, duration: number) {
+    const f = formation(camera);
+    m.to(f, time, camera.matrixWorld, duration);
+    f.turn();
   }
 
   /** the hologram's own place: the face points to their twins, the name's points into the face */
   function landing(): Formation {
     const pts = new Float32Array(n * 3), dim = new Float32Array(n);
     pts.set(o.face);
-    dim.set(bust.subarray(0, nFace));
+    dim.fill(1, 0, nFace);
     into.forEach((j, i) => pts.set(o.face.subarray(j * 3, j * 3 + 3), (nFace + i) * 3));
-    m.uniforms.uJit.value = JIT * o.faceScale;
+    m.uniforms.uSpan.value.y = SPACING * o.faceScale;
     return { local: false, pts, dim };
   }
 
@@ -152,10 +162,12 @@ export function buildIntro(o: {
   addEventListener("hashchange", away);
   addEventListener("scroll", away, { passive: true });
 
-  const v = new Vector3(), still = new Vector2(), yaw = new Matrix4(), pitch = new Matrix4();
+  const v = new Vector3(), still = new Vector2();
   return {
     points: m.points,
     setInk: m.setInk,
+    /** the points' size in the canvas's own pixels, when its resolution changes */
+    scalePoints(k: number) { m.uniforms.uPR.value *= k; },
     /** the layout changed (the window was resized): the formation is drawn again */
     relayout() { relayout = true; },
     /** `look`: where the mouse is (-1..1 across and down the screen), already smoothed */
@@ -170,18 +182,22 @@ export function buildIntro(o: {
           v.fromArray(from, i * 3).applyMatrix4(camera.matrixWorld).toArray(start, i * 3);
         }
         m.place(start);
-        m.to(formation(camera), time, camera.matrixWorld, 2.8);
+        form(time, camera, 2.8);
         m.uniforms.uSwirl.value = 0.5;
         m.points.visible = true;
         state = "forming";
         tBegin = time;
         relayout = false;   // laid out just now
       }
-      if (relayout && (state === "forming" || state === "ready")) m.to(formation(camera), time, camera.matrixWorld, 0.6);
+      if (relayout && (state === "forming" || state === "ready")) {
+        m.uniforms.uFormed.value = state === "ready" ? 1 : 0;
+        form(time, camera, 0.6);
+      }
       relayout = false;
       if (state === "forming" && m.progress(time) >= 0.97) { state = "ready"; html.classList.add("intro-formed"); }
       if (state === "ready" && wanted) {
         camera.updateMatrixWorld();
+        m.uniforms.uFormed.value = 1;
         m.to(landing(), time, camera.matrixWorld, 1.9);
         // a low arc: the cloud drifts across to the right instead of bursting upwards
         m.uniforms.uSwirl.value = 0.35;
@@ -194,7 +210,7 @@ export function buildIntro(o: {
       m.update(time, camera, still);
       // the large face looks straight out at the visitor, turning only a little towards the mouse
       const k = MathUtils.smoothstep(time - tBegin, 1.5, 3.2);
-      m.uniforms.uFaceRot.value.setFromMatrix4(yaw.makeRotationY(look.x * 0.26 * k).multiply(pitch.makeRotationX(-look.y * 0.16 * k)));
+      m.uniforms.uTurn.value.set(look.x * 0.22 * k, look.y * 0.14 * k);
       // the points react to the mouse once they are in place, not while they fly off
       m.uniforms.uStir.value = state === "leaving" ? 0 : 1;
       const p = m.progress(time);

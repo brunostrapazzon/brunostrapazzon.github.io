@@ -1,19 +1,20 @@
 // Where each project sits on the circuit board, shared by the home opening and the project pages.
 // Every project gets a district. A project with a `slot` keeps it (so its district and its prerendered poster
 // stay put when a project is added); the others take the free slots in order. The projects with a page come
-// first and are the ones the opening stops at, in the order of the index.
+// first and are the ones the opening stops at.
 import { pageProjects, projects } from "./index";
 import { ui, type Lang } from "./i18n";
-
-// block centres of the city grid (avenues at x = 6 + 12k and z = 12k)
-export const slots: [number, number][] = [[-12, -6], [0, 6], [12, -6], [-24, 6], [24, 6], [0, -18], [-24, -6], [24, -6]];
+import { slots } from "./slots";
 
 const onBoard = [...pageProjects, ...projects.filter((p) => !p.page)].slice(0, slots.length);
 const taken = new Set(onBoard.map((p) => p.slot).filter((s) => s !== undefined));
 const free = slots.map((_, i) => i).filter((i) => !taken.has(i));
 const slotOf = onBoard.map((p) => p.slot ?? free.shift()!);
-/** the projects the opening stops at, in the same order as their districts */
-export const boardProjects = onBoard.filter((p) => p.page);
+/** the projects the opening stops at, in the order the camera meets them on its way up the avenue */
+const stops = onBoard.map((p, i) => ({ p, x: slots[slotOf[i]][0], z: slots[slotOf[i]][1] })).filter((o) => o.p.page).sort((a, b) => b.z - a.z);
+export const boardProjects = stops.map((o) => o.p);
+/** those on the avenue's left: their panel goes on the right of the screen, clear of the district */
+export const onLeft = new Set(stops.filter((o) => o.x < 0).map((o) => o.p.slug));
 
 export const districts = (lang: Lang) =>
   onBoard.map((p, i) => ({

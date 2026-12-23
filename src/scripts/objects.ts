@@ -1,9 +1,9 @@
 // Small toy-like objects, one per project. Built from primitives so they weigh nothing to download.
 // To give a future project its own object, add a builder here and name it in the project file.
 import {
-  BackSide, Box3, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, ExtrudeGeometry,
+  BackSide, Box3, BufferAttribute, BufferGeometry, CapsuleGeometry, Color, ConeGeometry, CylinderGeometry, DataTexture, ExtrudeGeometry,
   Group, IcosahedronGeometry, Mesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, RedFormat, Shape,
-  SphereGeometry, TorusGeometry, Vector3, type BufferGeometry, type Object3D,
+  SphereGeometry, TorusGeometry, Vector3, type Object3D,
 } from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
@@ -17,7 +17,6 @@ function toonRamp() {
 }
 
 const outlineMat = new MeshBasicMaterial({ color: 0x10131a, side: BackSide });
-export function setOutline(hex: string) { outlineMat.color.set(hex); }
 
 function part(geo: BufferGeometry, color: string | Color, outline = 0.045): Group {
   const g = new Group();
@@ -50,10 +49,11 @@ function router(c: string) {
     l.position.set(-0.45 + i * 0.22, 0.05, 0.54);
     g.add(l);
   });
-  [0.35, 0.6, 0.85].forEach((r, i) => {
+  // (over the antennas, clear of their tips)
+  [0.24, 0.45, 0.66].forEach((r, i) => {
     const arc = part(new TorusGeometry(r, 0.055, 8, 32, Math.PI * 0.6), "#ffffff", 0.06);
     arc.rotation.z = Math.PI * 0.2;
-    arc.position.set(0, 0.55 + i * 0.02, 0.15);
+    arc.position.set(0, 0.95, -0.1);
     arc.userData.pulse = i;
     g.add(arc);
   });
@@ -181,6 +181,56 @@ export function build(kind: string, color: string): Object3D {
   const g = new Group();
   g.add(inner);
   g.userData.kind = kind;
+  return g;
+}
+
+/** the same surface, `by` further out along its normals (those of a corner's faces together, so it does not tear) */
+function fatter(pos: ArrayLike<number>, nor: ArrayLike<number>, by: number) {
+  const at = (i: number) => `${Math.round(pos[i] * 1e4)},${Math.round(pos[i + 1] * 1e4)},${Math.round(pos[i + 2] * 1e4)}`;
+  const sum = new Map<string, Vector3>();
+  for (let i = 0; i < pos.length; i += 3) {
+    const k = at(i), n = sum.get(k) ?? new Vector3();
+    n.x += nor[i]; n.y += nor[i + 1]; n.z += nor[i + 2];
+    sum.set(k, n);
+  }
+  for (const n of sum.values()) n.normalize().multiplyScalar(by);
+  const out: number[] = [];
+  for (let i = 0; i < pos.length; i += 3) { const n = sum.get(at(i))!; out.push(pos[i] + n.x, pos[i + 1] + n.y, pos[i + 2] + n.z); }
+  return out;
+}
+
+/** The same object as three meshes, however many parts it has: its solid parts (coloured point by point), their
+ *  outlines, and a thin pale rim outside those, for the dark board, where a dark line alone would not show. For the
+ *  board, where it turns as one piece. */
+export function buildFlat(kind: string, color: string): Object3D {
+  const src = build(kind, color);
+  src.updateMatrixWorld(true);
+  const solid = { pos: [] as number[], nor: [] as number[], col: [] as number[] }, line: number[] = [], rim: number[] = [];
+  src.traverse((o) => {
+    const m = o as Mesh<BufferGeometry, MeshToonMaterial>;
+    if (!m.isMesh || (m.material as unknown) === outlineMat) return;
+    const geo = (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone()).applyMatrix4(m.matrixWorld);
+    const pos = geo.getAttribute("position").array, nor = geo.getAttribute("normal").array, c = m.material.color;
+    // (the outline of each part that has one is the part itself, a little fatter all round: scaled up, as the live
+    // objects draw it, it would be thick on one side of an arc and missing on the other)
+    if (m.parent!.children.some((k) => (k as Mesh).material === outlineMat)) {
+      line.push(...fatter(pos, nor, 0.03));
+      rim.push(...fatter(pos, nor, 0.05));
+    }
+    for (let i = 0; i < pos.length; i++) {
+      solid.pos.push(pos[i]); solid.nor.push(nor[i]); solid.col.push(i % 3 === 0 ? c.r : i % 3 === 1 ? c.g : c.b);
+    }
+  });
+  const geo = (attrs: Record<string, number[]>) => {
+    const g = new BufferGeometry();
+    for (const [name, list] of Object.entries(attrs)) g.setAttribute(name, new BufferAttribute(new Float32Array(list), 3));
+    return g;
+  };
+  const body = new Mesh(geo({ position: solid.pos, normal: solid.nor, color: solid.col }), new MeshToonMaterial({ vertexColors: true, gradientMap: toonRamp() }));
+  body.castShadow = true;
+  const g = new Group();
+  const pale = new Color(color).lerp(new Color("#ffffff"), 0.45);
+  g.add(body, new Mesh(geo({ position: line }), outlineMat), new Mesh(geo({ position: rim }), new MeshBasicMaterial({ color: pale, side: BackSide })));
   return g;
 }
 

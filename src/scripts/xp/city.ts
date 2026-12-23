@@ -1,60 +1,31 @@
-// The motherboard read as a city, in a quiet way: its wide traces are avenues on a 12-unit grid, with dark
-// asphalt, kerbs that glow like copper and a faint centre line; points of light run along them like data,
-// white one way and red the other; crossings have rounded corners and a via in the middle; and the chips
-// are low buildings, a few of their windows lit. Large parts of the board (the socket, the memory, the
-// slots) sit in areas the streets go around.
+// The motherboard read as a city, in a quiet way: its wide traces are streets (laid out in plan.ts), a straight
+// avenue among them, with dark asphalt, kerbs that glow like copper and a faint centre line; points of light run
+// along them like data, white one way and red the other; crossings have rounded corners and a via in the middle;
+// and the chips are low buildings, a few of their windows lit.
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Mesh, MeshBasicMaterial, Object3D,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, DoubleSide, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
   ShaderMaterial, Vector3, type MeshToonMaterial,
 } from "three";
+import { STREETS } from "./plan";
 import { EXPOSURE, shown } from "./theme";
 
-export const ROAD_W = 2.2;
-export interface Seg { a: Vector3; b: Vector3; len: number; along: "x" | "z"; bus?: boolean }
-/** A rectangle the streets go around; its edges lie on street lines, so streets end in clean T crossings. */
-export interface Area { x0: number; x1: number; z0: number; z1: number }
+/** a stretch of street, `half` its half width */
+export interface Seg { a: Vector3; b: Vector3; len: number; along: "x" | "z"; half: number; bus?: boolean }
 
-/** The street grid inside the board's outline: avenues at x = 6 + 12k (north-south) and z = 12k (east-west),
- *  cut where they would pass through one of the areas. */
-export function streetPlan(b: Area, y: number, busZ: number, areas: Area[]): Seg[] {
-  const segs: Seg[] = [];
-  const cut = (lo: number, hi: number, holes: [number, number][]) => {
-    let parts: [number, number][] = [[lo, hi]];
-    for (const [h0, h1] of holes) parts = parts.flatMap(([a, c]) => (h1 <= a || h0 >= c ? [[a, c]] : [[a, h0], [h1, c]].filter(([u, v]) => v - u > 0.5)) as [number, number][]);
-    return parts;
-  };
-  for (let x = 6 + 12 * Math.ceil((b.x0 + 1 - 6) / 12); x < b.x1 - 1; x += 12) {
-    const holes = areas.filter((a) => a.x0 < x && x < a.x1).map((a) => [a.z0, a.z1] as [number, number]);
-    for (const [z0, z1] of cut(b.z0, b.z1, holes)) segs.push({ a: new Vector3(x, y, z1), b: new Vector3(x, y, z0), len: z1 - z0, along: "z" });
-  }
-  for (let z = 12 * Math.ceil((b.z0 + 1) / 12); z < b.z1 - 1; z += 12) {
-    const holes = areas.filter((a) => a.z0 < z && z < a.z1).map((a) => [a.x0, a.x1] as [number, number]);
-    for (const [x0, x1] of cut(b.x0, b.x1, holes)) segs.push({ a: new Vector3(x0, y, z), b: new Vector3(x1, y, z), len: x1 - x0, along: "x", bus: z === busZ });
-  }
-  return segs;
-}
-
-/** Does a rectangle (centre, size) touch a street of the plan? */
-export function onStreet(segs: Seg[], x: number, z: number, w: number, d: number, pad = 0.4) {
-  const hw = ROAD_W / 2 + pad;
-  return segs.some((s) => {
-    if (s.along === "z") {
-      const z0 = Math.min(s.a.z, s.b.z), z1 = Math.max(s.a.z, s.b.z);
-      return Math.abs(x - s.a.x) < hw + w / 2 && z + d / 2 > z0 - hw && z - d / 2 < z1 + hw;
-    }
-    const x0 = Math.min(s.a.x, s.b.x), x1 = Math.max(s.a.x, s.b.x);
-    return Math.abs(z - s.a.z) < hw + d / 2 && x + w / 2 > x0 - hw && x - w / 2 < x1 + hw;
-  });
-}
+/** the plan's streets, on the board's surface */
+export const streetSegs = (y: number): Seg[] => STREETS.map((s) => {
+  const at = (v: number) => (s.along === "x" ? new Vector3(v, y, s.at) : new Vector3(s.at, y, v));
+  return { a: at(s.from), b: at(s.to), len: Math.abs(s.to - s.from), along: s.along, half: s.half, bus: s.bus };
+});
 
 // ---------------------------------------------------------------- crossings
-/** half the size of a crossing's square: the road's half width plus the radius of its rounded corners */
-export const CORNER_R = 0.55;
-export const JUNCTION_H = ROAD_W / 2 + CORNER_R;
-export interface Junction { x: number; z: number; mask: number; bus: boolean }
+/** the radius of a crossing's rounded corners: its square is that much larger than the streets are wide */
+const CORNER_R = 0.55;
+/** `hx`, `hz`: half the widths of the street along z and of the one along x */
+interface Junction { x: number; z: number; mask: number; bus: boolean; hx: number; hz: number }
 
 /** Every place where two streets meet, with the arms that leave it (1 east, 2 west, 4 north, 8 south). */
-export function findJunctions(segs: Seg[]): Junction[] {
+function findJunctions(segs: Seg[]): Junction[] {
   const out: Junction[] = [];
   const zs = segs.filter((s) => s.along === "z"), xs = segs.filter((s) => s.along === "x");
   const seen = new Set<string>();
@@ -76,7 +47,7 @@ export function findJunctions(segs: Seg[]): Junction[] {
       if (a <= z + 0.01 && b > z + 0.1) mask |= 4;
       if (b >= z - 0.01 && a < z - 0.1) mask |= 8;
     }
-    out.push({ x, z, mask, bus: !!h.bus });
+    out.push({ x, z, mask, bus: !!h.bus, hx: v.half, hz: h.half });
   }
   return out;
 }
@@ -88,17 +59,17 @@ function piecesBetween(segs: Seg[], js: Junction[]): Seg[] {
     const dir = new Vector3().subVectors(s.b, s.a).normalize();
     const cuts = js
       .filter((j) => (s.along === "z" ? Math.abs(j.x - s.a.x) < 0.01 : Math.abs(j.z - s.a.z) < 0.01))
-      .map((j) => new Vector3(j.x, s.a.y, j.z).sub(s.a).dot(dir))
-      .filter((t) => t > -0.01 && t < s.len + 0.01)
-      .sort((a, b) => a - b);
+      .map((j) => ({ t: new Vector3(j.x, s.a.y, j.z).sub(s.a).dot(dir), h: (s.along === "z" ? j.hz : j.hx) + CORNER_R }))
+      .filter(({ t }) => t > -0.01 && t < s.len + 0.01)
+      .sort((a, b) => a.t - b.t);
     let from = 0;
-    for (const t of [...cuts, Infinity]) {
-      const to = t === Infinity ? s.len : t - JUNCTION_H;
+    for (const { t, h } of [...cuts, { t: Infinity, h: 0 }]) {
+      const to = t === Infinity ? s.len : t - h;
       if (to - from > 0.05) {
         const a = s.a.clone().addScaledVector(dir, from), b = s.a.clone().addScaledVector(dir, to);
-        out.push({ a, b, len: to - from, along: s.along, bus: s.bus });
+        out.push({ a, b, len: to - from, along: s.along, half: s.half, bus: s.bus });
       }
-      if (t !== Infinity) from = t + JUNCTION_H;
+      if (t !== Infinity) from = t + h;
     }
   }
   return out;
@@ -106,21 +77,22 @@ function piecesBetween(segs: Seg[], js: Junction[]): Seg[] {
 
 // ---------------------------------------------------------------- avenues
 const roadVert = /* glsl */ `
-attribute float aBus;
-varying vec2 vUv; varying vec3 vW; varying float vBus;
-void main() { vUv = uv; vBus = aBus; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+attribute float aBus, aWide;
+varying vec2 vUv; varying vec3 vW; varying float vBus, vWide;
+void main() { vUv = uv; vBus = aBus; vWide = aWide; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const roadFrag = /* glsl */ `
 uniform vec3 uAsphalt, uCurb, uLane, uLit, uFogColor; uniform float uFog, uBusX;
-varying vec2 vUv; varying vec3 vW; varying float vBus;
+varying vec2 vUv; varying vec3 vW; varying float vBus, vWide;
 void main() {
-  float v = vUv.y, u = vUv.x, fw = fwidth(v) * 1.5;
-  float curb = 1.0 - smoothstep(0.05, 0.05 + fw, min(v, 1.0 - v));
-  float dash = step(fract((u + 0.45) / 1.8), 0.5) * step(0.3, u) * (1.0 - smoothstep(0.012, 0.012 + fw, abs(v - 0.5)));
+  // (v: how far across the street, in the board's units, so that kerbs and lines are the same on all of them)
+  float v = vUv.y * vWide, u = vUv.x, fw = fwidth(v) * 1.5;
+  float curb = 1.0 - smoothstep(0.11, 0.11 + fw, min(v, vWide - v));
+  float dash = step(fract((u + 0.45) / 1.8), 0.5) * step(0.3, u) * (1.0 - smoothstep(0.027, 0.027 + fw, abs(v - vWide * 0.5)));
   // the timeline avenue lights up from west to east as the timeline is read
   float lit = vBus * (1.0 - smoothstep(uBusX - 0.5, uBusX + 0.5, vW.x));
-  // seen from far above, the streets sink into the board: the kerbs dim to faint traces
+  // seen from far above the kerbs dim, so the chips and the wires stand out, but the grid of streets still reads
   float dist = length(vW - cameraPosition);
-  float near = 1.0 - 0.92 * smoothstep(55.0, 140.0, dist);
+  float near = 1.0 - 0.58 * smoothstep(55.0, 140.0, dist);
   vec3 col = uAsphalt;
   col = mix(col, mix(uCurb, uLit, lit), curb * mix(0.3, 1.0, near) * near);
   col += uLane * dash * (0.32 + lit * 0.5) * near;
@@ -129,20 +101,20 @@ void main() {
 }`;
 
 const junctionFrag = /* glsl */ `
-uniform vec3 uAsphalt, uCurb, uLane, uLit, uFogColor; uniform float uFog, uBusX, uHW, uRC;
-varying vec2 vUv; varying vec3 vW; varying float vBus, vMask;
+uniform vec3 uAsphalt, uCurb, uLane, uLit, uFogColor; uniform float uFog, uBusX, uRC;
+varying vec2 vUv, vHalf; varying vec3 vW; varying float vBus, vMask;
 float bit(float m, float b) { return mod(floor(m / b + 0.01), 2.0); }
 void main() {
-  vec2 p = vUv; float H = uHW + uRC;
+  vec2 p = vUv;
   float ax = p.x > 0.0 ? bit(vMask, 1.0) : bit(vMask, 2.0);
   float az = p.y > 0.0 ? bit(vMask, 4.0) : bit(vMask, 8.0);
   float a = abs(p.x), b = abs(p.y);
   // distance to the kerb, inside the crossing; the corners between two arms are rounded
   float d;
-  if (ax > 0.5 && az > 0.5) d = length(vec2(a, b) - vec2(H)) - uRC;
-  else if (ax > 0.5) d = uHW - b;
-  else if (az > 0.5) d = uHW - a;
-  else d = min(uHW - a, uHW - b);
+  if (ax > 0.5 && az > 0.5) d = length(vec2(a, b) - vHalf - uRC) - uRC;
+  else if (ax > 0.5) d = vHalf.y - b;
+  else if (az > 0.5) d = vHalf.x - a;
+  else d = min(vHalf.x - a, vHalf.y - b);
   if (d < 0.0) discard;
   float fw = fwidth(d) * 1.5;
   float curb = 1.0 - smoothstep(0.11, 0.11 + fw, d);
@@ -152,7 +124,7 @@ void main() {
   float hole = 1.0 - smoothstep(0.24, 0.24 + rw, r);
   float lit = vBus * (1.0 - smoothstep(uBusX - 0.5, uBusX + 0.5, vW.x));
   float dist = length(vW - cameraPosition);
-  float near = 1.0 - 0.92 * smoothstep(55.0, 140.0, dist);
+  float near = 1.0 - 0.58 * smoothstep(55.0, 140.0, dist);
   vec3 col = uAsphalt;
   col = mix(col, mix(uCurb, uLit, lit) * 0.55, ring * near);
   col = mix(col, vec3(0.006, 0.008, 0.016), hole);
@@ -161,25 +133,26 @@ void main() {
   gl_FragColor = vec4(mix(col, uFogColor, f), 1.0);
 }`;
 const junctionVert = /* glsl */ `
-attribute float aBus; attribute float aMask;
-varying vec2 vUv; varying vec3 vW; varying float vBus, vMask;
-void main() { vUv = uv; vBus = aBus; vMask = aMask; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+attribute float aBus, aMask; attribute vec2 aHalf;
+varying vec2 vUv, vHalf; varying vec3 vW; varying float vBus, vMask;
+void main() { vUv = uv; vBus = aBus; vMask = aMask; vHalf = aHalf; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
 
 export function buildRoads(all: Seg[]) {
   const js = findJunctions(all);
   const segs = piecesBetween(all, js);
-  const pos: number[] = [], uv: number[] = [], bus: number[] = [];
+  const pos: number[] = [], uv: number[] = [], bus: number[] = [], wide: number[] = [];
   for (const s of segs) {
     const dir = new Vector3().subVectors(s.b, s.a).normalize();
-    const n = new Vector3(-dir.z, 0, dir.x).multiplyScalar(ROAD_W / 2);
+    const n = new Vector3(-dir.z, 0, dir.x).multiplyScalar(s.half);
     const a0 = s.a.clone().add(n), a1 = s.a.clone().sub(n), b0 = s.b.clone().add(n), b1 = s.b.clone().sub(n);
     const quad: [Vector3, number, number][] = [[a0, 0, 0], [a1, 0, 1], [b0, s.len, 0], [a1, 0, 1], [b1, s.len, 1], [b0, s.len, 0]];
-    for (const [p, u, v] of quad) { pos.push(p.x, p.y, p.z); uv.push(u, v); bus.push(s.bus ? 1 : 0); }
+    for (const [p, u, v] of quad) { pos.push(p.x, p.y, p.z); uv.push(u, v); bus.push(s.bus ? 1 : 0); wide.push(s.half * 2); }
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
   g.setAttribute("aBus", new BufferAttribute(new Float32Array(bus), 1));
+  g.setAttribute("aWide", new BufferAttribute(new Float32Array(wide), 1));
   const uniforms = {
     uAsphalt: { value: new Color("#0a0f20") }, uCurb: { value: new Color("#4d72ff").multiplyScalar(1.6) },
     uLane: { value: new Color("#8fa2d8").multiplyScalar(0.9) }, uLit: { value: new Color("#ffd27a").multiplyScalar(1.15) },
@@ -188,18 +161,20 @@ export function buildRoads(all: Seg[]) {
   const mesh = new Mesh(g, new ShaderMaterial({ vertexShader: roadVert, fragmentShader: roadFrag, uniforms, side: DoubleSide }));
   mesh.frustumCulled = false;
   // the crossings: one square each, drawn by their own shader with the same colours
-  const H = JUNCTION_H, y = all[0]?.a.y ?? 0;
-  const jp: number[] = [], ju: number[] = [], jb: number[] = [], jm: number[] = [];
+  const y = all[0]?.a.y ?? 0;
+  const jp: number[] = [], ju: number[] = [], jb: number[] = [], jm: number[] = [], jh: number[] = [];
   for (const j of js) {
-    const c: [number, number][] = [[-H, -H], [H, -H], [H, H], [-H, -H], [H, H], [-H, H]];
-    for (const [dx, dz] of c) { jp.push(j.x + dx, y, j.z + dz); ju.push(dx, dz); jb.push(j.bus ? 1 : 0); jm.push(j.mask); }
+    const X = j.hx + CORNER_R, Z = j.hz + CORNER_R;
+    const c: [number, number][] = [[-X, -Z], [X, -Z], [X, Z], [-X, -Z], [X, Z], [-X, Z]];
+    for (const [dx, dz] of c) { jp.push(j.x + dx, y, j.z + dz); ju.push(dx, dz); jh.push(j.hx, j.hz); jb.push(j.bus ? 1 : 0); jm.push(j.mask); }
   }
   const jg = new BufferGeometry();
   jg.setAttribute("position", new BufferAttribute(new Float32Array(jp), 3));
   jg.setAttribute("uv", new BufferAttribute(new Float32Array(ju), 2));
   jg.setAttribute("aBus", new BufferAttribute(new Float32Array(jb), 1));
   jg.setAttribute("aMask", new BufferAttribute(new Float32Array(jm), 1));
-  const juni = { ...uniforms, uHW: { value: ROAD_W / 2 }, uRC: { value: CORNER_R } };
+  jg.setAttribute("aHalf", new BufferAttribute(new Float32Array(jh), 2));
+  const juni = { ...uniforms, uRC: { value: CORNER_R } };
   const crossings = new Mesh(jg, new ShaderMaterial({ vertexShader: junctionVert, fragmentShader: junctionFrag, uniforms: juni, side: DoubleSide }));
   crossings.frustumCulled = false;
   mesh.userData.buildGlow = crossings.userData.buildGlow = 0.3;
@@ -207,7 +182,7 @@ export function buildRoads(all: Seg[]) {
   // daylight: pale grey asphalt a shade under the board, kerbs in the page's blue, white lines, an amber avenue
   const dark = Object.fromEntries(Object.entries(uniforms).map(([k, u]) => [k, u.value instanceof Color ? u.value.clone() : null]));
   const light: Record<string, Color> = {
-    uAsphalt: shown("#c4ccdc", EXPOSURE), uCurb: new Color("#3d63ff"), uLane: new Color(0.5, 0.52, 0.58), uLit: new Color("#e8920c"),
+    uAsphalt: shown("#98a5c3", EXPOSURE), uCurb: new Color("#3d63ff"), uLane: new Color(0.7, 0.72, 0.78), uLit: new Color("#e8920c"),
   };
   return {
     mesh, uniforms,
@@ -219,12 +194,13 @@ export function buildRoads(all: Seg[]) {
 
 // ---------------------------------------------------------------- traffic: points of light on the traces
 export function buildTraffic(segs: Seg[], count: number, r: () => number) {
-  const geo = new BoxGeometry(0.34, 0.08, 0.16);
+  const geo = new BoxGeometry(0.3, 0.06, 0.12);
   const mesh = new InstancedMesh(geo, new MeshBasicMaterial({ toneMapped: false }), count);
   mesh.userData.keepTheme = true; // white, tinted per car: setTheme picks the day colours itself
-  const head = new Color(1.0, 1.05, 1.25), tail = new Color(1.5, 0.12, 0.1);
-  // in daylight the cars are dark: navy one way, red the other
-  const headDay = new Color("#1b2552"), tailDay = new Color("#c4261c");
+  // (dim enough not to flare as they pass right under the camera on the avenue)
+  const head = new Color(0.62, 0.68, 0.9), tail = new Color(0.72, 0.07, 0.06);
+  // in daylight the cars are plain colours: blue one way, red the other
+  const headDay = new Color("#3553c4"), tailDay = new Color("#c4261c");
   const total = segs.reduce((s, x) => s + x.len, 0);
   const pick = () => { let t = r() * total, i = 0; while (i < segs.length - 1 && t > segs[i].len) { t -= segs[i].len; i++; } return i; };
   const cars = Array.from({ length: count }, (_, i) => {
@@ -232,20 +208,21 @@ export function buildTraffic(segs: Seg[], count: number, r: () => number) {
     mesh.setColorAt(i, lane > 0 ? head : tail);
     return { s: pick(), t: r(), lane, v: 2.6 + r() * 3.2 };
   });
-  const o = new Object3D(), dir = new Vector3(), side = new Vector3();
+  // each street's way to the side, out to its lanes; and the cars' turn, written once per street they enter
+  const sides = segs.map((s) => { const d = new Vector3().subVectors(s.b, s.a).normalize(); return new Vector3(-d.z, 0, d.x).multiplyScalar(s.half * 0.45); });
+  const m = new Matrix4(), at = mesh.instanceMatrix.array;
+  const enter = (i: number) => mesh.setMatrixAt(i, m.makeRotationY(segs[cars[i].s].along === "z" ? Math.PI / 2 : 0));
+  cars.forEach((_, i) => enter(i));
+  mesh.frustumCulled = false;
   function tick(dt: number) {
     for (let i = 0; i < count; i++) {
-      const c = cars[i], s = segs[c.s];
-      c.t += (c.lane * c.v * dt) / s.len;
-      if (c.t > 1 || c.t < 0) { c.s = pick(); c.t = c.lane > 0 ? 0 : 1; }
-      const sg = segs[c.s];
-      dir.subVectors(sg.b, sg.a).normalize();
-      side.set(-dir.z, 0, dir.x).multiplyScalar(0.5 * c.lane);
-      o.position.lerpVectors(sg.a, sg.b, c.t).add(side);
-      o.position.y += 0.1;
-      o.rotation.set(0, sg.along === "z" ? Math.PI / 2 : 0, 0);
-      o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
+      const c = cars[i];
+      c.t += (c.lane * c.v * dt) / segs[c.s].len;
+      if (c.t > 1 || c.t < 0) { c.s = pick(); c.t = c.lane > 0 ? 0 : 1; enter(i); }
+      const { a, b } = segs[c.s], side = sides[c.s];
+      at[i * 16 + 12] = a.x + (b.x - a.x) * c.t + side.x * c.lane;
+      at[i * 16 + 13] = a.y + 0.1;
+      at[i * 16 + 14] = a.z + (b.z - a.z) * c.t + side.z * c.lane;
     }
     mesh.instanceMatrix.needsUpdate = true;
   }

@@ -6,6 +6,8 @@ import { BufferAttribute, BufferGeometry } from "three";
 
 export interface Model { geo: BufferGeometry; mats: string[] }
 export type Models = Map<string, Model>;
+/** one material's triangles in an object, as the file has them */
+interface Part { pos: Float32Array; nor: Float32Array; idx: Uint16Array | Uint32Array; name: string }
 
 const SIZE: Record<string, number> = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 const TYPE: Record<number, Float32ArrayConstructor | Uint16ArrayConstructor | Uint32ArrayConstructor | Uint8ArrayConstructor> =
@@ -25,21 +27,22 @@ export async function loadModels(url: string): Promise<Models> {
   const out: Models = new Map();
   for (const node of gl.nodes) {
     if (node.mesh === undefined) continue;
-    const pos: number[] = [], nor: number[] = [], idx: number[] = [], mats: string[] = [];
-    const geo = new BufferGeometry();
-    for (const p of gl.meshes[node.mesh].primitives) {
-      const base = pos.length / 3, start = idx.length;
-      // (copied in loops: spreading a large buffer into push() can pass the engine's argument limit)
-      for (const v of read(p.attributes.POSITION)) pos.push(v);
-      for (const v of read(p.attributes.NORMAL)) nor.push(v);
-      for (const k of read(p.indices)) idx.push(base + k);
-      const name = gl.materials?.[p.material]?.name ?? "";
-      if (!mats.includes(name)) mats.push(name);
-      geo.addGroup(start, idx.length - start, mats.indexOf(name));
+    const mats: string[] = [], geo = new BufferGeometry();
+    const parts = gl.meshes[node.mesh].primitives.map((p: { attributes: Record<string, number>; indices: number; material: number }) => (
+      { pos: read(p.attributes.POSITION), nor: read(p.attributes.NORMAL), idx: read(p.indices), name: gl.materials?.[p.material]?.name ?? "" })) as Part[];
+    const pos = new Float32Array(parts.reduce((s, p) => s + p.pos.length, 0)), nor = new Float32Array(pos.length);
+    const idx = new Uint32Array(parts.reduce((s, p) => s + p.idx.length, 0));
+    let v = 0, start = 0;
+    for (const p of parts) {
+      pos.set(p.pos, v); nor.set(p.nor, v);
+      for (let k = 0; k < p.idx.length; k++) idx[start + k] = v / 3 + p.idx[k];
+      if (!mats.includes(p.name)) mats.push(p.name);
+      geo.addGroup(start, p.idx.length, mats.indexOf(p.name));
+      v += p.pos.length; start += p.idx.length;
     }
-    geo.setAttribute("position", new BufferAttribute(new Float32Array(pos), 3));
-    geo.setAttribute("normal", new BufferAttribute(new Float32Array(nor), 3));
-    geo.setIndex(idx);
+    geo.setAttribute("position", new BufferAttribute(pos, 3));
+    geo.setAttribute("normal", new BufferAttribute(nor, 3));
+    geo.setIndex(new BufferAttribute(v / 3 < 65536 ? new Uint16Array(idx) : idx, 1));
     geo.computeBoundingSphere();
     out.set(node.name, { geo, mats });
   }

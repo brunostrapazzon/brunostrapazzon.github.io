@@ -1,7 +1,7 @@
 // The scene follows the page's theme: dark (the night board, glowing) or light (a pale board in daylight, its
 // points drawn as ink). Both scenes read the theme when they start and change with it live: the header's button
 // sets data-theme on <html>, and without it the system's setting decides (the same rule as the page's CSS).
-import { AdditiveBlending, Color, NormalBlending, SRGBColorSpace, type Material, type Object3D, type Texture } from "three";
+import { AdditiveBlending, Color, NormalBlending, SRGBColorSpace, TextureSource, type Material, type Object3D, type Texture } from "three";
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
 export const isLight = () => {
@@ -76,7 +76,8 @@ function lightTexture(t: Texture) {
   }
   g.putImageData(img, 0, 0);
   out = t.clone();
-  out.image = cv;
+  // a clone shares its image with the original: it gets one of its own, or the dark texture would turn light too
+  out.source = new TextureSource(cv);
   out.needsUpdate = true;
   turned.set(t, out);
   return out;
@@ -116,6 +117,6 @@ export const EXPOSURE = 1.05;
  *  the haze at the horizon, where the board fades into the fog */
 export function sceneColors(light: boolean) {
   return light
-    ? { bg: shown("#e9edf4", EXPOSURE), top: shown("#e9edf4", EXPOSURE), horizon: shown("#d5dce9", EXPOSURE) }
-    : { bg: new Color("#06080f"), top: new Color("#05070d"), horizon: new Color("#0a1030") };
+    ? { bg: shown("#eeeff1", EXPOSURE), top: shown("#eeeff1", EXPOSURE), horizon: shown("#edf0f6", EXPOSURE) }
+    : { bg: new Color("#06080f"), top: new Color("#05070d"), horizon: new Color("#121c4c") };
 }

@@ -51,6 +51,24 @@ function focusWin(w: HTMLElement) {
   wins.forEach((o) => o.classList.toggle("win-top", o === w));
 }
 
+// an app's code is fetched the first time its window opens; if that fails the window says so, and opening it again retries
+const FAIL = document.documentElement.lang.toLowerCase().startsWith("en")
+  ? "This app didn’t load. Reload the page to try again."
+  : "Este app não carregou. Recarregue a página para tentar de novo.";
+function load(id: string, w: HTMLElement) {
+  if (started.has(id) || !loaders[id]) return;
+  started.add(id);
+  loaders[id]().then((m) => { w.querySelector(".win-fail")?.remove(); m.init(w); }, () => {
+    started.delete(id);
+    if (w.querySelector(".win-fail")) return;
+    const p = document.createElement("p");
+    p.className = "app-note win-fail";
+    p.setAttribute("role", "alert");
+    p.textContent = FAIL;
+    w.querySelector(".win-body")!.prepend(p);
+  });
+}
+
 export function openApp(id: string, from?: HTMLElement | null) {
   const w = wins.get(id);
   if (!w) return;
@@ -70,7 +88,7 @@ export function openApp(id: string, from?: HTMLElement | null) {
   }
   focusWin(w);
   mark(id, true);
-  if (!started.has(id) && loaders[id]) { started.add(id); loaders[id]().then((m) => m.init(w)); }
+  load(id, w);
   const first = w.querySelector<HTMLElement>("input:not([type=checkbox]):not([type=radio])") ?? w.querySelector<HTMLElement>("button:not([data-close]), input") ?? w.querySelector<HTMLElement>("[data-close]");
   syncSheet();
   setTimeout(() => first?.focus({ preventScroll: true }), 30);
@@ -128,11 +146,14 @@ wins.forEach((w) => {
 // the terminal can open the other apps
 addEventListener("app:open", (e) => openApp((e as CustomEvent<string>).detail));
 
+// the dock stays away while the project list is under it, or it would cover the end of a row
+const list = document.querySelector(".rows");
+if (list) new IntersectionObserver(([e]) => document.documentElement.classList.toggle("on-list", e.isIntersecting), { rootMargin: "-86% 0px 0px 0px" }).observe(list);
+
 // the dock steps aside while reading downwards and comes back on the way up
-let lastY = -1;
+let lastY = scrollY;
 addEventListener("scroll", () => {
   const y = scrollY, root = document.documentElement;
-  if (lastY < 0) { lastY = y; return; }
   if (Math.abs(y - lastY) < 6) return;
   root.classList.toggle("dock-away", y > lastY && y > 200);
   lastY = y;
