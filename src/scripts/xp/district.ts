@@ -18,7 +18,7 @@ export async function start(root: HTMLElement) {
   const small = matchMedia("(max-width: 719px)").matches;
   const canvas = root.querySelector<HTMLCanvasElement>("canvas")!;
   const FOG = 0.024;
-  const view = buildView(canvas, { small, fov: 36, glow: 0.45 });
+  const view = buildView(canvas, { small, fov: 36, glow: 0.28 });
   const { scene, camera, sky, sun, fog, haze } = view;
   fog.density = FOG;
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); root.classList.remove("live"); });
@@ -66,7 +66,7 @@ export async function start(root: HTMLElement) {
     // the project's object sits right of the title on wide screens, above it on tall ones (clear of the way back)
     offX = w / h > 1.1 ? -0.23 * w : w / h < 0.8 ? -0.1 * w : 0;
     // (and smaller there, so it fits over the title)
-    offY = w / h < 0.8 ? 0.28 * h : w / h < 1.1 ? 0.2 * h : 0.06 * h;
+    offY = w / h < 0.8 ? 0.22 * h : w / h < 1.1 ? 0.2 * h : 0.06 * h;
     far = w / h < 0.8 ? 1.5 : 1;
   }
   addEventListener("resize", resize);

@@ -126,7 +126,9 @@ export function planCity(districts: { slug: string; x: number; z: number }[], lo
       wires.push(...bundle(mirror([[10.8, z], [i % 2 ? 18.5 : 18.3, z]], s), 3, 0.36));
       for (const v of [-3.6, 3.6]) wires.push(...bundle(mirror([[29, z + v], [34.9, z + v]], s), 3, 0.36));
       // the lot's own small parts
-      for (const v of [-3.8, 3.8]) caps.push({ x: s * 12.9, z: z + v, n: 3, alongX: false });
+      // (the tall ones on the near corner only: behind the project's object, as the avenue sees it, everything is flat)
+      caps.push({ x: s * 12.9, z: z + 3.8, n: 3, alongX: false });
+      smd.push({ x: s * 12.9, z: z - 3.8, n: 7, alongX: false });
       for (const v of [-5.2, 5.4]) smd.push({ x: s * 8, z: z + v, n: 9, alongX: true });
     });
     // the edges, outside the streets

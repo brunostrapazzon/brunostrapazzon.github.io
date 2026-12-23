@@ -57,7 +57,7 @@ export function buildParts(o: {
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText("+", 64, 38); g.fillText("CR2032", 64, 70); g.fillText("3V", 64, 96);
   }));
-  const dark = toonMat("#1a2238"), slotDark = toonMat("#36425f"), latch = toonMat("#7a849f");
+  const dark = toonMat("#26304c"), slotDark = toonMat("#36425f"), latch = toonMat("#7a849f");
   const silver = toonMat("#848da5"), moduleBoard = toonMat("#1f4296"), memChip = toonMat("#090c14");
   // the module's heat spreader: brushed aluminium, with a dark raised panel on each face
   const spreader = toonMat("#6b779a"), accent = toonMat("#0f1422"), dimmLatch = toonMat("#4d5672");
@@ -70,8 +70,8 @@ export function buildParts(o: {
     for (let x = -64; x < 256; x += 28) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 40, 0); g.stroke(); }
   }));
   const pinsTop = (cols: number, rows: number) => toonMat("", canvasTex(cols * 16, rows * 16, (g) => {
-    g.fillStyle = "#1b2030"; g.fillRect(0, 0, cols * 16, rows * 16);
-    g.fillStyle = "#06080e";
+    g.fillStyle = "#303b5a"; g.fillRect(0, 0, cols * 16, rows * 16);
+    g.fillStyle = "#0e1426";
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) g.fillRect(i * 16 + 3, j * 16 + 3, 10, 10);
   }));
   const m2Top = toonMat("", canvasTex(256, 64, (g) => {
@@ -80,7 +80,7 @@ export function buildParts(o: {
     for (let x = 8; x < 256; x += 18) g.fillRect(x, 6, 8, 52);
   }));
   const ssd = toonMat("#142a5e"), sata = toonMat("#2a3657");
-  const jack = ["#8bd450", "#ff7fb0", "#5aa0ff"].map((c) => toonMat(c));
+  const jack = ["#5f8a45", "#a5637b", "#4b77a8"].map((c) => toonMat(c));
   const silkLine = new MeshBasicMaterial({ color: "#c6cfee", transparent: true, opacity: 0.34, depthWrite: false });
   const drill = new MeshBasicMaterial({ color: "#020308" });
 
@@ -251,12 +251,15 @@ export function buildParts(o: {
     put("smdBody", x, top + 0.045, z, 0.15, 0.09, 0.135, ry);
   });
 
-  for (const k of kinds.values()) {
+  // by day these stay slate, as they are at night: a pale board needs its dark hardware to read as one
+  const slate = new Set(["slot", "dimmSlot", "sink", "fin", "shroud", "atx", "header", "eps", "m2", "sata", "holder"]);
+  for (const [name, k] of kinds) {
     if (!k.list.length) continue;
     const m = new InstancedMesh(k.geo, k.mat, k.list.length);
     k.list.forEach((mx, i) => m.setMatrixAt(i, mx));
     m.castShadow = k.shadow;
     m.receiveShadow = true;
+    m.userData.keepTheme = slate.has(name);
     group.add(m);
   }
   return group;

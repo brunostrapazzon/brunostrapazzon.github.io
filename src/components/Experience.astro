@@ -41,7 +41,7 @@ const s = lang === "pt"
         <p class="hero-also">{t.also[0]} <a class="link" href={contact.linkedin} rel="noopener">LinkedIn</a> {t.also[1]} <a class="link" href={contact.github} rel="noopener">GitHub</a>.</p>
       </div></div></div>
       <p class="xp-phase xp-hint" data-range="0,0.07" aria-hidden="true">{s.hint}</p>
-      <p class="xp-phase xp-caption" data-range="0.35,0.445">{s.caption}</p>
+      <p class="xp-phase xp-caption" data-range="0.33,0.42">{s.caption}</p>
       {boardProjects.map((p) => (
         <div class:list={["xp-panel", { "is-right": onLeft.has(p.slug) }]} data-district style={`--pc:${p.color}`}>
           <p class="xp-panel-title"><i></i>{p[lang].title}</p>

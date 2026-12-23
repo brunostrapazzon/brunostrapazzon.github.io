@@ -37,7 +37,7 @@ void main() {
   vec2 e = uHalf - abs(p - uCenter);
   float edge = line(min(e.x, e.y) - 0.35, 0.2);
   float band = line(min(e.x, e.y) - 1.4, 0.03);
-  col = mix(col, uHot * 1.3, edge);
+  col = mix(col, uHot * 1.6, edge);
   col += uTrace * band * 0.5;
   float f = 1.0 - exp(-pow(uFog * length(vW - cameraPosition), 2.0));
   gl_FragColor = vec4(mix(col, uFogColor, f), 1.0);
@@ -88,7 +88,7 @@ export function buildGround(y: number, center: Vector2, half: Vector2) {
   shadow.visible = false;
   group.add(top, side, floor, shadow);
   // the light board: pale solder mask, its grid a shade darker, the vias and the plated edge in the page's blue
-  const light = { base: shown("#b9c4de", EXPOSURE), trace: shown("#7f94d2", EXPOSURE), hot: new Color("#3d63ff").multiplyScalar(0.9) };
+  const light = { base: shown("#adb9d5", EXPOSURE), trace: shown("#7f94d2", EXPOSURE), hot: new Color("#3d63ff").multiplyScalar(0.9) };
   const darkCols = { base: uniforms.uBase.value.clone(), trace: uniforms.uTrace.value.clone(), hot: uniforms.uHot.value.clone(), grid: uniforms.uGrid.value.clone() };
   return {
     mesh: group, uniforms,

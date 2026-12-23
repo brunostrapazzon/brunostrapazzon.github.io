@@ -147,10 +147,9 @@ wins.forEach((w) => {
 addEventListener("app:open", (e) => openApp((e as CustomEvent<string>).detail));
 
 // the dock steps aside while reading downwards and comes back on the way up
-let lastY = -1;
+let lastY = 0;
 addEventListener("scroll", () => {
   const y = scrollY, root = document.documentElement;
-  if (lastY < 0) { lastY = y; return; }
   if (Math.abs(y - lastY) < 6) return;
   root.classList.toggle("dock-away", y > lastY && y > 200);
   lastY = y;

@@ -568,7 +568,7 @@ html[data-motion="reduce"].anim .sec-title:not(.in) .ch, html[data-motion="reduc
 
 /* ---------- opening experience ---------- */
 /* the opening and the 404 follow the page's theme: the scene is drawn in it (see xp/theme.ts) */
-html.on-xp .site-header { background: linear-gradient(color-mix(in srgb, var(--scene) 82%, transparent), color-mix(in srgb, var(--scene) 55%, transparent) 55%, transparent); border-bottom-color: transparent; backdrop-filter: none; color: var(--ink); }
+html.on-xp .site-header { background: no-repeat linear-gradient(color-mix(in srgb, var(--scene) 82%, transparent), color-mix(in srgb, var(--scene) 55%, transparent) 55%, transparent); border-bottom-color: transparent; backdrop-filter: none; color: var(--ink); }
 .xp { position: relative; height: 100svh; margin-top: calc(-1 * var(--header-h)); background: var(--scene); color: var(--ink); }
 /* about four screens of opening: long enough for the face, the board and the project districts, short enough that the projects come quickly */
 .xp.xp-live { height: calc(100svh + var(--spill, 0px)); }
@@ -628,7 +628,7 @@ html.on-xp .site-header { background: linear-gradient(color-mix(in srgb, var(--s
 .xp-panel-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .xp-end { left: 50%; bottom: clamp(32px, 10vh, 110px); translate: -50% 0; width: min(92vw, 40rem); display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
 .xp-end p { margin: 0; font-family: var(--display); font-weight: 750; font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem); line-height: 1.08; font-stretch: 110%; letter-spacing: -0.02em; text-wrap: balance; }
-.xp-end::before { content: ""; position: absolute; inset: -55% -35% -90%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--scene) 94%, transparent) 35%, transparent); }
+.xp-end::before { content: ""; position: absolute; inset: -72px calc(50% - 50vw) calc(-1 * clamp(32px, 10vh, 110px)); z-index: -1; background: linear-gradient(to top, color-mix(in srgb, var(--scene) 94%, transparent) 55%, transparent); }
 /* .xp-skip carries its own default (shown) until the loop runs */
 .xp-live .xp-phase:not(.xp-hero):not(.xp-hint):not(.xp-skip) { opacity: 0; visibility: hidden; }
 .xp:not(.xp-live) .xp-panel { display: none; }
@@ -653,7 +653,7 @@ html.on-xp .site-header { background: linear-gradient(color-mix(in srgb, var(--s
 @media (hover: hover) and (pointer: fine) { .dock-btn:hover { background: color-mix(in srgb, var(--ac) 22%, transparent); transform: scale(1.06); } .dock-btn:hover .dock-tip { opacity: 1; translate: -50% 0; } }
 .dock-btn:active { transform: scale(0.96); }
 .dock-tip { position: absolute; left: 50%; bottom: calc(100% + 12px); translate: -50% 6px; white-space: nowrap; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: var(--t-s); font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.15s, translate 0.2s var(--ease); }
-html.dock-away .dock, html.on-tour .dock { transform: translateY(calc(100% + 32px)); opacity: 0; }
+html.dock-away .dock, html.on-xp.on-tour .dock { transform: translateY(calc(100% + 32px)); opacity: 0; }
 @media (max-width: 959px) { .dock { right: 12px; bottom: 12px; } html.on-xp .dock { display: none; } }
 html.win-sheet .dock { display: none; }
 
@@ -767,7 +767,7 @@ html[data-motion="reduce"] .path-list::after, html[data-motion="reduce"] .path-i
   background: linear-gradient(color-mix(in srgb, var(--scene) 72%, transparent), transparent calc(var(--header-h) + 72px)), linear-gradient(to top, color-mix(in srgb, var(--scene) 70%, transparent), transparent 9vh);
 }
 html.intro .xp-stage::after { background: linear-gradient(to top, color-mix(in srgb, var(--scene) 85%, transparent), transparent 16vh); }
-.xp-caption::before { content: ""; position: absolute; inset: -45% -16%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--scene) 92%, transparent) 25%, transparent); }
+.xp-caption::before { content: ""; position: absolute; inset: -60% -24%; z-index: -1; background: radial-gradient(closest-side, color-mix(in srgb, var(--scene) 94%, transparent) 45%, transparent); }
 
 /* the hologram as a still image until the 3D starts, then it fades while the live points assemble */
 .xp-poster { position: absolute; left: 67%; top: 50svh; height: 97vh; width: auto; max-width: none; aspect-ratio: 420 / 450; translate: -50% -50%; mask-image: linear-gradient(transparent, #000 6%, #000 94%, transparent), linear-gradient(to right, transparent, #000 6%, #000 94%, transparent); mask-composite: intersect; opacity: 0; transition: opacity 0.8s var(--ease); pointer-events: none; }
@@ -881,16 +881,27 @@ body:has(.has-scene) { background: var(--scene); }
 .has-scene .p-hero .back { margin-bottom: auto; }
 .has-scene { overflow-x: clip; }
 .has-scene .p-title { max-width: 12ch; }
-.has-scene .p-meta li { background: color-mix(in srgb, var(--scene) 72%, transparent); }
-/* phones: the project stands over the title, and the shade behind the words is closer to solid */
-@media (max-width: 719px) { .has-scene .p-hero::before { background: linear-gradient(to top, transparent 0, color-mix(in srgb, var(--scene) 94%, transparent) 24vh, color-mix(in srgb, var(--scene) 86%, transparent) 62%, transparent 92%); } }
+.has-scene .p-meta li { text-wrap: pretty; background: color-mix(in srgb, var(--scene) 72%, transparent); }
+/* phones: two zones, the project at the top of the screen and the words under it on a shade close to solid */
+@media (max-width: 719px) {
+  .has-scene .p-hero { min-height: 100svh; padding-bottom: 20px; }
+  .has-scene .p-hero::before { display: none; }
+  /* (the still, while the 3D loads: its project is on the right of the picture) */
+  .p-poster { height: 56svh; object-position: 82% 50%; }
+  .p-words { position: relative; }
+  .p-words::before {
+    content: ""; position: absolute; z-index: -1; inset: -56px -50vw -28vh; pointer-events: none;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--scene) 94%, transparent) 72px, color-mix(in srgb, var(--scene) 94%, transparent) calc(100% - 28vh), transparent);
+  }
+  .has-scene .p-title { font-size: clamp(2.5rem, 1rem + 7vw, 3rem); }
+}
 /* wide screens: the words keep to the left half, on a shade of their own, and the project stands clear on the right */
 @media (min-width: 720px) and (min-aspect-ratio: 11/10) {
   .has-scene .p-title { font-size: clamp(3rem, 1rem + 5.4vw, 7.5rem); max-width: min(12ch, 48vw); }
   .has-scene .p-meta, .has-scene .p-stack { max-width: 42vw; }
   .has-scene .p-hero::before {
     inset: 0 calc(50% - 50vw) -24vh; height: auto;
-    background: linear-gradient(to right, color-mix(in srgb, var(--scene) 94%, transparent), color-mix(in srgb, var(--scene) 86%, transparent) 34%, transparent 64%);
+    background: linear-gradient(to right, color-mix(in srgb, var(--scene) 96%, transparent) 30%, color-mix(in srgb, var(--scene) 80%, transparent) 44%, transparent 66%);
     mask-image: linear-gradient(to top, transparent, #000 24vh);
   }
 }

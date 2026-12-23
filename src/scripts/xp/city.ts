@@ -182,7 +182,7 @@ export function buildRoads(all: Seg[]) {
   // daylight: pale grey asphalt a shade under the board, kerbs in the page's blue, white lines, an amber avenue
   const dark = Object.fromEntries(Object.entries(uniforms).map(([k, u]) => [k, u.value instanceof Color ? u.value.clone() : null]));
   const light: Record<string, Color> = {
-    uAsphalt: shown("#aeb9d1", EXPOSURE), uCurb: new Color("#3d63ff"), uLane: new Color(0.7, 0.72, 0.78), uLit: new Color("#e8920c"),
+    uAsphalt: shown("#98a5c3", EXPOSURE), uCurb: new Color("#3d63ff"), uLane: new Color(0.7, 0.72, 0.78), uLit: new Color("#e8920c"),
   };
   return {
     mesh, uniforms,

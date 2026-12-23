@@ -8,7 +8,7 @@
 // camera stops there. Where everything goes is in plan.ts; this only draws it.
 // The board is not there at first: it forms where the hologram's points land (see build.ts).
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, DataTexture, DoubleSide, Group, InstancedMesh, LineDashedMaterial,
+  BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, DataTexture, DoubleSide, Group, InstancedMesh, LineDashedMaterial,
   LineSegments, Mesh, MeshBasicMaterial, MeshToonMaterial, NearestFilter, Object3D, PlaneGeometry, RedFormat, ShadowMaterial, SphereGeometry,
   Vector2, Vector3,
 } from "three";
@@ -66,6 +66,8 @@ export interface Board {
   setFogColor(c: Color): void;
   /** how brightly a district shows (1: as it is): its ring, and on the dark board its object too */
   light(slug: string, k: number): void;
+  /** the projects' objects, larger as the camera goes up, so they still read from there */
+  setObjectScale(k: number): void;
   /** light a project's way to the processor (0..1) */
   setRoute(slug: string, k: number): void;
   /** the dark board or the light one (the projects' own objects and colours stay as they are) */
@@ -152,7 +154,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
   // the landmarks' rings, in their own colours, each as bright as asked (see lightRing), and the roof inside them
   const ringed = chips.filter((c) => c.ring);
   const rings = new InstancedMesh(box, new MeshBasicMaterial({ toneMapped: false }), ringed.length);
-  const ringCol = ringed.map((c) => new Color(c.ring)), ringK = ringed.map(() => 0), roofs = new InstancedMesh(box, bodyTop, ringed.length);
+  const ringCol = ringed.map((c) => new Color(c.ring)), ringK = ringed.map(() => 0), roofs = new InstancedMesh(box, new MeshToonMaterial({ color: "#222a3f", gradientMap: toon }), ringed.length);
   const lightRing = (i: number, k: number) => {
     if (ringK[i] === k) return;
     ringK[i] = k;
@@ -160,17 +162,20 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     rings.instanceColor!.needsUpdate = true;
   };
   const tint = new Color();
+  // (the three processors are quiet hardware until the story comes to them)
+  const restOf = (i: number) => (i >= districts.length && i < districts.length + ZONES.principles.length ? 0.45 : 1);
   ringed.forEach((c, i) => {
     tmp.position.set(c.x, TOP + c.h + 0.02, c.z); tmp.scale.set(c.w * 0.86, 0.04, c.d * 0.86); tmp.updateMatrix();
     rings.setMatrixAt(i, tmp.matrix);
     tmp.position.y += 0.02; tmp.scale.set(c.w * 0.78, 0.06, c.d * 0.78); tmp.updateMatrix();
     roofs.setMatrixAt(i, tmp.matrix);
-    lightRing(i, 1);
+    lightRing(i, restOf(i));
   });
   // (their colours are the projects' and the principles': they stay in both themes)
   rings.userData.keepTheme = true;
   group.add(rings, roofs);
-  const objs: Object3D[] = [];
+  const objs: Object3D[] = [], OBJ = 1.25;
+  let objK = 1;
   const picks: Board["picks"] = [];
   const lit = new Map<string, (k: number) => void>();
   // the empty lots' sockets: a low frame round a field of contacts, and the pins of a chip that is not there yet
@@ -205,8 +210,8 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
     }
     if (c.obj) {
       const obj = buildFlat(c.obj, c.ring!);
-      obj.scale.multiplyScalar(1.25);
-      obj.position.set(c.x, TOP + c.h + 1.5, c.z);
+      obj.scale.setScalar(OBJ);
+      obj.position.set(c.x, TOP + c.h + 1.95, c.z);
       obj.userData.home = obj.position.clone();
       obj.userData.keepTheme = true;
       // it faces the camera where it stops for it, on the avenue (see experience.ts)
@@ -223,7 +228,22 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       });
     }
   });
-  for (const b of bodies.values()) group.add(b.mesh);
+  // every building has a thin outline, as the projects' objects do: the same shape again, a little wider, inside out
+  // (and a little lower, or it would show through the roof)
+  const lineMat = new MeshBasicMaterial({ side: BackSide }), LINE = 0.035;
+  for (const { mesh } of bodies.values()) {
+    const line = new InstancedMesh(mesh.geometry, lineMat, mesh.count);
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, tmp.matrix);
+      tmp.matrix.decompose(tmp.position, tmp.quaternion, tmp.scale);
+      tmp.scale.set(tmp.scale.x + LINE * 2, tmp.scale.y * 0.97, tmp.scale.z + LINE * 2);
+      tmp.updateMatrix();
+      line.setMatrixAt(i, tmp.matrix);
+    }
+    tmp.rotation.set(0, 0, 0);
+    line.userData.keepTheme = true;
+    group.add(mesh, line);
+  }
   // a soft dark foot round every chip, so it stands on the board (the sun's shadow falls on one side only)
   const footMat = new MeshBasicMaterial({ color: "#050814", map: softShade(), transparent: true, opacity: 0.6, depthWrite: false });
   const feet = new InstancedMesh(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2), footMat, chips.length);
@@ -356,10 +376,14 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       for (const { mesh, tone, k } of routes.values()) mesh.material.color.lerpColors(copperNow, tone, k);
       // (what runs on the wires is light in the dark and blue by day: black dots would look like insects)
       packets.material.color.set(light ? "#5f7df0" : "#cfe0ff");
+      // (by day the blocks' roofs are slate, as a chip is dark on its board; the landmarks' stay pale and stand out)
+      bodyTop.color.set(light ? "#5d6985" : "#273259");
+      lineMat.color.set(light ? "#4a5674" : "#2a3a75");
       footMat.opacity = light ? 0.42 : 0.6;
       // shadows on a pale board are a soft grey, not a black
       shadeMat.opacity = light ? 0.3 : 0.55;
     },
+    setObjectScale(k) { objK = k; },
     light(slug, k) { lit.get(slug)?.(k); },
     setRoute(slug, k) {
       const way = routes.get(slug);
@@ -368,7 +392,7 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       way.mesh.material.color.lerpColors(copperNow, way.tone, k);
     },
     setFocus(i, amount) {
-      ZONES.principles.forEach((_, j) => lightRing(nd + j, j === i ? 1 + amount * 1.2 : 1));
+      ZONES.principles.forEach((_, j) => lightRing(nd + j, j === i ? 1 + amount * 1.2 : restOf(nd + j)));
     },
     tick(dt, t) {
       traffic.tick(dt);
@@ -383,7 +407,8 @@ export function buildBoard(districts: District[], marks: Landmarks, models: Mode
       packets.instanceMatrix.needsUpdate = true;
       for (const o of objs) {
         o.rotation.y = o.userData.turn + Math.sin(t * 0.5 + o.userData.phase) * 0.16;
-        o.position.y = o.userData.home.y + Math.sin(t * 1.1 + o.userData.phase) * 0.15;
+        o.scale.setScalar(OBJ * objK);
+        o.position.y = o.userData.home.y + (objK - 1) * OBJ + Math.sin(t * 1.1 + o.userData.phase) * 0.15;
       }
     },
   };
