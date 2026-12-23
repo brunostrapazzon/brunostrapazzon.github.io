@@ -48,6 +48,7 @@ export const ui = {
     ctaWhats: "Chamar no WhatsApp",
     ctaCv: "Baixar o currículo",
     also: ["Também estou no", "e no"],
+    openApp: "Abrir o app", tryRules: "Testar as regras", runsHere: "Roda aqui mesmo, no navegador.",
     projectCta: "Quer conversar sobre este projeto?",
     cvHref: "/cv/Bruno-Strapazzon-Curriculo.pdf",
     projects: {
@@ -167,6 +168,7 @@ export const ui = {
     ctaWhats: "Message on WhatsApp",
     ctaCv: "Download the resume",
     also: ["I’m also on", "and"],
+    openApp: "Open the app", tryRules: "Try the rules", runsHere: "It runs right here, in the browser.",
     projectCta: "Want to talk about this project?",
     cvHref: "/cv/Bruno-Strapazzon-Resume.pdf",
     projects: {

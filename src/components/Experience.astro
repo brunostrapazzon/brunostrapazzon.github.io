@@ -3,7 +3,7 @@
 // so the page reads fully without WebGL; the 3D loads after the first paint.
 import Icon from "./Icon.astro";
 import { ui, contact, type Lang } from "../data/i18n";
-import { boardProjects, districts as boardDistricts, appOf, landmarks } from "../data/districts";
+import { boardProjects, districts as boardDistricts, appOf, landmarks, onLeft } from "../data/districts";
 
 interface Props { lang: Lang; ids: { projects: string } }
 const { lang, ids } = Astro.props;
@@ -15,7 +15,7 @@ const s = lang === "pt"
 ---
 <section class="xp" aria-labelledby="nome" data-districts={JSON.stringify(districts)} data-marks={JSON.stringify(landmarks(lang))}>
   <div class="xp-stage">
-    <a class="xp-skip xp-phase" data-range="0.12,0.97" href={`#${ids.projects}`}>{s.skip}<Icon name="arrow" /></a>
+    <a class="xp-skip xp-phase" data-range="0.12,0.94" href={`#${ids.projects}`}>{s.skip}<Icon name="arrow" /></a>
     <canvas class="xp-poster" width="420" height="450" aria-hidden="true"></canvas>
     <canvas class="xp-gl" aria-hidden="true"></canvas>
     <div class="xp-ui">
@@ -41,9 +41,9 @@ const s = lang === "pt"
         <p class="hero-also">{t.also[0]} <a class="link" href={contact.linkedin} rel="noopener">LinkedIn</a> {t.also[1]} <a class="link" href={contact.github} rel="noopener">GitHub</a>.</p>
       </div></div></div>
       <p class="xp-phase xp-hint" data-range="0,0.07" aria-hidden="true">{s.hint}</p>
-      <p class="xp-phase xp-caption" data-range="0.36,0.49">{s.caption}</p>
+      <p class="xp-phase xp-caption" data-range="0.36,0.405">{s.caption}</p>
       {boardProjects.map((p) => (
-        <div class="xp-panel" data-district style={`--pc:${p.color}`}>
+        <div class:list={["xp-panel", { "is-right": onLeft.has(p.slug) }]} data-district style={`--pc:${p.color}`}>
           <p class="xp-panel-title"><i></i>{p[lang].title}</p>
           <p class="xp-panel-line">{p[lang].headline}</p>
           <p class="xp-panel-meta">{p[lang].context}</p>
@@ -53,7 +53,7 @@ const s = lang === "pt"
           </div>
         </div>
       ))}
-      <div class="xp-phase xp-end" data-range="0.93,1.5">
+      <div class="xp-phase xp-end" data-range="0.997,1.5">
         <p>{s.end}</p>
         <a class="btn" href={`#${ids.projects}`}>{s.all}</a>
       </div>

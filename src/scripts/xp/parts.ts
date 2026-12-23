@@ -1,19 +1,15 @@
-// The motherboard's own parts. The large ones sit in the areas the streets go around: the CPU socket with
-// its retention frame and lever, the power stage around it (finned heatsinks over rows of chokes), four memory
-// slots with two modules standing in them, the rear I/O shroud with its ports past the board's edge, three
-// expansion slots and the coin battery, the chipset heatsink and two M.2 slots, the 24-pin power connector and
-// the SATA ports. Smaller ones fill the city: chokes and capacitors behind the three processors, crystals,
-// mounting holes, rows of capacitors and hundreds of surface-mount parts. Each kind is one instanced draw.
+// The motherboard's own parts, drawn where the plan puts them (plan.ts): the CPU socket with its retention frame
+// and lever, the power stage around it (finned heatsinks over rows of chokes), four memory slots with two modules
+// standing in them, the rear I/O shroud with its ports at the board's edge, three expansion slots and the coin
+// battery, the chipset heatsink and two M.2 slots, the 24-pin power connector and the SATA ports; and the small
+// ones of the city's blocks, capacitors and surface-mount parts in rows. Each kind is one instanced draw.
 import {
   BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4,
   MeshBasicMaterial, MeshToonMaterial, Quaternion, RingGeometry, SRGBColorSpace, Vector3, type Material, type Texture,
 } from "three";
 import { matsFor, type Models } from "./models";
-
-/** Claims a free rectangle (centre x, z; size w, d) on the board, or says it is taken. */
-export type Reserve = (x: number, z: number, w: number, d: number, pad?: number) => boolean;
-/** The board's outline. */
-interface Bounds { x0: number; x1: number; z0: number; z1: number }
+import { FAR_LINE, HORIZON_LINE, outlined } from "./outline";
+import { BOARD, CAP, CHOKES, CHOKE_STEP, COOLER, DIMMS, HOLES, PARTS, SATA, SMD, type Rect, type Row } from "./plan";
 
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): Texture {
   const cv = document.createElement("canvas");
@@ -26,15 +22,15 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
 }
 
 export function buildParts(o: {
-  top: number; toon: Texture; r: () => number; lite: boolean; reserve: Reserve; bounds: Bounds;
-  /** takes ground without asking: for the large parts, laid out around the landmarks by hand */
-  claim: (x: number, z: number, w: number, d: number) => void;
+  top: number; toon: Texture;
+  /** the blocks' rows of small parts */
+  caps: Row[]; smd: Row[];
   /** prints a label on the board, its middle at (x, y, z) */
   silk: (text: string, size: number, x: number, y: number, z: number, turn?: number) => void;
   /** the modelled parts (see models.ts) */
   models: Models;
 }) {
-  const { top, toon, r, lite, reserve, claim, bounds, silk, models } = o;
+  const { top, toon, silk, models } = o;
   const group = new Group();
   const toonMat = (color: string, map?: Texture) => new MeshToonMaterial({ color: map ? "#ffffff" : color, gradientMap: toon, ...(map ? { map } : {}) });
 
@@ -62,21 +58,21 @@ export function buildParts(o: {
     g.textAlign = "center"; g.textBaseline = "middle";
     g.fillText("+", 64, 38); g.fillText("CR2032", 64, 70); g.fillText("3V", 64, 96);
   }));
-  const dark = toonMat("#0e121d"), slotDark = toonMat("#242c44"), latch = toonMat("#7a849f");
+  const dark = toonMat("#2e3a5a"), slotDark = toonMat("#414e70"), latch = toonMat("#7a849f");
   const silver = toonMat("#848da5"), moduleBoard = toonMat("#1f4296"), memChip = toonMat("#090c14");
   // the module's heat spreader: brushed aluminium, with a dark raised panel on each face
-  const spreader = toonMat("#56617f"), accent = toonMat("#0f1422"), dimmLatch = toonMat("#4d5672");
-  const smdBody = toonMat("#151a27"), smdEnd = toonMat("#a6aec2");
+  const spreader = toonMat("#6b779a"), accent = toonMat("#0f1422"), dimmLatch = toonMat("#4d5672");
+  const smdBody = toonMat("#151a27"), smdEnd = toonMat("#333d5c");
   const glow = new MeshBasicMaterial({ color: new Color("#5b78ff").multiplyScalar(1.35), toneMapped: false });
-  const metal = toonMat("#6f7891"), sink = toonMat("#27304a"), fin = toonMat("#3a4566"), plate = toonMat("#1a2034");
+  const metal = toonMat("#6f7891"), sink = toonMat("#303b5a"), fin = toonMat("#46527a"), plate = toonMat("#1a2034");
   const shroudTop = toonMat("", canvasTex(256, 64, (g) => {
-    g.fillStyle = "#161c2d"; g.fillRect(0, 0, 256, 64);
-    g.strokeStyle = "#26304a"; g.lineWidth = 6;
+    g.fillStyle = "#27314c"; g.fillRect(0, 0, 256, 64);
+    g.strokeStyle = "#36425f"; g.lineWidth = 6;
     for (let x = -64; x < 256; x += 28) { g.beginPath(); g.moveTo(x, 64); g.lineTo(x + 40, 0); g.stroke(); }
   }));
   const pinsTop = (cols: number, rows: number) => toonMat("", canvasTex(cols * 16, rows * 16, (g) => {
-    g.fillStyle = "#1b2030"; g.fillRect(0, 0, cols * 16, rows * 16);
-    g.fillStyle = "#06080e";
+    g.fillStyle = "#303b5a"; g.fillRect(0, 0, cols * 16, rows * 16);
+    g.fillStyle = "#0e1426";
     for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) g.fillRect(i * 16 + 3, j * 16 + 3, 10, 10);
   }));
   const m2Top = toonMat("", canvasTex(256, 64, (g) => {
@@ -85,7 +81,6 @@ export function buildParts(o: {
     for (let x = 8; x < 256; x += 18) g.fillRect(x, 6, 8, 52);
   }));
   const ssd = toonMat("#142a5e"), sata = toonMat("#2a3657");
-  const jack = ["#8bd450", "#ff7fb0", "#5aa0ff"].map((c) => toonMat(c));
   const silkLine = new MeshBasicMaterial({ color: "#c6cfee", transparent: true, opacity: 0.34, depthWrite: false });
   const drill = new MeshBasicMaterial({ color: "#020308" });
 
@@ -117,7 +112,6 @@ export function buildParts(o: {
   kind("armor", box, silver);
   kind("battery", cyl, [silver, batteryTop]);
   kind("holder", cyl, dark);
-  kind("crystal", box, silver);
   kind("smdEnd", box, smdEnd, false);
   kind("smdBody", box, smdBody, false);
   kind("holeRing", flat(new RingGeometry(0.42, 0.78, 36)), silver, false);
@@ -127,36 +121,32 @@ export function buildParts(o: {
   kind("fin", box, fin);
   kind("shroud", box, [dark, shroudTop]);
   kind("port", box, silver);
-  kind("atx", box, [dark, pinsTop(12, 2)]);
+  kind("atx", box, [dark, pinsTop(2, 12)]);
+  kind("header", box, [dark, pinsTop(10, 2)]);
   kind("eps", box, [dark, pinsTop(4, 2)]);
   kind("m2", box, [sink, m2Top]);
   kind("ssd", box, ssd);
   kind("sata", box, sata);
-  jack.forEach((m, i) => kind(`jack${i}`, cyl, m));
   kind("holeDrill", flat(new CircleGeometry(0.42, 28)), drill, false);
   const q = new Quaternion(), up = new Vector3(0, 1, 0);
   const put = (name: string, x: number, y: number, z: number, sx: number, sy: number, sz: number, ry = 0) =>
     kinds.get(name)!.list.push(new Matrix4().compose(new Vector3(x, y, z), q.setFromAxisAngle(up, ry), new Vector3(sx, sy, sz)));
   const label = (text: string, size: number, x: number, z: number, turn = 0) => silk(text, size, x, top + 0.022, z, turn);
 
-  // ---------- parts ----------
-  const cap = (x: number, z: number, rad: number, h: number) => {
-    put("cap", x, top + h / 2, z, rad, h, rad, r() * Math.PI * 2);
-    put("capSilk", x, top + 0.02, z, rad, 1, rad);
+  // ---------- shapes made of several kinds ----------
+  const cap = (x: number, z: number) => {
+    // (each turned its own way, the same on every visit)
+    put("cap", x, top + CAP.h / 2, z, CAP.r, CAP.h, CAP.r, (x * 7.3 + z * 3.1) % (Math.PI * 2));
+    put("capSilk", x, top + 0.02, z, CAP.r, 1, CAP.r);
   };
-  /** a row of capacitors, claimed as one rectangle */
-  const capRow = (x: number, z: number, n: number, rad: number, h: number, alongX: boolean) => {
-    const step = rad * 2 + 0.16, len = step * n;
-    if (!reserve(x, z, alongX ? len : rad * 2.4, alongX ? rad * 2.4 : len, 0.3)) return false;
-    for (let i = 0; i < n; i++) {
-      const f = -len / 2 + step * (i + 0.5);
-      cap(alongX ? x + f : x, alongX ? z : z + f, rad, h);
+  const along = (row: Row, step: number, each: (x: number, z: number) => void) => {
+    for (let i = 0; i < row.n; i++) {
+      const f = (i - (row.n - 1) / 2) * step;
+      each(row.alongX ? row.x + f : row.x, row.alongX ? row.z : row.z + f);
     }
-    return true;
   };
-
   /** a finned heatsink: a block with thin plates on top, running along x or z */
-  const heatsink = (x: number, z: number, w: number, d: number, h: number, finsAlongZ: boolean) => {
+  const heatsink = ({ x, z, w, d }: Rect, h: number, finsAlongZ: boolean) => {
     put("sink", x, top + h / 2, z, w, h, d);
     const n = Math.floor((finsAlongZ ? w : d) / 0.8);
     for (let i = 0; i < n; i++) {
@@ -165,153 +155,115 @@ export function buildParts(o: {
       else put("fin", x, top + h + 0.4, z + f, w - 0.2, 0.8, 0.2);
     }
   };
-  const hole = (x: number, z: number) => {
-    if (!reserve(x, z, 2.7, 2.7, 0.2)) return;
-    put("holeRing", x, top + 0.015, z, 1.6, 1, 1.6);
-    put("holeDrill", x, top + 0.017, z, 1.6, 1, 1.6);
+  const hole = (x: number, z: number, k: number) => {
+    put("holeRing", x, top + 0.015, z, k, 1, k);
+    put("holeDrill", x, top + 0.017, z, k, 1, k);
   };
 
   // ---------- the CPU socket around the core chip, and its power stage ----------
   {
-    const [cx, cz] = [0, -66];
+    const { x: cx, z: cz } = PARTS.cpu;
     put("plate", cx, top + 0.011, cz, 19.2, 0.012, 19.2);
     // the retention frame, and the lever along its east side
     for (const [dx, dz, w, d] of [[0, -8.9, 19.2, 1.4], [0, 8.9, 19.2, 1.4], [-8.9, 0, 1.4, 16.4], [8.9, 0, 1.4, 16.4]]) put("metal", cx + dx, top + 0.25, cz + dz, w, 0.5, d);
     put("metal", cx + 10.4, top + 0.3, cz, 0.3, 0.3, 17);
     put("metal", cx + 10.4, top + 0.3, cz + 8.6, 1.2, 0.3, 0.3);
-    claim(cx, cz, 22, 20);
-    // the cooler's four mounting holes
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      put("holeRing", cx + sx * 12.5, top + 0.015, cz + sz * 12.5, 1.2, 1, 1.2);
-      put("holeDrill", cx + sx * 12.5, top + 0.017, cz + sz * 12.5, 1.2, 1, 1.2);
-    }
-    // power stage: an L of finned heatsinks with a row of chokes in front of each
-    heatsink(cx, cz - 15.5, 34, 3.6, 1.0, true);
-    heatsink(cx - 16.6, cz - 2.35, 3.6, 22.7, 1.0, false);
-    claim(cx - 1, cz - 14, 38, 9);
-    claim(cx - 15, cz - 2.35, 8, 23);
-    for (let i = 0; i < 15; i++) put("choke", cx - 8.4 + i * 1.2, top + 0.28, cz - 11.6, 0.82, 0.55, 0.82);
-    for (let i = 0; i < 13; i++) put("choke", cx - 12.3, top + 0.28, cz - 7.2 + i * 1.2, 0.82, 0.55, 0.82);
-    // capacitors down the east side, and the CPU's own power connector up in the corner
-    for (let i = 0; i < 12; i++) cap(cx + 13, cz - 6.6 + i * 1.2, 0.42, 1.0);
-    claim(cx + 13, cz, 1.4, 15);
-    if (reserve(-30, -80.6, 4.6, 2.4, 0.3)) { put("eps", -30, top + 0.9, -80.6, 4.6, 1.8, 2.4); label("CPU_PWR", 0.6, -30, -78.4); }
+    for (const [x, z] of COOLER) hole(x, z, 1.2);
+    // an L of finned heatsinks with a row of chokes in front of each
+    heatsink(PARTS.coolN, 1.0, true);
+    heatsink(PARTS.coolW, 1.0, false);
+    for (const row of CHOKES) along(row, CHOKE_STEP, (x, z) => put("choke", x, top + 0.28, z, 0.82, 0.55, 0.82));
+    const { x, z, w, d } = PARTS.eps;
+    put("eps", x, top + 0.9, z, w, 1.8, d);
+    label("CPU_PWR", 0.6, x, z + 2.2);
   }
 
   // ---------- four memory slots to the right of the socket, two of them holding a module ----------
   // (both modelled: the slot with its groove and latches, 30 long; the module with its heat spreader and the
   // light bar along its top, standing in the groove)
-  {
-    const z = -66, len = 30;
-    ["DIMM_A1", "DIMM_A2", "DIMM_B1", "DIMM_B2"].forEach((name, i) => {
-      const x = 47.25 + i * 4.5;
-      put("dimmSlot", x, top, z, 1, 1, 1);
-      label(name, 0.7, x, z - len / 2 - 2.4);
-      if (i % 2 === 1) put("dimm", x, top + 0.8, z, 1, 1, 1);
-    });
-    claim(54, z, 18, 33);
-  }
+  DIMMS.forEach(({ x, z }, i) => {
+    put("dimmSlot", x, top, z, 1, 1, 1);
+    label(["DIMM_A1", "DIMM_A2", "DIMM_B1", "DIMM_B2"][i], 0.7, x, z - 17.4);
+    if (i % 2 === 1) put("dimm", x, top + 0.8, z, 1, 1, 1);
+  });
 
-  // ---------- the rear I/O: a shroud in the corner, its ports past the board's edge ----------
+  // ---------- the rear I/O: a shroud on the left edge, its ports just past the board's ----------
   {
-    const x = -59, z = -79.2;
-    put("shroud", x, top + 1.8, z, 28, 3.6, 8.4);
-    put("glow", x, top + 3.55, z + 4.2, 28, 0.08, 0.14);
-    const ez = bounds.z0 - 1.2;
-    for (const [px, w, h] of [[-70.6, 2.6, 2.8], [-66.6, 2.4, 2.4], [-62.8, 2.4, 2.4], [-58.8, 3.0, 1.4], [-54.8, 2.4, 2.4], [-50.8, 2.4, 2.4]]) put("port", px, top + h / 2, ez, w, h, 3.6);
-    jack.forEach((_, i) => put(`jack${i}`, -46.8, top + 0.45 + i * 0.9, ez + 0.3, 0.4, 0.8, 0.4));
-    claim(x, z, 30, 10);
+    const { x, z, w, d } = PARTS.io;
+    // (its length runs down the board: the printed stripes keep running along it)
+    put("shroud", x, top + 1.8, z, d, 3.6, w, Math.PI / 2);
+    put("glow", x + w / 2, top + 3.55, z, 0.14, 0.08, d);
+    // (network over USB, two USB stacks, the two video ports, and the audio block)
+    for (const [dz, len, h] of [[-11.6, 3.4, 3], [-7, 2.6, 2.6], [-3.4, 2.6, 2.6], [0.6, 3, 1.3], [4.4, 2.4, 1.3], [10, 5, 2.8]]) put("port", BOARD.x0 + 0.8, top + h / 2, z + dz, 3.2, h, len);
+    label("LAN", 0.6, -36, -44.2);
+    label("USB", 0.6, -36, -51.6);
   }
 
   // ---------- expansion slots and the coin battery, low on the board ----------
+  ([["pcie1", true, "PCIEX16_1"], ["pcie2", false, "PCIEX1_1"], ["pcie3", false, "PCIEX16_2"]] as const).forEach(([part, shield, name]) => {
+    const { x: mid, z, w } = PARTS[part], x0 = mid - w / 2 + 0.1, len = w - 1.3, x = x0 + len / 2;
+    if (shield) put("armor", x, top + 0.55, z, len + 0.2, 1.1, 2.2);
+    put("slot", x, top + (shield ? 0.6 : 0.45), z, len, shield ? 1.1 : 0.9, 1.6);
+    put("latch", x0 + len + 0.6, top + 0.6, z, 1.0, 1.2, 2.2);
+    label(name, 0.7, x0 + 2.4, z - 2);
+  });
   {
-    const slot = (z: number, x0: number, x1: number, shield: boolean, name: string) => {
-      const x = (x0 + x1) / 2, len = x1 - x0;
-      if (shield) put("armor", x, top + 0.55, z, len + 0.2, 1.1, 2.2);
-      put("slot", x, top + (shield ? 0.6 : 0.45), z, len, shield ? 1.1 : 0.9, 1.6);
-      put("latch", x1 + 0.6, top + 0.6, z, 1.0, 1.2, 2.2);
-      label(name, 0.7, x0 + 3, z - 2);
-    };
-    slot(18, -61, -17, true, "PCIEX16_1");
-    slot(24, -61, -53, false, "PCIEX1_1");
-    slot(30, -61, -17, false, "PCIEX16_2");
-    claim(-38, 24, 50, 16);
-    put("holder", -11.5, top + 0.12, 24, 2.7, 0.24, 2.7);
-    put("battery", -11.5, top + 0.4, 24, 2.3, 0.34, 2.3);
-    label("BAT1", 0.7, -11.5, 27.8);
-    claim(-11.5, 24, 6, 6);
+    const { x, z } = PARTS.battery;
+    put("holder", x, top + 0.12, z, 2.7, 0.24, 2.7);
+    put("battery", x, top + 0.4, z, 2.3, 0.34, 2.3);
+    label("BAT1", 0.7, x, z + 3.6);
   }
 
   // ---------- the chipset's heatsink and two M.2 slots ----------
   {
-    heatsink(44, 24, 12, 12, 1.2, true);
-    put("glow", 44, top + 1.25, 30.1, 12, 0.06, 0.12);
-    label("PCH", 0.8, 44, 31.6);
-    claim(44, 24, 13, 13);
-    put("m2", 28, top + 0.35, 18.5, 14, 0.7, 3.2);
-    label("M2_1", 0.6, 22.6, 16.2);
-    put("ssd", 28, top + 0.12, 29.5, 14, 0.14, 3.2);
-    for (const k of [-1, 1]) put("memChip", 28 + k * 3.2, top + 0.28, 29.5, 3.6, 0.2, 2.4);
-    put("metal", 21.4, top + 0.3, 29.5, 0.5, 0.5, 0.5);
-    label("M2_2", 0.6, 22.6, 27.2);
-    claim(28, 24, 15, 16);
+    const { chipset, m2a, m2b } = PARTS;
+    heatsink(chipset, 1.2, true);
+    put("glow", chipset.x, top + 1.25, chipset.z + 7.05, chipset.w, 0.06, 0.12);
+    label("PCH", 0.8, chipset.x, chipset.z + 8.6);
+    put("m2", m2a.x, top + 0.35, m2a.z, m2a.w, 0.7, m2a.d);
+    label("M2_1", 0.6, m2a.x - 5.4, m2a.z - 2.3);
+    put("ssd", m2b.x, top + 0.12, m2b.z, m2b.w, 0.14, m2b.d);
+    for (const k of [-1, 1]) put("memChip", m2b.x + k * 3.2, top + 0.28, m2b.z, 3.6, 0.2, 2.4);
+    put("metal", m2b.x - 6.6, top + 0.3, m2b.z, 0.5, 0.5, 0.5);
+    label("M2_2", 0.6, m2b.x - 5.4, m2b.z - 2.3);
   }
 
-  // ---------- power and storage connectors on the right edge ----------
-  if (reserve(71.2, -24, 3.4, 14, 0.3)) { put("atx", 71.2, top + 0.9, -24, 3.4, 1.8, 14); label("ATX_PWR", 0.6, 68.4, -24, Math.PI / 2); }
-  const sataZ = [15.2, 18.8, 27.2, 30.8];
-  sataZ.forEach((z) => { if (reserve(71.5, z, 2.6, 1.4, 0.2)) put("sata", 71.5, top + 0.6, z, 2.6, 1.2, 1.4); });
-  label("SATA", 0.6, 71.5, 22.6);
-
-  // the power stage of the three processors: chokes and capacitors in the blocks just behind them
-  for (const bx of [-12, 0, 12]) {
-    for (let i = 0; i < 6; i++) { const x = bx - 2.75 + i * 1.1; if (reserve(x, -39.9, 0.82, 0.82, 0.12)) put("choke", x, top + 0.28, -39.9, 0.82, 0.55, 0.82); }
-    capRow(bx, -42.4, 7, 0.36, 0.95, true);
+  // ---------- connectors on the edges ----------
+  {
+    const { atx, headerL, headerR } = PARTS;
+    put("atx", atx.x, top + 0.9, atx.z, atx.w, 1.8, atx.d);
+    label("ATX_PWR", 0.6, atx.x - 2.6, atx.z, Math.PI / 2);
+    for (const { x, z, w, d } of [headerL, headerR]) put("header", x, top + 0.6, z, w, 1.2, d);
+    label("F_USB", 0.6, headerL.x, headerL.z - 1.6);
+    label("F_PANEL", 0.6, headerR.x, headerR.z - 1.6);
+    for (const { x, z, w, d } of SATA) put("sata", x, top + 0.6, z, w, 1.2, d);
+    label("SATA", 0.6, SATA[0].x, SATA[0].z - 1.6);
   }
-  // two crystals
-  for (const [x, z, n] of [[38.6, -20, "Y1"], [38.6, -15.6, "Y2"]] as [number, number, string][]) {
-    if (reserve(x, z, 1.0, 0.4, 0.2)) { put("crystal", x, top + 0.32, z, 0.95, 0.62, 0.34); label(n, 0.26, x, z + 0.55); }
+  for (const [x, z] of HOLES) hole(x, z, 1.6);
+
+  // ---------- the blocks' small parts ----------
+  for (const row of o.caps) along(row, CAP.step, cap);
+  for (const row of o.smd) along(row, SMD.step, (x, z) => {
+    const ry = row.alongX ? Math.PI / 2 : 0;
+    put("smdEnd", x, top + 0.035, z, 0.26, 0.07, 0.13, ry);
+    put("smdBody", x, top + 0.045, z, 0.15, 0.09, 0.135, ry);
+  });
+
+  // by day these stay slate, as they are at night: a pale board needs its dark hardware to read as one
+  const slate = new Set(["slot", "dimmSlot", "sink", "fin", "shroud", "atx", "header", "eps", "m2", "sata", "holder"]);
+  // the ones with a drawn line round them
+  const drawn = new Set(["cap", "slot", "dimmSlot", "dimm", "armor", "sink", "fin", "shroud", "port", "atx", "header", "eps", "m2", "sata", "holder", "metal"]);
+  // (broader on the tallest, which are seen from the streets, over the roofs)
+  const tall = new Map([["dimm", 0.24], ["dimmSlot", 0.12], ["sink", 0.16], ["fin", 0.09], ["shroud", 0.2], ["port", 0.12]]);
+  for (const [name, k] of kinds) {
+    if (!k.list.length) continue;
+    const m = new InstancedMesh(k.geo, k.mat, k.list.length);
+    k.list.forEach((mx, i) => m.setMatrixAt(i, mx));
+    m.castShadow = k.shadow;
+    m.receiveShadow = true;
+    m.userData.keepTheme = slate.has(name);
+    group.add(m);
+    if (drawn.has(name)) group.add(outlined(m, tall.get(name), name === "shroud" ? { mat: HORIZON_LINE } : tall.has(name) ? { mat: FAR_LINE } : {}));
   }
-  // the board's mounting holes
-  for (const [x, z] of [[71, -79], [-71, 32], [71, 33.4], [-36, -30], [36, -30], [-60, -66]] as [number, number][]) hole(x, z);
-
-  // more capacitors in small rows across the city
-  const W = bounds.x1 - bounds.x0 - 6, D = bounds.z1 - bounds.z0 - 6;
-  for (let i = 0, made = 0; i < 400 && made < (lite ? 14 : 34); i++) {
-    const rad = [0.26, 0.32, 0.4][Math.floor(r() * 3)];
-    const x = Math.round((bounds.x0 + 3 + r() * W) * 2) / 2, z = Math.round((bounds.z0 + 3 + r() * D) * 2) / 2;
-    if (capRow(x, z, 2 + Math.floor(r() * 4), rad, rad * (2.1 + r() * 0.9), r() < 0.5)) made++;
-  }
-
-  const finish = () => {
-    for (const k of kinds.values()) {
-      if (!k.list.length) continue;
-      const m = new InstancedMesh(k.geo, k.mat, k.list.length);
-      k.list.forEach((mx, i) => m.setMatrixAt(i, mx));
-      m.castShadow = k.shadow;
-      m.receiveShadow = true;
-      group.add(m);
-    }
-  };
-
-  return {
-    group,
-    /** tiny resistors and capacitors in short rows, placed last so they fill the gaps between buildings */
-    finish() {
-      for (let i = 0, made = 0; i < 6000 && made < (lite ? 260 : 760);) {
-        i++;
-        const n = 2 + Math.floor(r() * 5), alongX = r() < 0.5, step = 0.34;
-        const x = Math.round((bounds.x0 + 2 + r() * (bounds.x1 - bounds.x0 - 4)) * 4) / 4, z = Math.round((bounds.z0 + 2 + r() * (bounds.z1 - bounds.z0 - 4)) * 4) / 4;
-        if (!reserve(x, z, alongX ? n * step : 0.3, alongX ? 0.3 : n * step, 0.18)) continue;
-        for (let k = 0; k < n; k++) {
-          const f = -(n * step) / 2 + step * (k + 0.5);
-          const px = alongX ? x + f : x, pz = alongX ? z : z + f, ry = alongX ? Math.PI / 2 : 0;
-          put("smdEnd", px, top + 0.035, pz, 0.26, 0.07, 0.13, ry);
-          put("smdBody", px, top + 0.045, pz, 0.15, 0.09, 0.135, ry);
-          made++;
-        }
-      }
-      finish();
-    },
-  };
+  return group;
 }

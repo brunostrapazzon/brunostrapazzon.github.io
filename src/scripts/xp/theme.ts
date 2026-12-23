@@ -117,6 +117,6 @@ export const EXPOSURE = 1.05;
  *  the haze at the horizon, where the board fades into the fog */
 export function sceneColors(light: boolean) {
   return light
-    ? { bg: shown("#eeeff1", EXPOSURE), top: shown("#eeeff1", EXPOSURE), horizon: shown("#dcdee2", EXPOSURE) }
-    : { bg: new Color("#06080f"), top: new Color("#05070d"), horizon: new Color("#0a1030") };
+    ? { bg: shown("#eeeff1", EXPOSURE), top: shown("#eeeff1", EXPOSURE), horizon: shown("#edf0f6", EXPOSURE) }
+    : { bg: new Color("#06080f"), top: new Color("#05070d"), horizon: new Color("#121c4c") };
 }

@@ -156,7 +156,10 @@ void main(){
   vLum = printOf(aLum, tone, uInk);
   vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * mix(show, 1., e) * uVis * cover;
   // once the board around a landed point is built, the point sinks into it and stays as a faint spark
-  vAlpha *= 1. - e * 0.7 * smoothstep(0.4, 1., buildK(aBoard.xz, 0.));
+  // (ink would only be specks of dirt on a pale board)
+  vAlpha *= 1. - e * (uInk > .5 ? 1. : .95) * smoothstep(uInk > .5 ? 0. : .2, uInk > .5 ? .35 : .7, buildK(aBoard.xz, 0.));
+  // and it dims as it sweeps along the board, so the last of them do not lie over the projects like dust
+  vAlpha *= 1. - (uInk > .5 ? .97 : .6) * smoothstep(uInk > .5 ? .2 : .45, uInk > .5 ? .7 : .95, e);
   float band = mod(uTime * 0.55, 1.6) * 3.6 - 2.2;
   vScan = (1. - smoothstep(0., 0.12, abs(f.y - band))) * (1. - e) * (1. - 0.9 * vPh) + fly * 0.9 + st.z * 0.32;
 }`;

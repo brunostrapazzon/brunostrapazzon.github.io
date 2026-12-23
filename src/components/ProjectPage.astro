@@ -49,19 +49,27 @@ const stage = JSON.stringify([{ kind: p.object, color: p.color }]);
     )}
     <header class="p-hero wrap">
       <a class="back" href={homeIndex}><Icon name="back" />{t.project.back}</a>
-      <h1 class="p-title" translate="no" style={`view-transition-name: t-${p.slug}`}>{x.title}</h1>
-      <p class="p-headline" data-reveal>{x.headline}</p>
-      <ul class="p-meta" aria-label={t.project.context} data-reveal>
-        <li>{x.context}</li>
-        {p.themes.map((k) => <li>{themes[k][lang]}</li>)}
-      </ul>
-      {p.stack && <p class="p-stack" data-reveal><span>{t.project.stack}</span> <span translate="no">{p.stack.join(", ")}</span></p>}
-      {app && (
-        <div class="p-app" data-reveal>
-          <button type="button" class="btn" data-open={app}>{lang === "pt" ? "Abrir o app" : "Open the app"}</button>
-          <span>{lang === "pt" ? "Roda aqui mesmo, no navegador." : "It runs right here, in the browser."}</span>
-        </div>
-      )}
+      <div class="p-words">
+        <h1 class="p-title" translate="no" style={`view-transition-name: t-${p.slug}`}>{x.title}</h1>
+        <p class="p-headline" data-reveal>{x.headline}</p>
+        <p class="p-context" data-reveal><i aria-hidden="true"></i>{x.context}</p>
+        <ul class="p-meta" aria-label={t.project.themes} data-reveal>
+          {p.themes.map((k) => <li>{themes[k][lang]}</li>)}
+        </ul>
+        {p.stack && <p class="p-stack" data-reveal><span>{t.project.stack}</span> <span translate="no">{p.stack.join(", ")}</span></p>}
+        {app && (
+          <div class="p-app" data-reveal>
+            <button type="button" class="btn" data-open={app}>{t.openApp}</button>
+            <span>{t.runsHere}</span>
+          </div>
+        )}
+        {p.demo && (
+          <div class="p-app" data-reveal>
+            <a class="btn" href="#demo-titulo">{t.tryRules}</a>
+            <span>{t.runsHere}</span>
+          </div>
+        )}
+      </div>
       {!onBoard && (
         <div class="p-stage">
           <img src={`${poster}-1600.webp`} srcset={`${poster}-800.webp 800w, ${poster}-1600.webp 1600w`} sizes="(min-width: 1440px) 1320px, 94vw" alt="" width="1600" height="1000" fetchpriority="high" />

@@ -46,7 +46,7 @@ export function buildView(canvas: HTMLCanvasElement, o: { small: boolean; fov: n
   const sky = buildSky();
   scene.add(sky.mesh);
   const camera = new PerspectiveCamera(o.fov, 1, 0.3, 420);
-  const hemi = new HemisphereLight(0x9fb4ff, 0x0a0c14, 1.1);
+  const hemi = new HemisphereLight(0x9fb4ff, 0x0a0c14, 1.5);
   scene.add(hemi);
   const sun = new DirectionalLight(0xffffff, 2.6);
   sun.castShadow = true;
@@ -56,8 +56,9 @@ export function buildView(canvas: HTMLCanvasElement, o: { small: boolean; fov: n
   sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
 
-  // on a plain screen the edges are smoothed (4 samples a pixel); a dense one, or a phone, does not need it
-  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: !small && renderer.getPixelRatio() < 1.5 ? samples(renderer) : 0 });
+  // the edges are smoothed (4 samples a pixel) on a plain screen, and on phones, where the board's fine lines are
+  // thinner than a pixel; a dense large one does not need it
+  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: small || renderer.getPixelRatio() < 1.5 ? samples(renderer) : 0 });
   const composer = new EffectComposer(renderer, target);
   composer.addPass(new RenderPass(scene, camera));
   const bloom = new UnrealBloomPass(new Vector2(1, 1), o.glow, 0.55, 0.32);
@@ -97,7 +98,7 @@ export function buildView(canvas: HTMLCanvasElement, o: { small: boolean; fov: n
       sky.setTheme(on);
       hemi.color.set(on ? 0xf2f5ff : 0x9fb4ff);
       hemi.groundColor.set(on ? 0x8c95ab : 0x0a0c14);
-      hemi.intensity = on ? 1.5 : 1.1;
+      hemi.intensity = 1.5;
       bloom.enabled = !light && level < 2;
     },
     /** draws a frame; the shadows are drawn again only now and then, and not at all while they do not show */
