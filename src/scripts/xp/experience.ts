@@ -343,7 +343,8 @@ export async function start(root: HTMLElement) {
         // (seen only in that gap, it forms while the gap comes up the screen, and is whole by its middle)
         const mid = (gapA + gapB) / 2;
         clearA = gapA - ih * 1.1; clearB = gapA - ih * 0.88;
-        contactA = mid - ih; formB = mid - ih * 0.64; contactB = mid - ih * 0.6;
+        // (on a low screen sooner, to stand whole for a while before it goes: see outA)
+        formB = Math.min(mid - ih * 0.64, gapA - 64 - ih * 0.36); contactA = formB - ih * 0.36; contactB = formB + ih * 0.04;
       }
       // (reduced motion: the board gives way to the face at once, where the camera cuts to it)
       if (reduce) contactA = formB = clearA = clearB = (s[s.length - 1].y + contactB) / 2;
