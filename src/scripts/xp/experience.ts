@@ -9,7 +9,7 @@ import { reduced } from "../motion";
 // district and brings it into focus); at the contact the board fades away and the face comes back together.
 // Scroll drives everything; the camera follows Catmull-Rom curves through the stops. The scene follows the
 // page's theme, live: the night board, or a pale one in daylight.
-import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
+import { CatmullRomCurve3, MathUtils, Matrix3, Matrix4, PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
 import { loadModels } from "./models";
 import { BOARD_Y, STAND, buildBoard, type District, type Landmarks } from "./board";
 import { BUILD, BUILD_DONE } from "./build";
@@ -50,6 +50,8 @@ export async function start(root: HTMLElement) {
   const CORE_FACE = new Vector3(ZONES.core[0], B + 6.6, ZONES.core[1]);
   const facePos = FACE.clone();
   const FACE_SCALE = 1.36;
+  // where in the opening's progress the face starts to fall
+  const FALL = 0.13;
   const holo = await buildHologram("/xp/face.bin", facePos, FACE_SCALE, (n) => board.sample(n), "/xp/face-back.bin");
   scene.add(holo.points);
   // the points are drawn as a photograph too (each in its own tone), for the moments they are the face
@@ -250,6 +252,35 @@ export async function start(root: HTMLElement) {
     }
     return [at, end].map((p) => ({ pos: V(CORE_FACE.x, p.y, p.z), look: V(CORE_FACE.x, p.y, CORE_FACE.z) }));
   }
+  // ---------- the face keeps facing the camera ----------
+  // The camera climbs over the board while the face falls apart, and comes down from over it while the face forms again:
+  // standing in the scene, the face was seen from above, lying on its back. What is still (or already) a face stays on the
+  // screen as it is seen where it is whole, and only the points that have left it are in the scene.
+  // `whole`: the camera's place there, before the opening's fall and at the contact
+  const whole = { open: new Matrix4(), contact: new Matrix4() };
+  const eyeThen = new PerspectiveCamera(), carry = new Matrix4(), step = new Matrix4();
+  function holdFrom(y: number, out: Matrix4) {
+    cameraAt(y);
+    eyeThen.position.copy(camPos);
+    eyeThen.up.set(0, 1, 0);
+    eyeThen.lookAt(camLook);
+    eyeThen.updateMatrixWorld();
+    out.copy(eyeThen.matrixWorld).invert();
+  }
+  /** places the face before the camera as it is where it is whole; moved by (dx, dy) screen pixels */
+  function holdFace(from: Matrix4 | null, dx: number, dy: number) {
+    const u = holo.uniforms, stand = u.uStand.value as Matrix3;
+    if (!from) { stand.identity(); u.uGrow.value = 1; return; }
+    // how far before the camera it is, and how many times further (and larger, the same on the screen) it has to be not to
+    // be cut by the camera's near plane, which goes out as the camera climbs
+    const dist = -carry.copy(from).multiply(step.makeTranslation(facePos)).elements[14];
+    const grow = Math.max(1, (camera.near * 1.15) / Math.max(0.1, dist - 1.2 * FACE_SCALE));
+    const px = (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * dist) / innerHeight;
+    carry.copy(camera.matrixWorld).multiply(step.makeScale(grow, grow, grow)).multiply(step.makeTranslation(dx * px, dy * px, 0)).multiply(from);
+    facePos.applyMatrix4(carry);
+    stand.setFromMatrix4(carry).multiplyScalar(1 / grow);
+    u.uGrow.value = grow;
+  }
   let laid = "";
   function layout() {
     const ih = innerHeight;
@@ -281,7 +312,8 @@ export async function start(root: HTMLElement) {
     if (path) { const t = top(path); pathA = t - ih * 0.35; pathB = t + path.offsetHeight - ih * 0.55; }
     if (contact) {
       const t = top(contact);
-      contactA = t - ih * 1.1; contactB = t - ih * 0.25;
+      // (late enough for the face to form in sight, not behind the end of "about")
+      contactA = t - ih; contactB = t - ih * 0.12;
       const [at, end] = frameContact(contact);
       add(contactB, at.pos, at.look);
       endB = Math.max(contactB + 1, document.documentElement.scrollHeight - ih);
@@ -292,6 +324,8 @@ export async function start(root: HTMLElement) {
     stops = s;
     posCurve = new CatmullRomCurve3(s.map((x) => x.pos), false, "centripetal");
     lookCurve = new CatmullRomCurve3(s.map((x) => x.look), false, "centripetal");
+    holdFrom(start + FALL * xpRange, whole.open);
+    holdFrom(contactB, whole.contact);
   }
 
   // smootherstep blended with linear: eases into each stop without stopping dead between them
@@ -582,7 +616,7 @@ export async function start(root: HTMLElement) {
     // the face: falls during the opening, comes back together over the core for contact
     const rebuild = MathUtils.smoothstep(y, contactA, contactB);
     const intro = reduce || introSeq ? 1 : MathUtils.clamp((time - 0.15) / 2.6, 0, 1);
-    const fallOpen = MathUtils.clamp((xp - 0.13) / 0.3, 0, 1);
+    const fallOpen = MathUtils.clamp((xp - FALL) / 0.3, 0, 1);
     const fall = rebuild > 0 ? 1 - rebuild : fallOpen;
     facePos.copy(rebuild > 0 ? CORE_FACE : FACE);
     const kh = 1 - MathUtils.smoothstep(xp, 0.06, 0.3);
@@ -591,6 +625,9 @@ export async function start(root: HTMLElement) {
     const shiftX = rebuild > 0 ? MathUtils.lerp(contactX, endX, atEnd) * rebuild : offX * ko + listOffX * listW;
     const shiftY = rebuild > 0 ? MathUtils.lerp(contactY, endY, atEnd) * rebuild : offY * ko;
     camera.setViewOffset(innerWidth, innerHeight, shiftX, shiftY, innerWidth, innerHeight);
+    // (at the contact it forms where it will be, however far the picture has been shifted)
+    if (rebuild > 0) holdFace(rebuild < 1 ? whole.contact : null, shiftX - contactX, contactY - shiftY);
+    else holdFace(fallOpen > 0 ? whole.open : null, 0, 0);
     lookK += ((iv ? iv.look : 1) - lookK) * (1 - Math.exp(-dt * 1.2));
     look2.set(look.x * (1 - fall) * lookK, look.y * (1 - fall) * lookK);
     holo.update({ time: reduce ? 0 : time, intro, fall, look: look2 });
@@ -599,7 +636,7 @@ export async function start(root: HTMLElement) {
     const lens = Math.tan(MathUtils.degToRad(camera.fov / 2));
     // (the face as large on screen as in the opening, 7.6 away through the same lens, has a reach of 1)
     LENS.uPx.value = view.renderer.domElement.height / (2 * lens);
-    TRAIL.uReach.value = introBusy ? 1 : MathUtils.clamp((7.6 * 0.344) / (camera.position.distanceTo(facePos) * lens), 0.2, 1);
+    TRAIL.uReach.value = introBusy ? 1 : MathUtils.clamp((7.6 * 0.344 * (holo.uniforms.uGrow.value as number)) / (camera.position.distanceTo(facePos) * lens), 0.2, 1);
     holo.uniforms.uStir.value = reduce ? 0 : 1;
     // the board forms where the points have landed, a little ahead of them; its last edge fills in as the camera
     // rises over it. Shadows come in once it stands.

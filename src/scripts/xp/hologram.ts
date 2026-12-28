@@ -4,7 +4,7 @@
 // outwards behind them. All motion runs in the vertex shader.
 import {
   AddEquation, AdditiveBlending, BufferAttribute, BufferGeometry, Color, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, Points, ShaderMaterial,
-  SrcAlphaFactor, Vector2, Vector3, ZeroFactor,
+  Matrix3, SrcAlphaFactor, Vector2, Vector3, ZeroFactor,
 } from "three";
 import { BUILD, buildGlsl } from "./build";
 import { EXPOSURE, shown } from "./theme";
@@ -97,6 +97,9 @@ float flight(vec3 b) { return 0.22 + 0.13 * clamp(max(abs(b.x), abs(b.z)) / 84.,
 uniform float uTime, uIntro, uFall, uPR, uScale, uVis, uStir, uPhoto, uInk;
 uniform vec2 uLook;
 uniform vec3 uFacePos;
+// how the face stands in the scene, and how much larger than its own size: it keeps facing the camera (see experience.ts)
+uniform mat3 uStand;
+uniform float uGrow;
 attribute vec3 aScatter, aBoard;
 attribute vec4 aRand;
 attribute float aLum;
@@ -112,7 +115,7 @@ void main(){
   f = look * f;
   // (a faint drift; much fainter when the points draw the photograph, or its grid would blur)
   f += 0.01 * (1. - 0.85 * uPhoto) * vec3(sin(uTime*1.3 + aRand.z*40.), cos(uTime*1.1 + aRand.z*27.), sin(uTime*0.7 + aRand.z*9.));
-  vec3 face = uFacePos + f * uScale;
+  vec3 face = uFacePos + uStand * f * (uScale * uGrow);
 
   float a = clamp(uIntro * 1.7 - aRand.x * 0.7, 0., 1.);
   a = 1. - pow(1. - a, 4.);
@@ -139,15 +142,15 @@ void main(){
   vPh = uPhoto * (1. - e);
   // (as a photograph a dark point is small, lit by little light)
   float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, photoSize(tone, aLum) * fineOf(aLum, 0.), vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
-  float px = size * (1. + st.z * 0.7 * mix(1., hotOf(tone), vPh)) * mix(uPR * 9., photoReach(uPx, 1.), vPh) / -mv.z, cover = 1.;
+  float px = size * (1. + st.z * 0.7 * mix(1., hotOf(tone), vPh)) * mix(uPR * 9., photoReach(uPx, uGrow), vPh) / -mv.z, cover = 1.;
   float show = 1.;
   // a point on the back of the head shows only while its side of the head is turned to the camera, as it would on
   // a solid head (the hologram is drawn without depth, so the back would otherwise lie over the face); falling, all show
-  if (dot(aNrm, aNrm) > 0.25) show *= seenAt(aNrm, dot(normalize(mat3(modelViewMatrix) * (look * aNrm)), normalize(-mv.xyz)), tone, uInk);
+  if (dot(aNrm, aNrm) > 0.25) show *= seenAt(aNrm, dot(normalize(mat3(modelViewMatrix) * (uStand * look * aNrm)), normalize(-mv.xyz)), tone, uInk);
   // on the light ground, a dot of ink: as large as the photograph is dark there, until it falls; what fades there
   // shrinks away, in the same tone
   if (uInk > .5) {
-    float ink = mix(inkDot(tone, SPACING * uScale * fineOf(aLum, 1.), -mv.z) * sqrt(show) * (1. + st.z * .4), px * .7, e);
+    float ink = mix(inkDot(tone, SPACING * uScale * uGrow * fineOf(aLum, 1.), -mv.z) * sqrt(show) * (1. + st.z * .4), px * .7, e);
     px = inkSize(ink); cover = inkCover(ink);
     show = 1.;
   } else px = wholeSize(px, cover);
@@ -297,7 +300,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     uStir: { value: 0 },
     uPhoto: { value: 0 }, uGain: { value: 1 }, uLevel: { value: 1 },
     uTime: { value: 0 }, uVis: { value: 1 }, uIntro: { value: 0 }, uFall: { value: 0 }, uPR: { value: Math.min(devicePixelRatio, 2) },
-    uScale: { value: scale }, uLook: { value: new Vector2() }, uFacePos: { value: facePos },
+    uScale: { value: scale }, uLook: { value: new Vector2() }, uFacePos: { value: facePos }, uStand: { value: new Matrix3() }, uGrow: { value: 1 },
     uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") }, uColC: { value: new Color(SHADE) },
     uInk: { value: 0 }, ...inkColors(),
   };
