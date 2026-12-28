@@ -83,6 +83,8 @@ void main() {
   vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : printOf(aLum, tone, uInk);
   vFly = fly;
   vDim = uInk > 0.5 ? cover : cover * seen * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
+  // (what does not show is not drawn: the far side of the head)
+  if (vDim < 0.002) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
 }`;
 const frag = /* glsl */ `
 uniform vec3 uColA, uColB, uColC;

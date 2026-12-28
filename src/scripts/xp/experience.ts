@@ -227,8 +227,8 @@ export async function start(root: HTMLElement) {
   // outB) and forms again as that one comes (backA to backB)
   let foot = 0, outA = 0, outB = 0, backA = 0, backB = 0;
   const inGap = () => gapB > gapA;
-  /** how far the picture is shifted at the contact now */
-  const contactNow = (y: number) => (inGap() ? innerHeight / 2 - Math.max((foot && y >= outB ? foot : (gapA + gapB) / 2) - scrollY, gapA - gapB) : contactY);
+  /** how far the picture is shifted at the contact now (reduced motion: it moves over where the camera cuts, half way) */
+  const contactNow = (y: number) => (inGap() ? innerHeight / 2 - Math.max((foot && y >= (reduce ? (outB + backA) / 2 : outB) ? foot : (gapA + gapB) / 2) - scrollY, gapA - gapB) : contactY);
   function frameContact(contact: HTMLElement) {
     const w = innerWidth, h = innerHeight, tan = Math.tan(MathUtils.degToRad(camera.fov / 2));
     const words = contact.querySelector(".wrap")?.getBoundingClientRect().right ?? w;
@@ -260,7 +260,7 @@ export async function start(root: HTMLElement) {
       end.z = CORE_FACE.z + h / (2 * tan * Math.min(scale, ((bottom - header) * 0.8) / tall));
       endY = h / 2 - (header + bottom) / 2;
     }
-    if (!beside && bottom - top > 120) {
+    if (!beside && bottom - top > 80) {
       const fit = Math.min((w * 0.95) / across, ((bottom - top) * 0.76) / tall);
       end.z = CORE_FACE.z + h / (2 * tan * fit);
       // (the bust's middle, in the gap's middle)
@@ -349,6 +349,8 @@ export async function start(root: HTMLElement) {
       if (reduce) contactA = formB = clearA = clearB = (s[s.length - 1].y + contactB) / 2;
       add(contactB, at.pos, at.look);
       endB = Math.max(contactB + 2, document.documentElement.scrollHeight - ih);
+      // (with no page left to scroll between the two there is no room to come apart and form again)
+      if (endB < contactB + ih * 0.5) foot = 0;
       if (foot) {
         const mid = (gapA + gapB) / 2;
         backB = Math.max(contactB + 4, Math.min(foot - ih * 0.7, endB - 1));
