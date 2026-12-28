@@ -665,6 +665,8 @@ if (SHELL) {
     const add = (u, y) => { const k = cell(u, y), l = cells.get(k); if (l) l.push([u, y]); else cells.set(k, [[u, y]]); };
     const room = (u, y) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of cells.get(cell(u + a * GRID, y + b * GRID)) ?? []) if ((q[0] - u) ** 2 + (q[1] - y) ** 2 < R2) return false; return true; };
     const turned = (x, z) => (x - FX) * v.c + z * v.s;
+    // the ear's lowest row: under it is the neck, in the shade
+    let lobe = E0; for (let y = E0; y <= E1; y++) for (let x = 0; x < W; x++) if (EAR[y * W + x] === 1 && (x - FX) * way < 0) lobe = y;
     for (const p of pts) if (p[1] > E0 - GRID && p[1] < E1 + GRID) add(turned(p[0], p[2]), p[1]);
     for (const p of back) if (p[1] > E0 - GRID && p[1] < E1 + GRID && p[6] * v.c - p[4] * v.s > 0.12) add(turned(p[0], p[2]), p[1]);
     for (let y = E0; y <= E1; y++) for (let i = 0; i < v.w; i++) {
@@ -681,7 +683,7 @@ if (SHELL) {
       // (from the front they crowd together at the cheek's edge and would draw a line there: they show only as the head
       // turns, and all are whole by its furthest turn, about 14 degrees)
       const dir = ((83 + from / 4) * Math.PI) / 180;
-      back.push([x, y, z, Math.min(1, Math.max(0.1 + 0.25 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum)), -way * Math.sin(dir), 0, Math.cos(dir), 1 / 127]);
+      back.push([x, y, z, Math.min(1, Math.max(0.1 + 0.36 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum)) * (isEar(x, y) || !from ? 1 : 1 - 0.8 * ss(lobe - FRY * 0.12, lobe, y)), -way * Math.sin(dir), 0, Math.cos(dir), 1 / 127]);
       add(u, y); added++;
     }
   }
@@ -720,7 +722,7 @@ for (const way of [1, -1]) for (let deg = 3; deg <= 24; deg += 3) {
 }
 pts.forEach((p, i) => { const t = Math.round(p[5]); if (t && (!hiddenAt[i] || Math.abs(t) < Math.abs(hiddenAt[i]))) hiddenAt[i] = t; });
 // (an ear goes as one piece: its rim, the last the cheek covers, would stay behind alone as a line)
-placed.forEach((_, i) => { if (isEar(pts[i][0], pts[i][1])) hiddenAt[i] = Math.max(-8, Math.min(8, hiddenAt[i])); });
+placed.forEach((_, i) => { if (isEar(pts[i][0], pts[i][1])) hiddenAt[i] = Math.max(-8, Math.min(8, hiddenAt[i] || Math.sign(pts[i][0] - FX) * 8)); });
 console.log(`${hiddenAt.filter(Boolean).length} points go out of sight as the head turns`);
 const qv = new DataView(new ArrayBuffer(pts.length * 8));
 placed.forEach(([x, y, z], i) => {

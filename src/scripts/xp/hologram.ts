@@ -26,7 +26,7 @@ export const LENS = { uPx: { value: 1000 } };
  *  would be lost in either. The shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .1 : .66) : mix(ink > .5 ? .14 : .3, ink > .5 ? .5 : .74, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .1 : .54) : mix(ink > .5 ? .14 : .3, ink > .5 ? .5 : .66, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
 // the shirt's points stand closer than the face's (--shirt 1.4) and are as much smaller, so that a black or a white one has
 // the skin's fine grain; in ink a little smaller still, for the paper to show between them, and their grey stays dark
 float fineOf(float lum, float ink) { return lum < 1.5 ? 1. : ink > .5 ? .84 : .845; }
@@ -38,7 +38,7 @@ float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
  *  little light; the shirt's are all large, so that it is solid without being the brightest thing there */
 export const sizeGlsl = /* glsl */ `
 ${hot}
-float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 ? tone : max(tone, .45)) * 1.95) * FINE; }
+float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 || lum > 3.5 ? tone : max(tone, .45)) * 1.95) * FINE; }
 // (they keep to the size the face has on the screen: apart they would fade, crowded they would glare)
 float photoReach(float px, float k) { return px * .00953 * k; }`;
 /** wholeSize(px, cover): a point smaller than about a pixel would blink as it drifts between them: it is drawn that large,
@@ -166,18 +166,20 @@ void main(){
   gl_PointSize = vPx = min(px, 48. * uPR);
 
   vLum = printOf(aLum, tone, uInk);
-  vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * mix(show, 1., e) * uVis * cover;
+  vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * show * uVis * cover;
   // once the board around a landed point is built, the point sinks into it and stays as a faint spark
   // (ink would only be specks of dirt on a pale board)
   // the cloud is dimmer than the face, or so many points would add up to a glare, and what is left of it is gone before
   // the board under it has to be read
-  vec2 gone = uAlone > .5 ? vec2(.72, 1.) : uInk > .5 ? vec2(.26, .5) : vec2(.4, .7);
-  vAlpha *= mix(1., uInk > .5 ? 1. : .6, c * (1. - e)) * (1. - smoothstep(gone.x, gone.y, uFall) * mix(c * (1. - e), 1., uAlone));
+  vec2 gone = uAlone > .5 ? vec2(.72, 1.) : uInk > .5 ? vec2(.3, .5) : vec2(.4, .7);
+  vAlpha *= mix(1., uInk > .5 ? 1. : .6, smoothstep(0., .12, c) * (1. - e)) * (1. - smoothstep(gone.x, gone.y, uFall) * mix(c * (1. - e), 1., uAlone));
   vAlpha *= 1. - e * (uInk > .5 ? 1. : .95) * smoothstep(uInk > .5 ? 0. : .2, uInk > .5 ? .35 : .7, buildK(aBoard.xz, 0.));
   // and it dims as it sweeps along the board, so the last of them do not lie over the projects like dust
   vAlpha *= 1. - (uInk > .5 ? .97 : .6) * smoothstep(uInk > .5 ? .2 : .45, uInk > .5 ? .7 : .95, e);
   float band = mod(uTime * 0.55, 1.6) * 3.6 - 2.2;
   vScan = (1. - smoothstep(0., 0.12, abs(f.y - band))) * (1. - loose) * (1. - 0.9 * vPh) + fly * 0.9 + st.z * 0.32;
+  // what does not show is not drawn at all
+  if (vAlpha < .002) { gl_PointSize = 0.; gl_Position = vec4(2., 2., 2., 1.); }
 }`;
 
 const frag = /* glsl */ `

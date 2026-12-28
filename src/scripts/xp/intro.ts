@@ -172,6 +172,8 @@ export function buildIntro(o: {
     scalePoints(k: number) { m.uniforms.uPR.value *= k; },
     /** the layout changed (the window was resized): the formation is drawn again */
     relayout() { relayout = true; },
+    /** the page went on before the points had landed: the hologram takes over from where they are */
+    end() { if (state === "leaving") finish(); },
     /** `look`: where the mouse is (-1..1 across and down the screen), already smoothed */
     update(time: number, camera: PerspectiveCamera, look: Vector2): IntroView {
       if (state === "done") return DONE;

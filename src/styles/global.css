@@ -824,6 +824,10 @@ main:has(> .xp) > .contact > .wrap { max-width: min(var(--max), 100%); }
   main:has(> .xp) > .contact > .wrap { margin-left: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter))); margin-right: auto; width: min(54%, 760px); }
   main:has(> .xp) > .contact { min-height: 100svh; display: flex; align-items: center; }
 }
+/* (where the face does not fit beside the words, it is seen over them: the gap has room for all of it) */
+@media (max-width: 959px) {
+  main:has(> .xp) > section[data-story].contact { margin-top: clamp(260px, 40svh, 420px); }
+}
 @media (max-width: 719px) {
   main:has(> .xp) > section[data-story] > .wrap { border-radius: 0; border-inline: 0; }
 }
