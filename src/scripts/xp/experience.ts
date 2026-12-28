@@ -177,7 +177,7 @@ export async function start(root: HTMLElement) {
   const sections = { projects: story("projects"), principles: story("principles"), path: story("path"), about: story("about"), contact: story("contact") };
   let stops: Stop[] = [];
   let posCurve: CatmullRomCurve3, lookCurve: CatmullRomCurve3;
-  let xpTop = 0, xpRange = 1, pathA = 0, pathB = 1, prinA = 0, prinB = 1, contactA = 0, contactB = 1, endB = 2, readA = 0, readB = 1;
+  let xpTop = 0, xpRange = 1, pathA = 0, pathB = 1, prinA = 0, prinB = 1, contactA = 0, contactB = 1, formB = 1, clearA = 0, clearB = 1, endB = 2, readA = 0, readB = 1;
   const top = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
   // how far the hero's text runs past the screen (small screens): it scrolls first, then the opening starts
   const heroEl = root.querySelector<HTMLElement>(".xp-hero"), heroIn = root.querySelector<HTMLElement>(".xp-hero-in");
@@ -312,8 +312,12 @@ export async function start(root: HTMLElement) {
     if (path) { const t = top(path); pathA = t - ih * 0.35; pathB = t + path.offsetHeight - ih * 0.55; }
     if (contact) {
       const t = top(contact);
-      // (late enough for the face to form in sight, not behind the end of "about")
-      contactA = t - ih; contactB = t - ih * 0.12;
+      // (late enough for the face to form in sight, not behind the end of "about"; the board has cleared by then)
+      contactB = t - ih * 0.16;
+      // (on a narrow screen it is seen only in the gap over the contact's text: it is whole while that is in sight)
+      const narrow = innerWidth < 768;
+      contactA = t - ih * (narrow ? 1.12 : 0.92); formB = narrow ? t - ih * 0.5 : contactB;
+      clearA = t - ih * (narrow ? 1.2 : 1); clearB = t - ih * (narrow ? 0.9 : 0.68);
       const [at, end] = frameContact(contact);
       add(contactB, at.pos, at.look);
       endB = Math.max(contactB + 1, document.documentElement.scrollHeight - ih);
@@ -614,7 +618,7 @@ export async function start(root: HTMLElement) {
     introBusy = !!iv?.busy;
 
     // the face: falls during the opening, comes back together over the core for contact
-    const rebuild = MathUtils.smoothstep(y, contactA, contactB);
+    const rebuild = MathUtils.smoothstep(y, contactA, formB);
     const intro = reduce || introSeq ? 1 : MathUtils.clamp((time - 0.15) / 2.6, 0, 1);
     const fallOpen = MathUtils.clamp((xp - FALL) / 0.3, 0, 1);
     const fall = rebuild > 0 ? 1 - rebuild : fallOpen;
@@ -626,7 +630,7 @@ export async function start(root: HTMLElement) {
     const shiftY = rebuild > 0 ? MathUtils.lerp(contactY, endY, atEnd) * rebuild : offY * ko;
     camera.setViewOffset(innerWidth, innerHeight, shiftX, shiftY, innerWidth, innerHeight);
     // (at the contact it forms where it will be, however far the picture has been shifted)
-    if (rebuild > 0) holdFace(rebuild < 1 ? whole.contact : null, shiftX - contactX, contactY - shiftY);
+    if (rebuild > 0) holdFace(y < contactB ? whole.contact : null, shiftX - contactX, contactY - shiftY);
     else holdFace(fallOpen > 0 ? whole.open : null, 0, 0);
     lookK += ((iv ? iv.look : 1) - lookK) * (1 - Math.exp(-dt * 1.2));
     look2.set(look.x * (1 - fall) * lookK, look.y * (1 - fall) * lookK);
@@ -647,7 +651,7 @@ export async function start(root: HTMLElement) {
       sun.shadow.intensity = MathUtils.smoothstep(fallOpen, 0.86, 1);
     }
     // at the contact the board fades into the background, leaving only the face as it comes back together
-    const faceOnly = MathUtils.smoothstep(rebuild, 0.05, 0.7);
+    const faceOnly = MathUtils.smoothstep(y, clearA, clearB);
     // before the first point lands there is no board at all: it is not drawn (nor its shadows), which keeps
     // the intro and the face light to render; nor once it has faded away for the contact
     board.group.visible = BUILD.uBuildR.value > -BUILD.uBuildW.value + 0.01 && faceOnly < 0.999;
@@ -700,7 +704,7 @@ export async function start(root: HTMLElement) {
     // reading: the board out of focus from the projects to "about"; a project pointed at in the list comes into focus
     const blurIn = MathUtils.smoothstep(y, readA - innerHeight * 0.85, readA - innerHeight * 0.1);
     // (it clears as the board fades away for the contact, so the face comes back sharp)
-    const blurOut = 1 - MathUtils.smoothstep(y, contactA + innerHeight * 0.15, contactA + innerHeight * 0.55);
+    const blurOut = 1 - MathUtils.smoothstep(y, clearA + innerHeight * 0.1, clearA + innerHeight * 0.4);
     const bo = Math.min(blurIn, blurOut) * (1 - listW);
     if (Math.abs(bo - blurO) > 0.002) {
       blurO = bo;
