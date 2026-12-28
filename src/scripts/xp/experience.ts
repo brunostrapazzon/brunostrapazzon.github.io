@@ -320,9 +320,11 @@ export async function start(root: HTMLElement) {
       contactB = t - ih * 0.16;
       // (on a narrow screen it is seen only in the gap over the contact's text: it is whole while that is in sight)
       const narrow = innerWidth < 768;
-      contactA = t - ih * (narrow ? 1.12 : 0.92); formB = narrow ? t - ih * 0.5 : contactB;
+      contactA = t - ih * (narrow ? 1.02 : 0.95); formB = narrow ? t - ih * 0.3 : contactB;
       clearA = t - ih * (narrow ? 1.2 : 1); clearB = t - ih * (narrow ? 0.9 : 0.68);
       const [at, end] = frameContact(contact);
+      // (reduced motion: the board gives way to the face at once, where the camera cuts to it)
+      if (reduce) contactA = formB = clearA = clearB = (s[s.length - 1].y + contactB) / 2;
       add(contactB, at.pos, at.look);
       endB = Math.max(contactB + 1, document.documentElement.scrollHeight - ih);
       add(endB, end.pos, end.look);
@@ -342,6 +344,8 @@ export async function start(root: HTMLElement) {
     const t = MathUtils.clamp((y - a) / (b - a), 0, 1);
     return reduce ? (t < 0.5 ? 0 : 1) : ease(t);
   };
+  /** how far the page has gone from a to b, 0..1; at once with reduced motion */
+  const passed = (y: number, a: number, b: number) => (reduce ? (y > a ? 1 : 0) : MathUtils.smoothstep(y, a, b));
   const camPos = new Vector3(), camLook = new Vector3();
   function cameraAt(y: number) {
     // one movement from stop to stop, through whatever lies on the way, not one from each place to the next
@@ -622,7 +626,7 @@ export async function start(root: HTMLElement) {
     introBusy = !!iv?.busy;
 
     // the face: falls during the opening, comes back together over the core for contact
-    const rebuild = MathUtils.smoothstep(y, contactA, formB);
+    const rebuild = passed(y, contactA, formB);
     const intro = reduce || introSeq ? 1 : MathUtils.clamp((time - 0.15) / 2.6, 0, 1);
     const fallOpen = MathUtils.clamp((xp - FALL) / 0.3, 0, 1);
     const fall = rebuild > 0 ? 1 - rebuild : fallOpen;
@@ -631,7 +635,7 @@ export async function start(root: HTMLElement) {
     const ko = kh * (iv ? iv.offset : 1);
     // at the contact the board fades into the background, leaving only the face as it comes back together; the picture
     // has moved over to the face's place by the time it forms
-    const faceOnly = MathUtils.smoothstep(y, clearA, clearB);
+    const faceOnly = passed(y, clearA, clearB);
     const atEnd = rebuild > 0 ? between(y, contactB, endB) : 0;
     const shiftX = faceOnly > 0 ? MathUtils.lerp(contactX, endX, atEnd) * faceOnly : offX * ko + listOffX * listW;
     const shiftY = faceOnly > 0 ? MathUtils.lerp(contactY, endY, atEnd) * faceOnly : offY * ko;
@@ -641,6 +645,7 @@ export async function start(root: HTMLElement) {
     else holdFace(fallOpen > 0 && fallOpen < 1 ? whole.open : null, 0, 0);
     lookK += ((iv ? iv.look : 1) - lookK) * (1 - Math.exp(-dt * 1.2));
     look2.set(look.x * (1 - fall) * lookK, look.y * (1 - fall) * lookK);
+    holo.uniforms.uAlone.value = rebuild > 0 ? 1 : 0;
     holo.update({ time: reduce ? 0 : time, intro, fall, look: look2 });
     // the points react to the mouse's trail (see trail.ts)
     fadeTrail(dt, camera);
@@ -709,7 +714,7 @@ export async function start(root: HTMLElement) {
     // reading: the board out of focus from the projects to "about"; a project pointed at in the list comes into focus
     const blurIn = MathUtils.smoothstep(y, readA - innerHeight * 0.85, readA - innerHeight * 0.1);
     // (it clears as the board fades away for the contact, so the face comes back sharp)
-    const blurOut = 1 - MathUtils.smoothstep(y, clearA + innerHeight * 0.1, clearA + innerHeight * 0.4);
+    const blurOut = 1 - (reduce ? faceOnly : MathUtils.smoothstep(y, clearA + innerHeight * 0.1, clearA + innerHeight * 0.4));
     const bo = Math.min(blurIn, blurOut) * (1 - listW);
     if (Math.abs(bo - blurO) > 0.002) {
       blurO = bo;

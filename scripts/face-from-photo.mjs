@@ -638,7 +638,7 @@ if (SHELL) {
   // The ear goes on behind the cheek, and comes out from there as the head turns: skin that faces forward, which the rules
   // above leave out, so a gap opened between the two. The head is drawn turned to each side, and where its surface has
   // no point near the ear it gets one, that shows from the turn at which the cheek uncovers it.
-  const WIDE = Math.round(FRX * 1.5), TURN = 12;
+  const WIDE = Math.round(FRX * 1.5), TURN = 16;
   /** the head seen turned: for each pixel of the ears' rows, how near its surface is, and which triangle it is there */
   const seen = (deg) => {
     const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180), w = WIDE * 2 + 1;
@@ -660,7 +660,7 @@ if (SHELL) {
   let added = 0;
   for (const way of [1, -1]) {
     // (turned by more than 0 its left side comes forward)
-    const v = seen(way * TURN), less = [0, 3, 6, 9].map((d) => ({ d, ...seen(way * d) }));
+    const v = seen(way * TURN), less = [0, 3, 6, 9, 12].map((d) => ({ d, ...seen(way * d) }));
     const cells = new Map(), R2 = (GRID * 0.8) ** 2, cell = (u, y) => Math.floor(u / GRID) * 65536 + Math.floor(y / GRID);
     const add = (u, y) => { const k = cell(u, y), l = cells.get(k); if (l) l.push([u, y]); else cells.set(k, [[u, y]]); };
     const room = (u, y) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of cells.get(cell(u + a * GRID, y + b * GRID)) ?? []) if ((q[0] - u) ** 2 + (q[1] - y) ** 2 < R2) return false; return true; };
@@ -676,9 +676,12 @@ if (SHELL) {
       // the least turn at which it is in sight
       const from = less.find((l) => { const X = Math.round((x - FX) * l.c + z * l.s) + WIDE; return X >= 0 && X < l.w && z * l.c - (x - FX) * l.s > l.near[(y - E0) * l.w + X] - GRID; })?.d ?? TURN;
       const t = own ? mix((k) => V[k][3]) : skin, s0 = own ? ss(hair + (skin - hair) * 0.15, hair + (skin - hair) * 0.45, t) : 1, s = Math.max(s0, ss(FY - FRY * 0.2, FY - FRY * 0.02, y));
-      const lum = HAIR * (1 - s) + (isEar(x, y) ? 0.3 + 0.36 * earTone(x, y, false) : 0.42) * (1 + 0.5 * mix((k) => relief[k])) * s;
-      const dir = ((83 + from) * Math.PI) / 180;
-      back.push([x, y, z, Math.min(0.66, Math.max(0.1 + 0.28 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum)), -way * Math.sin(dir), 0, Math.cos(dir), 1 / 127]);
+      // (in the ears' own tones, 0..1, as they are the same skin)
+      const lum = 0.1 * (1 - s) + (isEar(x, y) ? earTone(x, y, false) : 0.5) * (1 + 0.5 * mix((k) => relief[k])) * s;
+      // (from the front they crowd together at the cheek's edge and would draw a line there: they show only as the head
+      // turns, and all are whole by its furthest turn, about 14 degrees)
+      const dir = ((83 + from / 4) * Math.PI) / 180;
+      back.push([x, y, z, Math.min(1, Math.max(0.1 + 0.25 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum)), -way * Math.sin(dir), 0, Math.cos(dir), 1 / 127]);
       add(u, y); added++;
     }
   }
@@ -716,6 +719,8 @@ for (const way of [1, -1]) for (let deg = 3; deg <= 24; deg += 3) {
   });
 }
 pts.forEach((p, i) => { const t = Math.round(p[5]); if (t && (!hiddenAt[i] || Math.abs(t) < Math.abs(hiddenAt[i]))) hiddenAt[i] = t; });
+// (an ear goes as one piece: its rim, the last the cheek covers, would stay behind alone as a line)
+placed.forEach((_, i) => { if (isEar(pts[i][0], pts[i][1])) hiddenAt[i] = Math.max(-8, Math.min(8, hiddenAt[i])); });
 console.log(`${hiddenAt.filter(Boolean).length} points go out of sight as the head turns`);
 const qv = new DataView(new ArrayBuffer(pts.length * 8));
 placed.forEach(([x, y, z], i) => {

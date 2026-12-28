@@ -26,7 +26,7 @@ export const LENS = { uPx: { value: 1000 } };
  *  would be lost in either. The shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .24 : .66) : mix(ink > .5 ? .2 : .3, ink > .5 ? .62 : .74, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .1 : .66) : mix(ink > .5 ? .14 : .3, ink > .5 ? .5 : .74, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
 // the shirt's points stand closer than the face's (--shirt 1.4) and are as much smaller, so that a black or a white one has
 // the skin's fine grain; in ink a little smaller still, for the paper to show between them, and their grey stays dark
 float fineOf(float lum, float ink) { return lum < 1.5 ? 1. : ink > .5 ? .84 : .845; }
@@ -96,6 +96,8 @@ ${inkGlsl}
 ${wholeGlsl}
 float flight(vec3 b) { return 0.22 + 0.13 * clamp(max(abs(b.x), abs(b.z)) / 84., 0., 1.); }
 uniform float uTime, uIntro, uFall, uPR, uScale, uVis, uStir, uPhoto, uInk;
+// 1 at the contact, where there is no board for the points to come from: they gather out of the air
+uniform float uAlone;
 uniform vec2 uLook;
 uniform vec3 uFacePos;
 // how the face stands in the scene, and how much larger than its own size: it keeps facing the camera (see experience.ts)
@@ -116,10 +118,10 @@ void main(){
   f = look * f;
   // (a faint drift; much fainter when the points draw the photograph, or its grid would blur)
   f += 0.01 * (1. - 0.85 * uPhoto) * vec3(sin(uTime*1.3 + aRand.z*40.), cos(uTime*1.1 + aRand.z*27.), sin(uTime*0.7 + aRand.z*9.));
-  float c = clamp((uFall - .1 * aRand.y) / .3, 0., 1.);
-  c = c * c * (3. - 2. * c);
+  float c = clamp((uFall - .1 * aRand.y) / mix(.3, .9, uAlone), 0., 1.);
+  c = mix(c * c * (3. - 2. * c), c, uAlone);
   vec3 out3 = vec3(aRand.z, aRand.w, fract(aRand.x * 7.3 + aRand.y * 3.1)) - .5;
-  f += c * (out3 * (.5 + 1.5 * aRand.y * aRand.y) + vec3(position.x, position.y + .3, 0.) * .16 * aRand.w
+  f += c * mix(1., 1.5, uAlone) * (out3 * (.5 + 1.5 * aRand.y * aRand.y) + vec3(position.x, position.y + .3, 0.) * .16 * aRand.w
     + .07 * vec3(sin(position.y * 5. + uTime * .7), cos(position.x * 5. + uTime * .6), 0.));
   vec3 face = uFacePos + uStand * f * (uScale * uGrow);
 
@@ -132,7 +134,7 @@ void main(){
   float h = clamp((position.y + 1.9) / 3.2, 0., 1.);
   // points going further take longer, so the board's far edge forms last, while the camera rises over it
   float start = 0.04 + h * 0.06 + aRand.x * 0.55;
-  float d = clamp((uFall - start) / flight(aBoard), 0., 1.);
+  float d = clamp((uFall - start) / flight(aBoard), 0., 1.) * (1. - uAlone);
   float e = d * d * (3. - 2. * d);
   vec3 ctrl = vec3(mix(p.x, aBoard.x, 0.12), aBoard.y + 1.6 + aRand.w * 1.4, mix(p.z, aBoard.z, 0.12));
   vec3 q = mix(mix(p, ctrl, e), mix(ctrl, aBoard, e), e);
@@ -144,7 +146,7 @@ void main(){
   mv.xy += st.xy;
   gl_Position = projectionMatrix * mv;
   // a face drawn as a photograph (uPhoto): small points, each in its own tone, until they fall
-  float loose = max(e, c);
+  float loose = max(e, mix(c, smoothstep(0., .7, c), uAlone));
   vPh = uPhoto * (1. - loose);
   // (as a photograph a dark point is small, lit by little light)
   float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, photoSize(tone, aLum) * fineOf(aLum, 0.), vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
@@ -157,7 +159,7 @@ void main(){
   // on the light ground, a dot of ink: as large as the photograph is dark there, until it falls; what fades there
   // shrinks away, in the same tone
   if (uInk > .5) {
-    float ink = mix(inkDot(tone, SPACING * uScale * uGrow * fineOf(aLum, 1.), -mv.z) * sqrt(show) * (1. + st.z * .4), px * .7, loose);
+    float ink = mix(inkDot(tone, SPACING * uScale * uGrow * fineOf(aLum, 1.), -mv.z) * sqrt(show) * (1. + st.z * .4), px * mix(.7, .9, uAlone), loose);
     px = inkSize(ink); cover = inkCover(ink);
     show = 1.;
   } else px = wholeSize(px, cover);
@@ -169,7 +171,8 @@ void main(){
   // (ink would only be specks of dirt on a pale board)
   // the cloud is dimmer than the face, or so many points would add up to a glare, and what is left of it is gone before
   // the board under it has to be read
-  vAlpha *= mix(1., (uInk > .5 ? 1. : .6) * (1. - smoothstep(uInk > .5 ? .34 : .4, uInk > .5 ? .62 : .7, uFall)), c * (1. - e));
+  vec2 gone = uAlone > .5 ? vec2(.72, 1.) : uInk > .5 ? vec2(.26, .5) : vec2(.4, .7);
+  vAlpha *= mix(1., uInk > .5 ? 1. : .6, c * (1. - e)) * (1. - smoothstep(gone.x, gone.y, uFall) * mix(c * (1. - e), 1., uAlone));
   vAlpha *= 1. - e * (uInk > .5 ? 1. : .95) * smoothstep(uInk > .5 ? 0. : .2, uInk > .5 ? .35 : .7, buildK(aBoard.xz, 0.));
   // and it dims as it sweeps along the board, so the last of them do not lie over the projects like dust
   vAlpha *= 1. - (uInk > .5 ? .97 : .6) * smoothstep(uInk > .5 ? .2 : .45, uInk > .5 ? .7 : .95, e);
@@ -280,6 +283,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
       for (let c = 0; c < 3; c++) nrm[i * 3 + c] = dir[(i - front) * BACK + 8 + c] / 127;
       // (rounded to 0, it would pass for one of the photo's: see seenAt; the ears' points behind the cheeks do, on purpose)
       if (!dir[(i - front) * BACK + 11]) nrm[i * 3 + 1] ||= 1e-4;
+      else lum[i] += 4; // (see toneOf)
     }
     const th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), rad = 7 + r() * 9;
     scat[i * 3] = facePos.x + Math.sin(ph) * Math.cos(th) * rad;
@@ -313,7 +317,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     ...LENS,
     uStir: { value: 0 },
     uPhoto: { value: 0 }, uGain: { value: 1 }, uLevel: { value: 1 },
-    uTime: { value: 0 }, uVis: { value: 1 }, uIntro: { value: 0 }, uFall: { value: 0 }, uPR: { value: Math.min(devicePixelRatio, 2) },
+    uTime: { value: 0 }, uVis: { value: 1 }, uIntro: { value: 0 }, uFall: { value: 0 }, uAlone: { value: 0 }, uPR: { value: Math.min(devicePixelRatio, 2) },
     uScale: { value: scale }, uLook: { value: new Vector2() }, uFacePos: { value: facePos }, uStand: { value: new Matrix3() }, uGrow: { value: 1 },
     uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") }, uColC: { value: new Color(SHADE) },
     uInk: { value: 0 }, ...inkColors(),
