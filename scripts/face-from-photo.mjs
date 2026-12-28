@@ -728,8 +728,8 @@ for (const way of [1, -1]) for (let deg = 3; deg <= 24; deg += 3) {
   });
 }
 pts.forEach((p, i) => { const t = Math.round(p[5]); if (t && (!hiddenAt[i] || Math.abs(t) < Math.abs(hiddenAt[i]))) hiddenAt[i] = t; });
-// (an ear goes as one piece: its rim, the last the cheek covers, would stay behind alone as a line)
-placed.forEach((_, i) => { if (isEar(pts[i][0], pts[i][1])) hiddenAt[i] = Math.max(-8, Math.min(8, hiddenAt[i] || Math.sign(pts[i][0] - FX) * 8)); });
+// (an ear goes as one piece, and to its own side: its rim, the last the cheek covers, would stay behind alone as a line)
+placed.forEach((_, i) => { if (isEar(pts[i][0], pts[i][1])) hiddenAt[i] = Math.sign(pts[i][0] - FX) * 8; });
 console.log(`${hiddenAt.filter(Boolean).length} points go out of sight as the head turns`);
 const qv = new DataView(new ArrayBuffer(pts.length * 8));
 placed.forEach(([x, y, z], i) => {
