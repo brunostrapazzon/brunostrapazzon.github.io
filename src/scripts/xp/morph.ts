@@ -66,7 +66,8 @@ void main() {
   float reach = float(gl_VertexID) < uNFace ? mix(uPR * 9.0 * uFlying, photoReach(uPx, min(1.0, mix(uSpan.x, uSpan.y, e) * 70.8)), vPh) : uSpan.z * uPx * 0.947;
   float px = size * (1.0 + fly * 0.7 + vHot * 0.7 * mix(1.0, hotOf(tone), vPh)) * reach / -mv.z, cover = 1.0;
   float seen = mix(1.0, aDim, e);
-  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, seenAt(aNrm, dot(turn * aNrm, normalize(-mv.xyz)), tone, uInk), e * uBLocal);
+  // (in place, before and after a flight; on the way every point shows)
+  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, seenAt(aNrm, dot(turn * aNrm, normalize(-mv.xyz)), tone, uInk), max(e * e, uFormed * (1.0 - e) * (1.0 - e)));
   // on the light ground the face and the name are the same dots of ink (see hologram.ts)
   if (uInk > 0.5) {
     bool face = float(gl_VertexID) < uNFace;

@@ -36,6 +36,8 @@ const DONE: IntroView = { hero: 1, offset: 1, holo: 1, look: 1, busy: false };
 export function buildIntro(o: {
   /** the face model (x, y, z per point), the brightness of each point and the direction it has to be seen from */
   model: Float32Array; lum: Float32Array; nrm: Float32Array;
+  /** how many of them are the photograph's; the rest are the head's sides */
+  front: number;
   /** where each of the hologram's points is in the scene, its face formed and still */
   face: Float32Array;
   /** the hologram's scale, which the face lands in */
@@ -76,7 +78,7 @@ export function buildIntro(o: {
     const x = o.model[i * 3], y = o.model[i * 3 + 1];
     if (y < NECK) continue;
     xMin = Math.min(xMin, x); xMax = Math.max(xMax, x); yMax = Math.max(yMax, y);
-    zSum += o.model[i * 3 + 2]; zN++;
+    if (i < o.front) { zSum += o.model[i * 3 + 2]; zN++; }
   }
   const zMid = zSum / Math.max(1, zN);
 
