@@ -687,7 +687,10 @@ if (SHELL) {
       const dir = ((83 + from / 4) * Math.PI) / 180;
       // (under the lobe, the neck: marked 2, and how far under it instead of its light, as each theme draws it its own way)
       const under = isEar(x, y) || !from ? 0 : ss(lobe - FRY * 0.12, lobe, y);
-      back.push([x, y, z, under > 0.3 ? under : Math.min(1, Math.max(0.1 + 0.36 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum)), -way * Math.sin(dir), 0, Math.cos(dir), (under > 0.3 ? 2 : 1) / 127]);
+      // (between the ear and the cheek, marked 3, it is the cheek going on, in the cheek's own tones: in the ear's, brighter on
+      // one ground and darker on the other, it drew a seam down the side of the face)
+      const skinLit = Math.min(1, Math.max(0.1 + 0.36 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum));
+      back.push([x, y, z, under > 0.3 ? under : isEar(x, y) ? skinLit : skinLit * 0.9, -way * Math.sin(dir), 0, Math.cos(dir), (under > 0.3 ? 2 : isEar(x, y) ? 1 : 3) / 127]);
       add(u, y); added++;
     }
   }
@@ -739,7 +742,7 @@ writeFileSync(join(ROOT, "public", "xp", "face.bin"), Buffer.from(qv.buffer));
 console.log(`${pts.length} points -> public/xp/face.bin`);
 if (SHELL) {
   // face-back.bin, 12 bytes a point: int16 x, y, z (as face.bin), int16 the brightness * 32767, then int8 the surface's direction
-  // (x, y, z * 127) and a 1 for an ear's point behind the cheek, a 2 for one of the neck under the lobe
+  // (x, y, z * 127) and a 1 for an ear's point behind the cheek, a 2 for one of the neck under the lobe, a 3 for one of the cheek before it
   const qb = new DataView(new ArrayBuffer(back.length * 12));
   back.forEach(([x, y, z, l, ...n], i) => {
     const [px, py] = asSeen((toJaw(x, y) - FX) * sc, 1.23 - (y - yTop) * sc, (z - zc) * sc);

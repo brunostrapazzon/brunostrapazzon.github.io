@@ -26,7 +26,7 @@ export const LENS = { uPx: { value: 1000 } };
  *  would be lost in either; the neck's under the lobe as 6 + 0..1, the shade the lobe stands out against. The shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 5.5 ? mix(ink > .5 ? .36 : .5, ink > .5 ? .52 : .1, lum - 6.) : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .1 : .7) : mix(ink > .5 ? .14 : .45, ink > .5 ? .45 : .78, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 5.5 ? mix(ink > .5 ? .36 : .5, ink > .5 ? .52 : .1, lum - 6.) : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .16 : .64) : mix(ink > .5 ? .16 : .36, ink > .5 ? .45 : .74, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
 // the shirt's points stand closer than the face's (--shirt 1.4) and are as much smaller, so that a black or a white one has
 // the skin's fine grain; in ink a little smaller still, for the paper to show between them, and their grey stays dark
 float fineOf(float lum, float ink) { return lum < 1.5 ? 1. : ink > .5 ? .84 : .845; }
@@ -124,6 +124,8 @@ void main(){
   vec3 out3 = vec3(aRand.z, aRand.w, fract(aRand.x * 7.3 + aRand.y * 3.1)) - .5;
   f += c * mix(1., 1.5, uAlone) * (out3 * (.5 + 1.5 * aRand.y * aRand.y) + vec3(position.x, position.y + .3, 0.) * .16 * aRand.w
     + .07 * vec3(sin(position.y * 5. + uTime * .7), cos(position.x * 5. + uTime * .6), 0.));
+  // (out of the air the shirt's straight edge is the last to close: until then its points hang loose under it)
+  f.y -= uAlone * smoothstep(0., .35, c) * (1. - smoothstep(-1.21, -.75, position.y)) * aRand.w * aRand.w * .5;
   vec3 face = uFacePos + uStand * f * (uScale * uGrow);
 
   float a = clamp(uIntro * 1.7 - aRand.x * 0.7, 0., 1.);
@@ -248,7 +250,7 @@ function order(v: Float32Array) {
 
 /** bytes per point in face.bin (int16 x, y, z, uint8 brightness, int8 the turn that hides the point, in degrees, or 127: the shirt;
  *  from 100 on, an ear, 100 added to its turn) and in
- *  face-back.bin (int16 x, y, z, brightness, int8 the direction the surface faces, and 1 for an ear's point behind the cheek, 2 for the neck's under the lobe): see scripts/face-from-photo.mjs */
+ *  face-back.bin (int16 x, y, z, brightness, int8 the direction the surface faces, and 1 for an ear's point behind the cheek, 2 for the neck's under the lobe, 3 for the cheek's before it): see scripts/face-from-photo.mjs */
 const FRONT = 8, BACK = 12, CLOTH = 127, EAR = 100;
 
 export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, backUrl?: string): Promise<Hologram> {
@@ -286,7 +288,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
       for (let c = 0; c < 3; c++) nrm[i * 3 + c] = dir[(i - front) * BACK + 8 + c] / 127;
       // (rounded to 0, it would pass for one of the photo's: see seenAt; the ears' points behind the cheeks do, on purpose)
       if (!dir[(i - front) * BACK + 11]) nrm[i * 3 + 1] ||= 1e-4;
-      else lum[i] += 2 + 2 * dir[(i - front) * BACK + 11]; // (4 or 6: see toneOf)
+      else if (dir[(i - front) * BACK + 11] < 3) lum[i] += 2 + 2 * dir[(i - front) * BACK + 11]; // (4 or 6: see toneOf)
     }
     const th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), rad = 7 + r() * 9;
     scat[i * 3] = facePos.x + Math.sin(ph) * Math.cos(th) * rad;

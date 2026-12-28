@@ -360,7 +360,7 @@ export async function start(root: HTMLElement) {
         backA = Math.max(contactB + 3, Math.min(foot - ih, backB - ih * 0.2));
         // (it is coming apart as the gap reaches the header, or the head would go under it whole)
         const under = gapA - 64;
-        outB = Math.max(contactB + 2, Math.min(under + ih * 0.18, backA - 1));
+        outB = Math.max(contactB + 2, Math.min(under + ih * 0.22, backA - 1));
         outA = Math.max(contactB + 1, Math.min(under - ih * 0.08, outB - ih * 0.15));
         add(outB, at.pos, at.look);
         add(backA, end.pos, end.look);
@@ -400,7 +400,7 @@ export async function start(root: HTMLElement) {
     while (i < to - 1 && at > stops[i + 1].y) i++;
     // held still, it is still: between two equal points the curve swings out a little
     const p = stops[i], q = stops[i + 1];
-    if (p.pos === q.pos && p.look === q.look) { camPos.copy(p.pos); camLook.copy(p.look); return; }
+    if (p.pos.equals(q.pos) && p.look.equals(q.look)) { camPos.copy(p.pos); camLook.copy(p.look); return; }
     const u = (i + (at - stops[i].y) / (stops[i + 1].y - stops[i].y)) / (stops.length - 1);
     posCurve.getPoint(u, camPos);
     lookCurve.getPoint(u, camLook);
@@ -761,7 +761,7 @@ export async function start(root: HTMLElement) {
     // reading: the board out of focus from the projects to "about"; a project pointed at in the list comes into focus
     const blurIn = MathUtils.smoothstep(y, readA - innerHeight * 0.85, readA - innerHeight * 0.1);
     // (it clears as the board fades away for the contact, so the face comes back sharp)
-    const blurOut = 1 - (reduce ? faceOnly : MathUtils.smoothstep(y, clearA + innerHeight * 0.1, clearA + innerHeight * 0.4));
+    const blurOut = 1 - (reduce ? faceOnly : MathUtils.smoothstep(y, MathUtils.lerp(clearA, clearB, 0.3), clearB));
     const bo = Math.min(blurIn, blurOut) * (1 - listW);
     if (Math.abs(bo - blurO) > 0.002) {
       blurO = bo;
