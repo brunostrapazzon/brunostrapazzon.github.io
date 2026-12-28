@@ -26,7 +26,7 @@ export const LENS = { uPx: { value: 1000 } };
  *  would be lost in either; the neck's under the lobe as 6 + 0..1, the shade the lobe stands out against. The shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 5.5 ? mix(ink > .5 ? .36 : .5, ink > .5 ? .52 : .1, lum - 6.) : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .1 : .6) : mix(ink > .5 ? .14 : .37, ink > .5 ? .45 : .7, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 5.5 ? mix(ink > .5 ? .36 : .5, ink > .5 ? .52 : .1, lum - 6.) : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .1 : .7) : mix(ink > .5 ? .14 : .45, ink > .5 ? .45 : .78, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
 // the shirt's points stand closer than the face's (--shirt 1.4) and are as much smaller, so that a black or a white one has
 // the skin's fine grain; in ink a little smaller still, for the paper to show between them, and their grey stays dark
 float fineOf(float lum, float ink) { return lum < 1.5 ? 1. : ink > .5 ? .84 : .845; }
@@ -119,7 +119,8 @@ void main(){
   // (a faint drift; much fainter when the points draw the photograph, or its grid would blur)
   f += 0.01 * (1. - 0.85 * uPhoto) * vec3(sin(uTime*1.3 + aRand.z*40.), cos(uTime*1.1 + aRand.z*27.), sin(uTime*0.7 + aRand.z*9.));
   float c = clamp((uFall - .1 * aRand.y) / mix(.3, .9, uAlone), 0., 1.);
-  c = mix(c * c * (3. - 2. * c), c, uAlone);
+  // (out of the air, the features come through well before the last points are in place)
+  c = mix(c * c * (3. - 2. * c), pow(c, 1.7), uAlone);
   vec3 out3 = vec3(aRand.z, aRand.w, fract(aRand.x * 7.3 + aRand.y * 3.1)) - .5;
   f += c * mix(1., 1.5, uAlone) * (out3 * (.5 + 1.5 * aRand.y * aRand.y) + vec3(position.x, position.y + .3, 0.) * .16 * aRand.w
     + .07 * vec3(sin(position.y * 5. + uTime * .7), cos(position.x * 5. + uTime * .6), 0.));
@@ -171,8 +172,8 @@ void main(){
   // (ink would only be specks of dirt on a pale board)
   // the cloud is dimmer than the face, or so many points would add up to a glare, and what is left of it is gone before
   // the board under it has to be read
-  vec2 gone = uAlone > .5 ? vec2(.55, .88) : uInk > .5 ? vec2(.3, .5) : vec2(.32, .56);
-  vAlpha *= mix(1., uInk > .5 ? 1. : .6, smoothstep(0., .12, c) * (1. - e)) * (1. - smoothstep(gone.x, gone.y, uFall) * mix(c * (1. - e), 1., uAlone));
+  vec2 gone = uAlone > .5 ? vec2(.45, .85) : uInk > .5 ? vec2(.3, .5) : vec2(.24, .46);
+  vAlpha *= mix(1., uInk > .5 ? 1. : mix(.6, .45, uAlone), smoothstep(0., .12, c) * (1. - e)) * (1. - smoothstep(gone.x, gone.y, uFall) * mix(c * (1. - e), 1., uAlone));
   vAlpha *= 1. - e * (uInk > .5 ? 1. : .95) * smoothstep(uInk > .5 ? 0. : .2, uInk > .5 ? .35 : .7, buildK(aBoard.xz, 0.));
   // and it dims as it sweeps along the board, so the last of them do not lie over the projects like dust
   vAlpha *= 1. - (uInk > .5 ? .97 : .85) * smoothstep(uInk > .5 ? .2 : .35, uInk > .5 ? .7 : .95, e);

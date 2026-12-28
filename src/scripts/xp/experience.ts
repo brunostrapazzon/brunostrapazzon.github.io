@@ -345,6 +345,9 @@ export async function start(root: HTMLElement) {
         clearA = gapA - ih * 1.1; clearB = gapA - ih * 0.88;
         // (on a low screen sooner, to stand whole for a while before it goes: see outA)
         formB = Math.min(mid - ih * 0.64, gapA - 64 - ih * 0.36); contactA = formB - ih * 0.36; contactB = formB + ih * 0.04;
+        // (the camera has to have left the board's view by then, however low or tall the screen)
+        const last = s[s.length - 1];
+        last.y = Math.max(s.length > 1 ? s[s.length - 2].y + 1 : last.y, Math.min(last.y, contactB - ih * 0.15));
       }
       // (reduced motion: the board gives way to the face at once, where the camera cuts to it)
       if (reduce) contactA = formB = clearA = clearB = (s[s.length - 1].y + contactB) / 2;
@@ -357,12 +360,14 @@ export async function start(root: HTMLElement) {
         backA = Math.max(contactB + 3, Math.min(foot - ih, backB - ih * 0.2));
         // (it is coming apart as the gap reaches the header, or the head would go under it whole)
         const under = gapA - 64;
-        outB = Math.max(contactB + 2, Math.min(under + ih * 0.14, backA - 1));
-        outA = Math.max(contactB + 1, Math.min(under - ih * 0.14, outB - ih * 0.15));
+        outB = Math.max(contactB + 2, Math.min(under + ih * 0.18, backA - 1));
+        outA = Math.max(contactB + 1, Math.min(under - ih * 0.08, outB - ih * 0.15));
         add(outB, at.pos, at.look);
         add(backA, end.pos, end.look);
       }
-      add(endB, end.pos, end.look);
+      // (it goes over to the page's end only where it comes apart and forms again there)
+      const stay = inGap() && !foot;
+      add(endB, stay ? at.pos : end.pos, stay ? at.look : end.look);
     }
     s.sort((a, b) => a.y - b.y);
     for (let i = 1; i < s.length; i++) if (s[i].y <= s[i - 1].y) s[i].y = s[i - 1].y + 1;
@@ -393,6 +398,9 @@ export async function start(root: HTMLElement) {
     const at = MathUtils.lerp(stops[from].y, stops[to].y, between(y, stops[from].y, stops[to].y));
     let i = from;
     while (i < to - 1 && at > stops[i + 1].y) i++;
+    // held still, it is still: between two equal points the curve swings out a little
+    const p = stops[i], q = stops[i + 1];
+    if (p.pos === q.pos && p.look === q.look) { camPos.copy(p.pos); camLook.copy(p.look); return; }
     const u = (i + (at - stops[i].y) / (stops[i + 1].y - stops[i].y)) / (stops.length - 1);
     posCurve.getPoint(u, camPos);
     lookCurve.getPoint(u, camLook);
