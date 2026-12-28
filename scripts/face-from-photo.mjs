@@ -465,7 +465,9 @@ for (const only of SHIRT > 1 ? ["head", "shirt"] : [""]) {
       const own = LAYER[k], gx = (smooth(xb, y, own) - smooth(xa, y, own)) / (xb - xa), gy = (smooth(x, yb, own) - smooth(x, ya, own)) / Math.max(1, yb - ya);
       const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
       // (the shade between the cheek and the ear stays lighter than the hair, or it would be a dark groove as the head turns)
-      const floor = own && !ear ? 0.36 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y) : 0;
+      // (and so does the cheek's own edge before the ear)
+      const before = own ? 0.46 : 0.42 * ss(FRX * 0.7, FRX * 0.85, Math.abs(x - FX)) * ss(FY + FRY * 0.42, FY + FRY * 0.26, y);
+      const floor = SHELL && !ear ? before * ss(FY - FRY * 0.2, FY - FRY * 0.02, y) : 0;
       const lum = ear ? earTone(x, y) : Math.max(floor, Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.15 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1));
       // the shirt: its shading alone, lit like the face: lightest over the collarbones, falling away round the shoulders,
       // with the cloth's own folds; the collar a band round the neck with its seam's shadow under it
@@ -683,7 +685,9 @@ if (SHELL) {
       // (from the front they crowd together at the cheek's edge and would draw a line there: they show only as the head
       // turns, and all are whole by its furthest turn, about 14 degrees)
       const dir = ((83 + from / 4) * Math.PI) / 180;
-      back.push([x, y, z, Math.min(1, Math.max(0.1 + 0.36 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum)) * (isEar(x, y) || !from ? 1 : 1 - 0.8 * ss(lobe - FRY * 0.12, lobe, y)), -way * Math.sin(dir), 0, Math.cos(dir), 1 / 127]);
+      // (under the lobe, the neck: marked 2, and how far under it instead of its light, as each theme draws it its own way)
+      const under = isEar(x, y) || !from ? 0 : ss(lobe - FRY * 0.12, lobe, y);
+      back.push([x, y, z, under > 0.3 ? under : Math.min(1, Math.max(0.1 + 0.36 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum)), -way * Math.sin(dir), 0, Math.cos(dir), (under > 0.3 ? 2 : 1) / 127]);
       add(u, y); added++;
     }
   }
@@ -735,7 +739,7 @@ writeFileSync(join(ROOT, "public", "xp", "face.bin"), Buffer.from(qv.buffer));
 console.log(`${pts.length} points -> public/xp/face.bin`);
 if (SHELL) {
   // face-back.bin, 12 bytes a point: int16 x, y, z (as face.bin), int16 the brightness * 32767, then int8 the surface's direction
-  // (x, y, z * 127) and a 1 for an ear's point behind the cheek
+  // (x, y, z * 127) and a 1 for an ear's point behind the cheek, a 2 for one of the neck under the lobe
   const qb = new DataView(new ArrayBuffer(back.length * 12));
   back.forEach(([x, y, z, l, ...n], i) => {
     const [px, py] = asSeen((toJaw(x, y) - FX) * sc, 1.23 - (y - yTop) * sc, (z - zc) * sc);

@@ -23,10 +23,10 @@ export const LENS = { uPx: { value: 1000 } };
 // and dark grey where the photograph is dark, small and pale grey where it is light. The face, its falling points and
 // the name are all the same dot, so they read as one drawing.
 /** toneOf(lum): the ears' points are kept as 4 + 0..1, their rim as 4: light on the dark ground, dark on the light one, or it
- *  would be lost in either. The shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
+ *  would be lost in either; the neck's under the lobe as 6 + 0..1, the shade the lobe stands out against. The shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .1 : .54) : mix(ink > .5 ? .14 : .3, ink > .5 ? .5 : .66, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 5.5 ? mix(ink > .5 ? .36 : .5, ink > .5 ? .52 : .1, lum - 6.) : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .1 : .6) : mix(ink > .5 ? .14 : .37, ink > .5 ? .45 : .7, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
 // the shirt's points stand closer than the face's (--shirt 1.4) and are as much smaller, so that a black or a white one has
 // the skin's fine grain; in ink a little smaller still, for the paper to show between them, and their grey stays dark
 float fineOf(float lum, float ink) { return lum < 1.5 ? 1. : ink > .5 ? .84 : .845; }
@@ -171,11 +171,11 @@ void main(){
   // (ink would only be specks of dirt on a pale board)
   // the cloud is dimmer than the face, or so many points would add up to a glare, and what is left of it is gone before
   // the board under it has to be read
-  vec2 gone = uAlone > .5 ? vec2(.72, 1.) : uInk > .5 ? vec2(.3, .5) : vec2(.4, .7);
+  vec2 gone = uAlone > .5 ? vec2(.55, .88) : uInk > .5 ? vec2(.3, .5) : vec2(.32, .56);
   vAlpha *= mix(1., uInk > .5 ? 1. : .6, smoothstep(0., .12, c) * (1. - e)) * (1. - smoothstep(gone.x, gone.y, uFall) * mix(c * (1. - e), 1., uAlone));
   vAlpha *= 1. - e * (uInk > .5 ? 1. : .95) * smoothstep(uInk > .5 ? 0. : .2, uInk > .5 ? .35 : .7, buildK(aBoard.xz, 0.));
   // and it dims as it sweeps along the board, so the last of them do not lie over the projects like dust
-  vAlpha *= 1. - (uInk > .5 ? .97 : .6) * smoothstep(uInk > .5 ? .2 : .45, uInk > .5 ? .7 : .95, e);
+  vAlpha *= 1. - (uInk > .5 ? .97 : .85) * smoothstep(uInk > .5 ? .2 : .35, uInk > .5 ? .7 : .95, e);
   float band = mod(uTime * 0.55, 1.6) * 3.6 - 2.2;
   vScan = (1. - smoothstep(0., 0.12, abs(f.y - band))) * (1. - loose) * (1. - 0.9 * vPh) + fly * 0.9 + st.z * 0.32;
   // what does not show is not drawn at all
@@ -247,7 +247,7 @@ function order(v: Float32Array) {
 
 /** bytes per point in face.bin (int16 x, y, z, uint8 brightness, int8 the turn that hides the point, in degrees, or 127: the shirt;
  *  from 100 on, an ear, 100 added to its turn) and in
- *  face-back.bin (int16 x, y, z, brightness, int8 the direction the surface faces, and 1 for an ear's point behind the cheek): see scripts/face-from-photo.mjs */
+ *  face-back.bin (int16 x, y, z, brightness, int8 the direction the surface faces, and 1 for an ear's point behind the cheek, 2 for the neck's under the lobe): see scripts/face-from-photo.mjs */
 const FRONT = 8, BACK = 12, CLOTH = 127, EAR = 100;
 
 export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, backUrl?: string): Promise<Hologram> {
@@ -285,7 +285,7 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
       for (let c = 0; c < 3; c++) nrm[i * 3 + c] = dir[(i - front) * BACK + 8 + c] / 127;
       // (rounded to 0, it would pass for one of the photo's: see seenAt; the ears' points behind the cheeks do, on purpose)
       if (!dir[(i - front) * BACK + 11]) nrm[i * 3 + 1] ||= 1e-4;
-      else lum[i] += 4; // (see toneOf)
+      else lum[i] += 2 + 2 * dir[(i - front) * BACK + 11]; // (4 or 6: see toneOf)
     }
     const th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), rad = 7 + r() * 9;
     scat[i * 3] = facePos.x + Math.sin(ph) * Math.cos(th) * rad;

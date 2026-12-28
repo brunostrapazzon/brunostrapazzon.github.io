@@ -343,7 +343,7 @@ export async function start(root: HTMLElement) {
         // (seen only in that gap, it forms while the gap comes up the screen, and is whole by its middle)
         const mid = (gapA + gapB) / 2;
         clearA = gapA - ih * 1.1; clearB = gapA - ih * 0.88;
-        contactA = mid - ih; formB = mid - ih * 0.58; contactB = mid - ih * 0.5;
+        contactA = mid - ih; formB = mid - ih * 0.64; contactB = mid - ih * 0.6;
       }
       // (reduced motion: the board gives way to the face at once, where the camera cuts to it)
       if (reduce) contactA = formB = clearA = clearB = (s[s.length - 1].y + contactB) / 2;
@@ -352,11 +352,12 @@ export async function start(root: HTMLElement) {
       // (with no page left to scroll between the two there is no room to come apart and form again)
       if (endB < contactB + ih * 0.5) foot = 0;
       if (foot) {
-        const mid = (gapA + gapB) / 2;
         backB = Math.max(contactB + 4, Math.min(foot - ih * 0.7, endB - 1));
         backA = Math.max(contactB + 3, Math.min(foot - ih, backB - ih * 0.2));
-        outB = Math.max(contactB + 2, Math.min(mid, backA - 1));
-        outA = Math.max(contactB + 1, Math.min(mid - ih * 0.24, outB - ih * 0.15));
+        // (it is coming apart as the gap reaches the header, or the head would go under it whole)
+        const under = gapA - 64;
+        outB = Math.max(contactB + 2, Math.min(under + ih * 0.14, backA - 1));
+        outA = Math.max(contactB + 1, Math.min(under - ih * 0.14, outB - ih * 0.15));
         add(outB, at.pos, at.look);
         add(backA, end.pos, end.look);
       }
