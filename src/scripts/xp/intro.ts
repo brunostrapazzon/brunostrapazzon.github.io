@@ -203,6 +203,9 @@ export function buildIntro(o: {
         m.to(landing(), time, camera.matrixWorld, 1.9);
         // a low arc: the cloud drifts across to the right instead of bursting upwards
         m.uniforms.uSwirl.value = 0.35;
+        // (the head leaves as it was turned then, each point by its own height, now read where it lands)
+        m.uniforms.uPivot.value.y = o.face[1];
+        m.uniforms.uModel.value.set(o.model[1], o.faceScale);
         html.classList.add("intro-out");
         state = "leaving";
         tLeave = time;
@@ -212,7 +215,7 @@ export function buildIntro(o: {
       m.update(time, camera, still);
       // the large face looks straight out at the visitor, turning only a little towards the mouse
       const k = MathUtils.smoothstep(time - tBegin, 1.5, 3.2);
-      m.uniforms.uTurn.value.set(look.x * 0.22 * k, look.y * 0.14 * k);
+      if (state !== "leaving") m.uniforms.uTurn.value.set(look.x * 0.22 * k, look.y * 0.14 * k);
       // the points react to the mouse once they are in place, not while they fly off
       m.uniforms.uStir.value = state === "leaving" ? 0 : 1;
       const p = m.progress(time);

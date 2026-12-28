@@ -678,7 +678,7 @@ if (SHELL) {
       const t = own ? mix((k) => V[k][3]) : skin, s0 = own ? ss(hair + (skin - hair) * 0.15, hair + (skin - hair) * 0.45, t) : 1, s = Math.max(s0, ss(FY - FRY * 0.2, FY - FRY * 0.02, y));
       const lum = HAIR * (1 - s) + (isEar(x, y) ? 0.3 + 0.36 * earTone(x, y, false) : 0.42) * (1 + 0.5 * mix((k) => relief[k])) * s;
       const dir = ((83 + from) * Math.PI) / 180;
-      back.push([x, y, z, Math.min(0.66, Math.max(0.1 + 0.28 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum)), -way * Math.sin(dir), 0, Math.cos(dir)]);
+      back.push([x, y, z, Math.min(0.66, Math.max(0.1 + 0.28 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum)), -way * Math.sin(dir), 0, Math.cos(dir), 1 / 127]);
       add(u, y); added++;
     }
   }
@@ -728,7 +728,7 @@ writeFileSync(join(ROOT, "public", "xp", "face.bin"), Buffer.from(qv.buffer));
 console.log(`${pts.length} points -> public/xp/face.bin`);
 if (SHELL) {
   // face-back.bin, 12 bytes a point: int16 x, y, z (as face.bin), int16 the brightness * 32767, then int8 the surface's direction
-  // (x, y, z * 127) and a 0
+  // (x, y, z * 127) and a 1 for an ear's point behind the cheek
   const qb = new DataView(new ArrayBuffer(back.length * 12));
   back.forEach(([x, y, z, l, ...n], i) => {
     const [px, py] = asSeen((toJaw(x, y) - FX) * sc, 1.23 - (y - yTop) * sc, (z - zc) * sc);

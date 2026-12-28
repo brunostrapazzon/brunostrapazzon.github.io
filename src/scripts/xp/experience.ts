@@ -259,13 +259,17 @@ export async function start(root: HTMLElement) {
   // `whole`: the camera's place there, before the opening's fall and at the contact
   const whole = { open: new Matrix4(), contact: new Matrix4() };
   const eyeThen = new PerspectiveCamera(), carry = new Matrix4(), step = new Matrix4();
+  const posNow = new Vector3(), lookNow = new Vector3();
   function holdFrom(y: number, out: Matrix4) {
+    posNow.copy(camPos); lookNow.copy(camLook);
     cameraAt(y);
     eyeThen.position.copy(camPos);
     eyeThen.up.set(0, 1, 0);
     eyeThen.lookAt(camLook);
     eyeThen.updateMatrixWorld();
     out.copy(eyeThen.matrixWorld).invert();
+    // (the camera itself has not moved)
+    camPos.copy(posNow); camLook.copy(lookNow);
   }
   /** places the face before the camera as it is where it is whole; moved by (dx, dy) screen pixels */
   function holdFace(from: Matrix4 | null, dx: number, dy: number) {
@@ -625,13 +629,16 @@ export async function start(root: HTMLElement) {
     facePos.copy(rebuild > 0 ? CORE_FACE : FACE);
     const kh = 1 - MathUtils.smoothstep(xp, 0.06, 0.3);
     const ko = kh * (iv ? iv.offset : 1);
+    // at the contact the board fades into the background, leaving only the face as it comes back together; the picture
+    // has moved over to the face's place by the time it forms
+    const faceOnly = MathUtils.smoothstep(y, clearA, clearB);
     const atEnd = rebuild > 0 ? between(y, contactB, endB) : 0;
-    const shiftX = rebuild > 0 ? MathUtils.lerp(contactX, endX, atEnd) * rebuild : offX * ko + listOffX * listW;
-    const shiftY = rebuild > 0 ? MathUtils.lerp(contactY, endY, atEnd) * rebuild : offY * ko;
+    const shiftX = faceOnly > 0 ? MathUtils.lerp(contactX, endX, atEnd) * faceOnly : offX * ko + listOffX * listW;
+    const shiftY = faceOnly > 0 ? MathUtils.lerp(contactY, endY, atEnd) * faceOnly : offY * ko;
     camera.setViewOffset(innerWidth, innerHeight, shiftX, shiftY, innerWidth, innerHeight);
     // (at the contact it forms where it will be, however far the picture has been shifted)
     if (rebuild > 0) holdFace(y < contactB ? whole.contact : null, shiftX - contactX, contactY - shiftY);
-    else holdFace(fallOpen > 0 ? whole.open : null, 0, 0);
+    else holdFace(fallOpen > 0 && fallOpen < 1 ? whole.open : null, 0, 0);
     lookK += ((iv ? iv.look : 1) - lookK) * (1 - Math.exp(-dt * 1.2));
     look2.set(look.x * (1 - fall) * lookK, look.y * (1 - fall) * lookK);
     holo.update({ time: reduce ? 0 : time, intro, fall, look: look2 });
@@ -650,8 +657,6 @@ export async function start(root: HTMLElement) {
       BUILD.uBuildR.value = fallOpen >= 1 ? BUILD_DONE : MathUtils.lerp(front, 112, MathUtils.smoothstep(fallOpen, 0.9, 1));
       sun.shadow.intensity = MathUtils.smoothstep(fallOpen, 0.86, 1);
     }
-    // at the contact the board fades into the background, leaving only the face as it comes back together
-    const faceOnly = MathUtils.smoothstep(y, clearA, clearB);
     // before the first point lands there is no board at all: it is not drawn (nor its shadows), which keeps
     // the intro and the face light to render; nor once it has faded away for the contact
     board.group.visible = BUILD.uBuildR.value > -BUILD.uBuildW.value + 0.01 && faceOnly < 0.999;

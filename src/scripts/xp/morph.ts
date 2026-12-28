@@ -67,7 +67,9 @@ void main() {
   float px = size * (1.0 + fly * 0.7 + vHot * 0.7 * mix(1.0, hotOf(tone), vPh)) * reach / -mv.z, cover = 1.0;
   float seen = mix(1.0, aDim, e);
   // (in place, before and after a flight; on the way every point shows)
-  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, seenAt(aNrm, dot(turn * aNrm, normalize(-mv.xyz)), tone, uInk), max(e * e, uFormed * (1.0 - e) * (1.0 - e)));
+  // (large before the camera the face is turned by itself; where it lands it stands in the scene)
+  vec3 faces = uBLocal > 0.5 ? turn * aNrm : normalize(mix(turn * aNrm, mat3(modelViewMatrix) * aNrm, e) + 1e-5);
+  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, seenAt(aNrm, dot(faces, normalize(-mv.xyz)), tone, uInk), max(e * e, uFormed * (1.0 - e) * (1.0 - e)));
   // on the light ground the face and the name are the same dots of ink (see hologram.ts)
   if (uInk > 0.5) {
     bool face = float(gl_VertexID) < uNFace;

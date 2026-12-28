@@ -242,7 +242,7 @@ function order(v: Float32Array) {
 
 /** bytes per point in face.bin (int16 x, y, z, uint8 brightness, int8 the turn that hides the point, in degrees, or 127: the shirt;
  *  from 100 on, an ear, 100 added to its turn) and in
- *  face-back.bin (int16 x, y, z, brightness, int8 the direction the surface faces, and a 0): see scripts/face-from-photo.mjs */
+ *  face-back.bin (int16 x, y, z, brightness, int8 the direction the surface faces, and 1 for an ear's point behind the cheek): see scripts/face-from-photo.mjs */
 const FRONT = 8, BACK = 12, CLOTH = 127, EAR = 100;
 
 export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, backUrl?: string): Promise<Hologram> {
@@ -278,7 +278,8 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     } else {
       lum[i] = from[at + 3] / 32767;
       for (let c = 0; c < 3; c++) nrm[i * 3 + c] = dir[(i - front) * BACK + 8 + c] / 127;
-      nrm[i * 3 + 1] ||= 1e-4; // (rounded to 0, it would pass for one of the photo's: see seenAt)
+      // (rounded to 0, it would pass for one of the photo's: see seenAt; the ears' points behind the cheeks do, on purpose)
+      if (!dir[(i - front) * BACK + 11]) nrm[i * 3 + 1] ||= 1e-4;
     }
     const th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), rad = 7 + r() * 9;
     scat[i * 3] = facePos.x + Math.sin(ph) * Math.cos(th) * rad;
