@@ -4,7 +4,7 @@
 // outwards behind them. All motion runs in the vertex shader.
 import {
   AddEquation, AdditiveBlending, BufferAttribute, BufferGeometry, Color, CustomBlending, OneFactor, OneMinusSrcAlphaFactor, Points, ShaderMaterial,
-  SrcAlphaFactor, Vector2, Vector3, ZeroFactor,
+  Matrix3, SrcAlphaFactor, Vector2, Vector3, ZeroFactor,
 } from "three";
 import { BUILD, buildGlsl } from "./build";
 import { EXPOSURE, shown } from "./theme";
@@ -22,14 +22,15 @@ export const LENS = { uPx: { value: 1000 } };
 // On the light ground everything is printed in greys, like a pencil halftone: every point is a round, crisp dot, large
 // and dark grey where the photograph is dark, small and pale grey where it is light. The face, its falling points and
 // the name are all the same dot, so they read as one drawing.
-/** toneOf(lum): the shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
+/** toneOf(lum): the ears' points are kept as 4 + 0..1, their rim as 4: light on the dark ground, dark on the light one, or it
+ *  would be lost in either; the neck's under the lobe as 6 + 0..1, the shade the lobe stands out against. The shirt's points carry only their shading, kept as 2 + 0..1: a white shirt on the dark ground, a black
  *  one on the light (the seam under the collar, 0, is what stands out against it: darker on one, lighter on the other) */
 export const toneGlsl = /* glsl */ `
-float toneOf(float lum, float ink) { return lum < 1.5 ? lum : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
+float toneOf(float lum, float ink) { return lum < 1.5 ? lum : lum > 5.5 ? mix(ink > .5 ? .36 : .5, ink > .5 ? .52 : .1, lum - 6.) : lum > 3.5 ? (lum < 4.05 ? (ink > .5 ? .16 : .64) : mix(ink > .5 ? .16 : .36, ink > .5 ? .45 : .74, lum - 4.)) : ink > .5 ? (lum < 2.05 ? .45 : .03 + .34 * pow(lum - 2., 1.3)) : lum < 2.05 ? .3 : mix(.39, .7, lum - 2.); }
 // the shirt's points stand closer than the face's (--shirt 1.4) and are as much smaller, so that a black or a white one has
 // the skin's fine grain; in ink a little smaller still, for the paper to show between them, and their grey stays dark
 float fineOf(float lum, float ink) { return lum < 1.5 ? 1. : ink > .5 ? .84 : .845; }
-float printOf(float lum, float tone, float ink) { return lum > 1.5 && ink > .5 ? tone * .6 : tone; }`;
+float printOf(float lum, float tone, float ink) { return lum > 1.5 && lum < 3.5 && ink > .5 ? tone * .6 : tone; }`;
 /** hotOf(lum): what the mouse lights up gains less where it is already light, or the forehead would burn out */
 const hot = /* glsl */ `
 float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
@@ -37,7 +38,7 @@ float hotOf(float lum) { return 1. - .85 * smoothstep(.2, .6, lum); }`;
  *  little light; the shirt's are all large, so that it is solid without being the brightest thing there */
 export const sizeGlsl = /* glsl */ `
 ${hot}
-float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 ? tone : max(tone, .45)) * 1.95) * FINE; }
+float photoSize(float tone, float lum) { return (1.25 + (lum < 1.5 || lum > 3.5 ? tone : max(tone, .45)) * 1.95) * FINE; }
 // (they keep to the size the face has on the screen: apart they would fade, crowded they would glare)
 float photoReach(float px, float k) { return px * .00953 * k; }`;
 /** wholeSize(px, cover): a point smaller than about a pixel would blink as it drifts between them: it is drawn that large,
@@ -95,8 +96,13 @@ ${inkGlsl}
 ${wholeGlsl}
 float flight(vec3 b) { return 0.22 + 0.13 * clamp(max(abs(b.x), abs(b.z)) / 84., 0., 1.); }
 uniform float uTime, uIntro, uFall, uPR, uScale, uVis, uStir, uPhoto, uInk;
+// 1 at the contact, where there is no board for the points to come from: they gather out of the air
+uniform float uAlone;
 uniform vec2 uLook;
 uniform vec3 uFacePos;
+// how the face stands in the scene, and how much larger than its own size: it keeps facing the camera (see experience.ts)
+uniform mat3 uStand;
+uniform float uGrow;
 attribute vec3 aScatter, aBoard;
 attribute vec4 aRand;
 attribute float aLum;
@@ -112,19 +118,26 @@ void main(){
   f = look * f;
   // (a faint drift; much fainter when the points draw the photograph, or its grid would blur)
   f += 0.01 * (1. - 0.85 * uPhoto) * vec3(sin(uTime*1.3 + aRand.z*40.), cos(uTime*1.1 + aRand.z*27.), sin(uTime*0.7 + aRand.z*9.));
-  vec3 face = uFacePos + f * uScale;
+  float c = clamp((uFall - .1 * aRand.y) / mix(.3, .9, uAlone), 0., 1.);
+  // (out of the air, the features come through well before the last points are in place)
+  c = mix(c * c * (3. - 2. * c), pow(c, 1.7), uAlone);
+  vec3 out3 = vec3(aRand.z, aRand.w, fract(aRand.x * 7.3 + aRand.y * 3.1)) - .5;
+  f += c * mix(1., 1.5, uAlone) * (out3 * (.5 + 1.5 * aRand.y * aRand.y) + vec3(position.x, position.y + .3, 0.) * .16 * aRand.w
+    + .07 * vec3(sin(position.y * 5. + uTime * .7), cos(position.x * 5. + uTime * .6), 0.));
+  // (out of the air the shirt's straight edge is the last to close: until then its points hang loose under it)
+  f.y -= uAlone * smoothstep(0., .35, c) * (1. - smoothstep(-1.21, -.75, position.y)) * aRand.w * aRand.w * .5;
+  vec3 face = uFacePos + uStand * f * (uScale * uGrow);
 
   float a = clamp(uIntro * 1.7 - aRand.x * 0.7, 0., 1.);
   a = 1. - pow(1. - a, 4.);
   vec3 p = mix(aScatter, face, a);
 
-  // falls from the bottom of the bust up, so the face holds on longest
-  // each point leaves in turn, bottom of the bust first, and travels quickly:
-  // straight down like rain, then it sweeps along the board to its trace
+  // the whole bust comes loose at once into a cloud of points, as in the intro, and from the cloud each point leaves in
+  // its own time: straight down like rain, then it sweeps along the board to its trace
   float h = clamp((position.y + 1.9) / 3.2, 0., 1.);
   // points going further take longer, so the board's far edge forms last, while the camera rises over it
-  float start = h * 0.55 + aRand.x * 0.1;
-  float d = clamp((uFall - start) / flight(aBoard), 0., 1.);
+  float start = 0.04 + h * 0.06 + aRand.x * 0.55;
+  float d = clamp((uFall - start) / flight(aBoard), 0., 1.) * (1. - uAlone);
   float e = d * d * (3. - 2. * d);
   vec3 ctrl = vec3(mix(p.x, aBoard.x, 0.12), aBoard.y + 1.6 + aRand.w * 1.4, mix(p.z, aBoard.z, 0.12));
   vec3 q = mix(mix(p, ctrl, e), mix(ctrl, aBoard, e), e);
@@ -136,32 +149,40 @@ void main(){
   mv.xy += st.xy;
   gl_Position = projectionMatrix * mv;
   // a face drawn as a photograph (uPhoto): small points, each in its own tone, until they fall
-  vPh = uPhoto * (1. - e);
+  float loose = max(e, mix(c, smoothstep(0., .7, c), uAlone));
+  vPh = uPhoto * (1. - loose);
   // (as a photograph a dark point is small, lit by little light)
   float size = mix(0.9 + tone * 1.9 + aRand.y * 0.6, photoSize(tone, aLum) * fineOf(aLum, 0.), vPh) * mix(1., 0.75, e) * (1. + fly * 0.6);
-  float px = size * (1. + st.z * 0.7 * mix(1., hotOf(tone), vPh)) * mix(uPR * 9., photoReach(uPx, 1.), vPh) / -mv.z, cover = 1.;
+  float px = size * (1. + st.z * 0.7 * mix(1., hotOf(tone), vPh)) * mix(uPR * 9. * mix(uGrow, 1., e), photoReach(uPx, uGrow), vPh) / -mv.z, cover = 1.;
   float show = 1.;
   // a point on the back of the head shows only while its side of the head is turned to the camera, as it would on
   // a solid head (the hologram is drawn without depth, so the back would otherwise lie over the face); falling, all show
-  if (dot(aNrm, aNrm) > 0.25) show *= seenAt(aNrm, dot(normalize(mat3(modelViewMatrix) * (look * aNrm)), normalize(-mv.xyz)), tone, uInk);
+  if (dot(aNrm, aNrm) > 0.25) show *= seenAt(aNrm, dot(normalize(mat3(modelViewMatrix) * (uStand * look * aNrm)), normalize(-mv.xyz)), tone, uInk);
+  show = mix(show, 1., loose);
   // on the light ground, a dot of ink: as large as the photograph is dark there, until it falls; what fades there
   // shrinks away, in the same tone
   if (uInk > .5) {
-    float ink = mix(inkDot(tone, SPACING * uScale * fineOf(aLum, 1.), -mv.z) * sqrt(show) * (1. + st.z * .4), px * .7, e);
+    float ink = mix(inkDot(tone, SPACING * uScale * uGrow * fineOf(aLum, 1.), -mv.z) * sqrt(show) * (1. + st.z * .4), px * mix(.7, .9, uAlone), loose);
     px = inkSize(ink); cover = inkCover(ink);
     show = 1.;
   } else px = wholeSize(px, cover);
   gl_PointSize = vPx = min(px, 48. * uPR);
 
   vLum = printOf(aLum, tone, uInk);
-  vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * mix(show, 1., e) * uVis * cover;
+  vAlpha = smoothstep(0., .25, a) * (1. - e * 0.55) * show * uVis * cover;
   // once the board around a landed point is built, the point sinks into it and stays as a faint spark
   // (ink would only be specks of dirt on a pale board)
+  // the cloud is dimmer than the face, or so many points would add up to a glare, and what is left of it is gone before
+  // the board under it has to be read
+  vec2 gone = uAlone > .5 ? vec2(.45, .85) : uInk > .5 ? vec2(.3, .5) : vec2(.24, .46);
+  vAlpha *= mix(1., uInk > .5 ? 1. : mix(.6, .45, uAlone), smoothstep(0., .12, c) * (1. - e)) * (1. - smoothstep(gone.x, gone.y, uFall) * mix(c * (1. - e), 1., uAlone));
   vAlpha *= 1. - e * (uInk > .5 ? 1. : .95) * smoothstep(uInk > .5 ? 0. : .2, uInk > .5 ? .35 : .7, buildK(aBoard.xz, 0.));
   // and it dims as it sweeps along the board, so the last of them do not lie over the projects like dust
-  vAlpha *= 1. - (uInk > .5 ? .97 : .6) * smoothstep(uInk > .5 ? .2 : .45, uInk > .5 ? .7 : .95, e);
+  vAlpha *= 1. - (uInk > .5 ? .97 : .85) * smoothstep(uInk > .5 ? .2 : .35, uInk > .5 ? .7 : .95, e);
   float band = mod(uTime * 0.55, 1.6) * 3.6 - 2.2;
-  vScan = (1. - smoothstep(0., 0.12, abs(f.y - band))) * (1. - e) * (1. - 0.9 * vPh) + fly * 0.9 + st.z * 0.32;
+  vScan = (1. - smoothstep(0., 0.12, abs(f.y - band))) * (1. - loose) * (1. - 0.9 * vPh) + fly * 0.9 + st.z * 0.32;
+  // what does not show is not drawn at all
+  if (vAlpha < .002) { gl_PointSize = 0.; gl_Position = vec4(2., 2., 2., 1.); }
 }`;
 
 const frag = /* glsl */ `
@@ -211,7 +232,7 @@ export interface Hologram {
 }
 
 /** the shader's law: when each point leaves the face, from its height and its random delay */
-const leaves = (y: number, rand: number) => Math.min(1, Math.max(0, (y + 1.9) / 3.2)) * 0.55 + rand * 0.1;
+const leaves = (y: number, rand: number) => 0.04 + Math.min(1, Math.max(0, (y + 1.9) / 3.2)) * 0.06 + rand * 0.55;
 /** and how long its flight takes, longer the further from the centre it lands (in units of the fall) */
 const flight = (x: number, z: number) => 0.22 + 0.13 * Math.min(1, Math.max(Math.abs(x), Math.abs(z)) / 84);
 /** distance from the centre as the board's front measures it: a square, like the board's grid */
@@ -227,9 +248,10 @@ function order(v: Float32Array) {
   return out;
 }
 
-/** bytes per point in face.bin (int16 x, y, z, uint8 brightness, int8 the turn that hides the point, in degrees, or 127: the shirt) and in
- *  face-back.bin (int16 x, y, z, brightness, int8 the direction the surface faces, and a 0): see scripts/face-from-photo.mjs */
-const FRONT = 8, BACK = 12, CLOTH = 127;
+/** bytes per point in face.bin (int16 x, y, z, uint8 brightness, int8 the turn that hides the point, in degrees, or 127: the shirt;
+ *  from 100 on, an ear, 100 added to its turn) and in
+ *  face-back.bin (int16 x, y, z, brightness, int8 the direction the surface faces, and 1 for an ear's point behind the cheek, 2 for the neck's under the lobe, 3 for the cheek's before it): see scripts/face-from-photo.mjs */
+const FRONT = 8, BACK = 12, CLOTH = 127, EAR = 100;
 
 export async function buildHologram(url: string, facePos: Vector3, scale: number, sample: (n: number) => Float32Array, backUrl?: string): Promise<Hologram> {
   const [buf, backBuf] = await Promise.all([
@@ -253,16 +275,20 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     if (i < front) {
       lum[i] = qByte.getUint8(i * FRONT + 6) / 255;
       // half gone at that turn (the shader fades a point out as its direction nears a right angle to the view)
-      const turn = qByte.getInt8(i * FRONT + 7);
-      if (turn === CLOTH) lum[i] += 2; // (see toneOf)
-      else if (turn) {
+      let turn = qByte.getInt8(i * FRONT + 7);
+      const cloth = turn === CLOTH;
+      if (cloth) lum[i] += 2; // (see toneOf)
+      else if (Math.abs(turn) >= EAR) { lum[i] += 4; turn -= Math.sign(turn) * EAR; }
+      if (turn && !cloth) {
         const a = ((84 - Math.max(8, Math.abs(turn))) * Math.PI) / 180;
         nrm[i * 3] = Math.sign(turn) * Math.sin(a); nrm[i * 3 + 2] = Math.cos(a);
       }
     } else {
       lum[i] = from[at + 3] / 32767;
       for (let c = 0; c < 3; c++) nrm[i * 3 + c] = dir[(i - front) * BACK + 8 + c] / 127;
-      nrm[i * 3 + 1] ||= 1e-4; // (rounded to 0, it would pass for one of the photo's: see seenAt)
+      // (rounded to 0, it would pass for one of the photo's: see seenAt; the ears' points behind the cheeks do, on purpose)
+      if (!dir[(i - front) * BACK + 11]) nrm[i * 3 + 1] ||= 1e-4;
+      else if (dir[(i - front) * BACK + 11] < 3) lum[i] += 2 + 2 * dir[(i - front) * BACK + 11]; // (4 or 6: see toneOf)
     }
     const th = r() * Math.PI * 2, ph = Math.acos(2 * r() - 1), rad = 7 + r() * 9;
     scat[i * 3] = facePos.x + Math.sin(ph) * Math.cos(th) * rad;
@@ -296,8 +322,8 @@ export async function buildHologram(url: string, facePos: Vector3, scale: number
     ...LENS,
     uStir: { value: 0 },
     uPhoto: { value: 0 }, uGain: { value: 1 }, uLevel: { value: 1 },
-    uTime: { value: 0 }, uVis: { value: 1 }, uIntro: { value: 0 }, uFall: { value: 0 }, uPR: { value: Math.min(devicePixelRatio, 2) },
-    uScale: { value: scale }, uLook: { value: new Vector2() }, uFacePos: { value: facePos },
+    uTime: { value: 0 }, uVis: { value: 1 }, uIntro: { value: 0 }, uFall: { value: 0 }, uAlone: { value: 0 }, uPR: { value: Math.min(devicePixelRatio, 2) },
+    uScale: { value: scale }, uLook: { value: new Vector2() }, uFacePos: { value: facePos }, uStand: { value: new Matrix3() }, uGrow: { value: 1 },
     uColA: { value: new Color("#2f56ff") }, uColB: { value: new Color("#cfe2ff") }, uColC: { value: new Color(SHADE) },
     uInk: { value: 0 }, ...inkColors(),
   };

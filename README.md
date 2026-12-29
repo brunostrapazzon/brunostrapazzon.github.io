@@ -13,9 +13,9 @@ então o site se lê completo sem WebGL, com leitor de tela ou com movimento red
    onde o mouse passa acendem e giram de leve em volta dele. A página espera ali até a primeira rolagem (ou tecla); então os
    pontos saem do rosto grande e do nome e voam até o lugar do holograma, à direita, e a abertura aparece.
    Não há introdução com movimento reduzido, ao voltar pelo navegador ou ao abrir um link para uma seção.
-2. **Abertura.** O rosto em holograma, feito de cerca de 31 mil pontos, acompanha o ponteiro.
+2. **Abertura.** O rosto em holograma, feito de cerca de 32 mil pontos, acompanha o ponteiro.
    No tema claro ele e o nome são impressos como retícula, em tons de cinza: pontos do mesmo tipo, maiores e mais escuros onde a foto é escura.
-   Na rolagem, os pontos caem como chuva e a placa-mãe nasce deles: antes não há nada, e cada parte se forma
+   Na rolagem, o rosto se solta em pontos, sempre de frente, e a placa-mãe nasce deles: antes não há nada, e cada parte se forma
    onde os pontos pousam, primeiro como pontinhos azuis, depois sólida, subindo da placa. Os primeiros pontos
    pousam no centro e os últimos na borda, então a placa cresce do centro para fora, quarteirão por quarteirão.
 3. **A placa-mãe, de cima.** A câmera sobe enquanto a borda termina de se formar e mostra a placa inteira, em pé, sobre o
@@ -33,7 +33,7 @@ então o site se lê completo sem WebGL, com leitor de tela ou com movimento red
 6. **O resto da página.** A câmera segue uma curva Catmull-Rom pelas seções: a placa vista do alto (na lista
    de projetos, apontar para um projeto deixa o vidro fosco e leva a câmera devagar até o bairro dele),
    três processadores ("Como eu trabalho"), um barramento que acende a cada marco ("Até aqui")
-   e o processador no soquete, onde os pontos sobem e reconstroem o rosto para o contato.
+   e o processador no soquete. No contato a placa se apaga e o rosto se forma de novo no ar, em pontos e de frente.
 7. **Apps no navegador.** O Citizen Assist AI roda a busca original do projeto portada para TypeScript
    (os mesmos resultados do código Python em 35 perguntas de teste); o EV ChargeOps tem um simulador com
    dados inventados; o NetDoctor mostra as regras passo a passo; e há um terminal.

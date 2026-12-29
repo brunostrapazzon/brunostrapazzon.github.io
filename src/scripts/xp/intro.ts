@@ -36,6 +36,8 @@ const DONE: IntroView = { hero: 1, offset: 1, holo: 1, look: 1, busy: false };
 export function buildIntro(o: {
   /** the face model (x, y, z per point), the brightness of each point and the direction it has to be seen from */
   model: Float32Array; lum: Float32Array; nrm: Float32Array;
+  /** how many of them are the photograph's; the rest are the head's sides */
+  front: number;
   /** where each of the hologram's points is in the scene, its face formed and still */
   face: Float32Array;
   /** the hologram's scale, which the face lands in */
@@ -76,7 +78,7 @@ export function buildIntro(o: {
     const x = o.model[i * 3], y = o.model[i * 3 + 1];
     if (y < NECK) continue;
     xMin = Math.min(xMin, x); xMax = Math.max(xMax, x); yMax = Math.max(yMax, y);
-    zSum += o.model[i * 3 + 2]; zN++;
+    if (i < o.front) { zSum += o.model[i * 3 + 2]; zN++; }
   }
   const zMid = zSum / Math.max(1, zN);
 
@@ -170,6 +172,8 @@ export function buildIntro(o: {
     scalePoints(k: number) { m.uniforms.uPR.value *= k; },
     /** the layout changed (the window was resized): the formation is drawn again */
     relayout() { relayout = true; },
+    /** the page went on before the points had landed: the hologram takes over from where they are */
+    end() { if (state === "leaving") finish(); },
     /** `look`: where the mouse is (-1..1 across and down the screen), already smoothed */
     update(time: number, camera: PerspectiveCamera, look: Vector2): IntroView {
       if (state === "done") return DONE;
@@ -201,6 +205,9 @@ export function buildIntro(o: {
         m.to(landing(), time, camera.matrixWorld, 1.9);
         // a low arc: the cloud drifts across to the right instead of bursting upwards
         m.uniforms.uSwirl.value = 0.35;
+        // (the head leaves as it was turned then, each point by its own height, now read where it lands)
+        m.uniforms.uPivot.value.y = o.face[1];
+        m.uniforms.uModel.value.set(o.model[1], o.faceScale);
         html.classList.add("intro-out");
         state = "leaving";
         tLeave = time;
@@ -210,7 +217,7 @@ export function buildIntro(o: {
       m.update(time, camera, still);
       // the large face looks straight out at the visitor, turning only a little towards the mouse
       const k = MathUtils.smoothstep(time - tBegin, 1.5, 3.2);
-      m.uniforms.uTurn.value.set(look.x * 0.22 * k, look.y * 0.14 * k);
+      if (state !== "leaving") m.uniforms.uTurn.value.set(look.x * 0.22 * k, look.y * 0.14 * k);
       // the points react to the mouse once they are in place, not while they fly off
       m.uniforms.uStir.value = state === "leaving" ? 0 : 1;
       const p = m.progress(time);

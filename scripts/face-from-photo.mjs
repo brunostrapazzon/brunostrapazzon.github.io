@@ -362,6 +362,37 @@ if (CLOTH) {
   }
 }
 
+// ---------- the ears: skin beside the face, past the cheeks' edge ----------
+// Little of an ear shows from the front, between the dark hair before it and the one behind: drawn as the rest of what
+// is beside the face, it took their shade and was lost in them. It is told from them by its colour (hair is dark, the
+// wall has none), keeps its own light and dark, and is brought to the light of the cheeks.
+const EAR = new Uint8Array(W * H), earMean = [0, 0];
+const warm = (k) => px[k * C] - px[k * C + 2];
+const isEar = (x, y) => EAR[Math.round(y) * W + Math.round(x)] === 1;
+if (SHELL) {
+  const skin = new Uint8Array(W * H), R = 3, n = [0, 0];
+  for (let k = 0; k < W * H; k++) skin[k] = LAYER[k] && L(k) > 66 && warm(k) > 26 ? 1 : 0;
+  for (let y = TOP + R; y < CHIN; y++) for (let x = R; x < W - R; x++) {
+    const k = y * W + x; if (!LAYER[k]) continue;
+    let a = 0; for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) a += skin[k + dy * W + dx];
+    // (the wall's own light at the outline is neither ear nor hair: 2, left out)
+    EAR[k] = a > (2 * R + 1) ** 2 * 0.42 ? 1 : L(k) > 100 && warm(k) < 20 ? 2 : 0;
+    if (EAR[k] === 1) { const s = x < FX ? 0 : 1; earMean[s] += soft[k]; n[s]++; }
+  }
+  for (const s of [0, 1]) earMean[s] /= Math.max(1, n[s]);
+  console.log(`ears: ${n} photo pixels`);
+}
+/** how light an ear is at a place on the photo, 0..1: its folds drawn harder than they are there; 0 is its rim, which each
+ *  theme draws its own way (toneOf in src/scripts/xp/hologram.ts) */
+const earTone = (x, y, rim = true) => {
+  const X = Math.round(x), Y = Math.round(y);
+  if (rim) for (let i = 0; i < 8; i++) { const k = Math.round(Y + 4.5 * Math.sin((i * Math.PI) / 4)) * W + Math.round(X + 4.5 * Math.cos((i * Math.PI) / 4)); if (!fg[k] || EAR[k] === 2) return 0; }
+  let a = 0, n = 0;
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const k = (Y + dy) * W + X + dx; if (EAR[k] === 1) { a += soft[k]; n++; } }
+  const lit = n ? (a / n - earMean[x < FX ? 0 : 1]) / 255 : 0;
+  return Math.min(1, Math.max(0.08, 0.62 + 5 * lit));
+};
+
 // ---------- the points: a grid, like a halftone print ----------
 // Rows of points, every other row shifted by half a step; each point as bright (and, in the hologram, as large)
 // as the photo is light around it, so the eye reads the grid as a picture. The shirt keeps fewer, or has a finer grid of its own (--shirt).
@@ -407,14 +438,16 @@ for (const only of SHIRT > 1 ? ["head", "shirt"] : [""]) {
       if (yf >= END) continue;
       const x = Math.round(xf), y = Math.min(BOTTOM - 1, Math.round(yf));
       const k = y * W + x;
-      if (!fg[k]) continue;
+      if (!fg[k] || EAR[k] === 2) continue;
+      const ear = EAR[k] === 1;
       // 0 on the head and neck, 1 on the shirt: below the neck, and beside it on the shoulders
       const body = Math.max(ss(CHIN + 20, CHIN + 160, y), ss(FRX * 0.6, FRX * 0.85, Math.abs(x - FX)) * ss(CHIN + 10, CHIN + 60, y), ss(FRX * 0.85, FRX * 1.1, Math.abs(x - FX)) * ss(CHIN - 40, CHIN, y));
       // the shirt keeps a share of its points: every other row and column, or (scattered) taken out of each
       // three neighbours in turn, so the ones left stay evenly spread
       const keep = ((((col - (row >> 1) - row) % 3) + 3) % 3 + rand() + 0.5) / 3;
       if (JITTER ? keep > 1 - (1 - SHIRT) * body : body > 0.5 && (row % 2 || col % 2)) continue;
-      if (only && (only === "shirt") !== Boolean(cloth[k])) continue;
+      // (the ears are small: they have the finer grid too, for their folds)
+      if (only && (only === "shirt") !== Boolean(cloth[k] || ear)) continue;
       // (the light and dark of the strands and the beard drawn a little harder than the photo has them)
       const [xi, yi] = inward(x, y), broad = toneAt(xi, yi, 5);
       // the hair, above the brows and beside the face: a little lighter, its strands a little harder still, or it would be
@@ -431,18 +464,22 @@ for (const only of SHIRT > 1 ? ["head", "shirt"] : [""]) {
       const xa = Math.max(0, x - 4), xb = Math.min(W - 1, x + 4), ya = Math.max(TOP, y - 4), yb = Math.min(BOTTOM - 1, y + 4);
       const own = LAYER[k], gx = (smooth(xb, y, own) - smooth(xa, y, own)) / (xb - xa), gy = (smooth(x, yb, own) - smooth(x, ya, own)) / Math.max(1, yb - ya);
       const facing = 1 / Math.sqrt(1 + gx * gx + gy * gy);
-      const lum = Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.15 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1);
+      // (the shade between the cheek and the ear stays lighter than the hair, or it would be a dark groove as the head turns)
+      // (and so does the cheek's own edge before the ear)
+      const before = own ? 0.46 : 0.42 * ss(FRX * 0.7, FRX * 0.85, Math.abs(x - FX)) * ss(FY + FRY * 0.42, FY + FRY * 0.26, y);
+      const floor = SHELL && !ear ? before * ss(FY - FRY * 0.2, FY - FRY * 0.02, y) : 0;
+      const lum = ear ? earTone(x, y) : Math.max(floor, Math.min(1, 0.1 + 0.9 * t ** 1.1 + 0.15 * e) * (1 - 0.15 * body) * (1 - FACING + FACING * facing) * (FADE ? ss(BOTTOM, BOTTOM - FADE, y) : 1));
       // the shirt: its shading alone, lit like the face: lightest over the collarbones, falling away round the shoulders,
       // with the cloth's own folds; the collar a band round the neck with its seam's shadow under it
       const nk = fromNeck[k], round = (0.45 + 0.55 * ss(0, 70, D[k])) * (1 - 0.55 * ss(FRX * 0.6, FRX * 3.2, Math.abs(x - FX)));
       const shade = nk >= BAND && nk < BAND + SEAM ? 0 : Math.min(1, Math.max(0.08, (nk < BAND ? 0.7 : 0.58 + 0.16 * Math.exp(-(((nk - 85) / 45) ** 2))) * round + 0.3 * folds[k] * (0.35 + 0.65 * round)));
-      if (!cloth[k] && lum < 0.02) continue;
+      if (!cloth[k] && !ear && lum < 0.02) continue;
       // the jaw's shadow on the neck: the face stands well in front just above
       const under = cloth[k] || y < CHIN - 60 ? 0 : ss(8, 60, smooth(x, Math.max(TOP, y - 34)) - smooth(x, y));
       // (and the neck lifted a little out of the photo's own shadow, which cut the head off from the shirt)
       const lift = 0.7 * ss(CHIN - 22, CHIN + 14, y);
       // the turn that takes the surface out of sight there, or its points would bunch into a line at the face's edge
-      const away = (Math.atan2(-gx, 1) * 180) / Math.PI, turn = cloth[k] || y < FY - FRY * 0.1 || Math.abs(away) < 62 ? 0 : Math.sign(away) * Math.max(8, 86 - Math.abs(away));
+      const away = (Math.atan2(-gx, 1) * 180) / Math.PI, turn = cloth[k] || ear || y < FY - FRY * 0.42 || Math.abs(away) < 62 ? 0 : Math.sign(away) * Math.max(8, 86 - Math.abs(away));
       // (at the jaw's outline the depth falls away to the wall's: those points would hang beside the face as it turns)
       const z = y > FY && y < CHIN - 40 && D[k] < RIM && !own ? Math.max(smooth(x, y), smooth(xi, yi) - 26) : smooth(x, y);
       pts.push([JITTER ? xf : x, JITTER ? yf : y, z, cloth[k] ? shade : lum * (1 - 0.3 * under) * (1 - lift) + 0.52 * lift, cloth[k], turn]);
@@ -501,6 +538,8 @@ if (SHELL) {
   if (!(hair > 0.001 && skin > hair + 0.001)) own = null;
   // (against its surroundings, a tone tells one strand of hair from the next)
   const wide = own ? around(own.map((p) => p[3]), 10) : null;
+  // the rows the ears are in
+  const E0 = Math.round(FY - FRY * 0.42), E1 = Math.round(FY + FRY * 0.3);
   // many random places on the surface, then only those with room around them
   const cell = GRID * SY, R = 0.8 * Math.sqrt(((cell / SHELL_DENSITY) * 2) / Math.sqrt(3)), tries = 8;
   const spots = [];
@@ -523,6 +562,8 @@ if (SHELL) {
       if (xi >= 0 && xi < W && yi > FY && yi < BOTTOM && D[yi * W + xi] > FRX * 0.3) continue;
       // nor what faces the viewer from deep inside (a fold at the nape): it would show through the face
       if (xi >= 0 && xi < W && yi >= TOP && yi < BOTTOM && fg[yi * W + xi] && n[2] > 0.1 * nl && z < smooth(xi, yi) - FRX) continue;
+      // nor, by the ears, what the cheek hides from the front: those have their own rule, below (here they would show through it)
+      if (y > E0 && y < E1 && Math.abs(x - FX) > FRX * 0.7 && xi >= 0 && xi < W && fg[yi * W + xi] && !LAYER[yi * W + xi] && z < smooth(xi, yi) - GRID * 3) continue;
       spots.push([x, y, z, own ? at(f.map((i) => V[i][3])) : null, ...n.map((v) => v / nl), rand(), at(f.map((i) => relief[i])), own ? at(f.map((i) => wide[i])) : 1]);
     }
   }
@@ -588,11 +629,72 @@ if (SHELL) {
     if (near) lum += (near[0] - lum) * (1 - ss(0, FRX * 0.4, near[1]));
     // (the skin turning away is in shade, as the photo's own is)
     lum *= (1 + (bump < 0 ? 0.75 : 0.3) * bump) * (1 - FACING * s * (1 - Math.max(0, nz)));
+    // (by the ears, below the hair, no darker than the shade between them and the cheeks)
+    if (near) lum = Math.max(lum, 0.36 * ss(FY - FRY * 0.1, FY + FRY * 0.06, y) * (1 - ss(FRX * 0.35, FRX * 0.7, near[1])));
     const p = [x, y, z, Math.min(0.42 + 0.24 * Math.max(s, nape), lum), nx, -ny, nz];
     place(p);
     // (the direction in the hologram's axes: y up, z towards the viewer; the depth is already eased in P)
     back.push(p);
   }
+  // ---------- the ears behind the cheeks' edge ----------
+  // The ear goes on behind the cheek, and comes out from there as the head turns: skin that faces forward, which the rules
+  // above leave out, so a gap opened between the two. The head is drawn turned to each side, and where its surface has
+  // no point near the ear it gets one, that shows from the turn at which the cheek uncovers it.
+  const WIDE = Math.round(FRX * 1.5), TURN = 16;
+  /** the head seen turned: for each pixel of the ears' rows, how near its surface is, and which triangle it is there */
+  const seen = (deg) => {
+    const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180), w = WIDE * 2 + 1;
+    const near = new Float32Array(w * (E1 - E0 + 1)).fill(-Infinity), tri = new Int32Array(near.length).fill(-1), at = new Float32Array(near.length * 2);
+    const Q = P.map(([x, y, z]) => [(x - FX) * c + z * s + WIDE, y - E0, z * c - (x - FX) * s]);
+    F.forEach(([i, j, k], f) => {
+      const [A, B, C] = [Q[i], Q[j], Q[k]], den = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
+      if (Math.abs(den) < 1e-9) return;
+      for (let y = Math.max(0, Math.ceil(Math.min(A[1], B[1], C[1]))); y <= Math.min(E1 - E0, Math.max(A[1], B[1], C[1])); y++)
+        for (let x = Math.max(0, Math.ceil(Math.min(A[0], B[0], C[0]))); x <= Math.min(w - 1, Math.max(A[0], B[0], C[0])); x++) {
+          const a = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / den, b = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / den;
+          if (a < 0 || b < 0 || a + b > 1) continue;
+          const d = a * A[2] + b * B[2] + (1 - a - b) * C[2], n = y * w + x;
+          if (d > near[n]) { near[n] = d; tri[n] = f; at[n * 2] = a; at[n * 2 + 1] = b; }
+        }
+    });
+    return { c, s, w, near, tri, at };
+  };
+  let added = 0;
+  for (const way of [1, -1]) {
+    // (turned by more than 0 its left side comes forward)
+    const v = seen(way * TURN), less = [0, 3, 6, 9, 12].map((d) => ({ d, ...seen(way * d) }));
+    const cells = new Map(), R2 = (GRID * 0.8) ** 2, cell = (u, y) => Math.floor(u / GRID) * 65536 + Math.floor(y / GRID);
+    const add = (u, y) => { const k = cell(u, y), l = cells.get(k); if (l) l.push([u, y]); else cells.set(k, [[u, y]]); };
+    const room = (u, y) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const q of cells.get(cell(u + a * GRID, y + b * GRID)) ?? []) if ((q[0] - u) ** 2 + (q[1] - y) ** 2 < R2) return false; return true; };
+    const turned = (x, z) => (x - FX) * v.c + z * v.s;
+    // the ear's lowest row: under it is the neck, in the shade
+    let lobe = E0; for (let y = E0; y <= E1; y++) for (let x = 0; x < W; x++) if (EAR[y * W + x] === 1 && (x - FX) * way < 0) lobe = y;
+    for (const p of pts) if (p[1] > E0 - GRID && p[1] < E1 + GRID) add(turned(p[0], p[2]), p[1]);
+    for (const p of back) if (p[1] > E0 - GRID && p[1] < E1 + GRID && p[6] * v.c - p[4] * v.s > 0.12) add(turned(p[0], p[2]), p[1]);
+    for (let y = E0; y <= E1; y++) for (let i = 0; i < v.w; i++) {
+      const n = (y - E0) * v.w + i, u = i - WIDE; if (v.tri[n] < 0 || !room(u, y)) continue;
+      const f = F[v.tri[n]], a = v.at[n * 2], b = v.at[n * 2 + 1], mix = (g) => g(f[0]) * a + g(f[1]) * b + g(f[2]) * (1 - a - b);
+      const x = mix((k) => P[k][0]), z = mix((k) => P[k][2]);
+      // beside the face, on the side that comes forward
+      if ((x - FX) * way > -FRX * 0.7) continue;
+      // the least turn at which it is in sight
+      const from = less.find((l) => { const X = Math.round((x - FX) * l.c + z * l.s) + WIDE; return X >= 0 && X < l.w && z * l.c - (x - FX) * l.s > l.near[(y - E0) * l.w + X] - GRID; })?.d ?? TURN;
+      const t = own ? mix((k) => V[k][3]) : skin, s0 = own ? ss(hair + (skin - hair) * 0.15, hair + (skin - hair) * 0.45, t) : 1, s = Math.max(s0, ss(FY - FRY * 0.2, FY - FRY * 0.02, y));
+      // (in the ears' own tones, 0..1, as they are the same skin)
+      const lum = 0.1 * (1 - s) + (isEar(x, y) ? earTone(x, y, false) : 0.5) * (1 + 0.5 * mix((k) => relief[k])) * s;
+      // (from the front they crowd together at the cheek's edge and would draw a line there: they show only as the head
+      // turns, and all are whole by its furthest turn, about 14 degrees)
+      const dir = ((83 + from / 4) * Math.PI) / 180;
+      // (under the lobe, the neck: marked 2, and how far under it instead of its light, as each theme draws it its own way)
+      const under = isEar(x, y) || !from ? 0 : ss(lobe - FRY * 0.12, lobe, y);
+      // (between the ear and the cheek, marked 3, it is the cheek going on, in the cheek's own tones: in the ear's, brighter on
+      // one ground and darker on the other, it drew a seam down the side of the face)
+      const skinLit = Math.min(1, Math.max(0.1 + 0.36 * ss(FY - FRY * 0.2, FY - FRY * 0.02, y), lum));
+      back.push([x, y, z, under > 0.3 ? under : isEar(x, y) ? skinLit : skinLit * 0.9, -way * Math.sin(dir), 0, Math.cos(dir), (under > 0.3 ? 2 : isEar(x, y) ? 1 : 3) / 127]);
+      add(u, y); added++;
+    }
+  }
+  console.log(`${added} points of the ears behind the cheeks`);
 }
 
 // placed as the hologram expects: the head's top at 1.23, the crop --height tall, centred on the face, depth about
@@ -626,18 +728,21 @@ for (const way of [1, -1]) for (let deg = 3; deg <= 24; deg += 3) {
   });
 }
 pts.forEach((p, i) => { const t = Math.round(p[5]); if (t && (!hiddenAt[i] || Math.abs(t) < Math.abs(hiddenAt[i]))) hiddenAt[i] = t; });
+// (an ear goes as one piece, and to its own side: its rim, the last the cheek covers, would stay behind alone as a line)
+placed.forEach((_, i) => { if (isEar(pts[i][0], pts[i][1])) hiddenAt[i] = Math.sign(pts[i][0] - FX) * 8; });
 console.log(`${hiddenAt.filter(Boolean).length} points go out of sight as the head turns`);
 const qv = new DataView(new ArrayBuffer(pts.length * 8));
 placed.forEach(([x, y, z], i) => {
   [x, y, z + 0.45].forEach((v, k) => qv.setInt16(i * 8 + k * 2, Math.round(v * 8000), true));
   qv.setUint8(i * 8 + 6, Math.round(pts[i][3] * 255));
-  qv.setInt8(i * 8 + 7, pts[i][4] ? 127 : hiddenAt[i]);
+  // (127: the shirt; from 100 on, an ear, 100 added to its turn)
+  qv.setInt8(i * 8 + 7, pts[i][4] ? 127 : isEar(pts[i][0], pts[i][1]) ? hiddenAt[i] + (hiddenAt[i] < 0 ? -100 : 100) : hiddenAt[i]);
 });
 writeFileSync(join(ROOT, "public", "xp", "face.bin"), Buffer.from(qv.buffer));
 console.log(`${pts.length} points -> public/xp/face.bin`);
 if (SHELL) {
   // face-back.bin, 12 bytes a point: int16 x, y, z (as face.bin), int16 the brightness * 32767, then int8 the surface's direction
-  // (x, y, z * 127) and a 0
+  // (x, y, z * 127) and a 1 for an ear's point behind the cheek, a 2 for one of the neck under the lobe, a 3 for one of the cheek before it
   const qb = new DataView(new ArrayBuffer(back.length * 12));
   back.forEach(([x, y, z, l, ...n], i) => {
     const [px, py] = asSeen((toJaw(x, y) - FX) * sc, 1.23 - (y - yTop) * sc, (z - zc) * sc);

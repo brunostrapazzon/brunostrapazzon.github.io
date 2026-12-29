@@ -66,7 +66,12 @@ void main() {
   float reach = float(gl_VertexID) < uNFace ? mix(uPR * 9.0 * uFlying, photoReach(uPx, min(1.0, mix(uSpan.x, uSpan.y, e) * 70.8)), vPh) : uSpan.z * uPx * 0.947;
   float px = size * (1.0 + fly * 0.7 + vHot * 0.7 * mix(1.0, hotOf(tone), vPh)) * reach / -mv.z, cover = 1.0;
   float seen = mix(1.0, aDim, e);
-  if (dot(aNrm, aNrm) > 0.25) seen *= mix(1.0, seenAt(aNrm, dot(turn * aNrm, normalize(-mv.xyz)), tone, uInk), e * uBLocal);
+  // (in place, before and after a flight; on the way every point shows)
+  // (large before the camera the face is turned by itself; where it lands it stands in the scene)
+  if (dot(aNrm, aNrm) > 0.25) {
+    vec3 faces = uBLocal > 0.5 ? turn * aNrm : normalize(mix(turn * aNrm, mat3(modelViewMatrix) * aNrm, e) + 1e-5);
+    seen *= mix(1.0, seenAt(aNrm, dot(faces, normalize(-mv.xyz)), tone, uInk), max(e * e, uFormed * (1.0 - e) * (1.0 - e)));
+  }
   // on the light ground the face and the name are the same dots of ink (see hologram.ts)
   if (uInk > 0.5) {
     bool face = float(gl_VertexID) < uNFace;
@@ -78,6 +83,8 @@ void main() {
   vLum = uInk > 0.5 && float(gl_VertexID) >= uNFace ? 0.0 : printOf(aLum, tone, uInk);
   vFly = fly;
   vDim = uInk > 0.5 ? cover : cover * seen * (float(gl_VertexID) < uNFace ? 1.0 : uThin);
+  // (what does not show is not drawn: the far side of the head)
+  if (vDim < 0.002) { gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }
 }`;
 const frag = /* glsl */ `
 uniform vec3 uColA, uColB, uColC;

@@ -9,7 +9,7 @@ import { reduced } from "../motion";
 // district and brings it into focus); at the contact the board fades away and the face comes back together.
 // Scroll drives everything; the camera follows Catmull-Rom curves through the stops. The scene follows the
 // page's theme, live: the night board, or a pale one in daylight.
-import { CatmullRomCurve3, MathUtils, PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
+import { CatmullRomCurve3, MathUtils, Matrix3, Matrix4, PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
 import { loadModels } from "./models";
 import { BOARD_Y, STAND, buildBoard, type District, type Landmarks } from "./board";
 import { BUILD, BUILD_DONE } from "./build";
@@ -50,6 +50,8 @@ export async function start(root: HTMLElement) {
   const CORE_FACE = new Vector3(ZONES.core[0], B + 6.6, ZONES.core[1]);
   const facePos = FACE.clone();
   const FACE_SCALE = 1.36;
+  // where in the opening's progress the face starts to fall
+  const FALL = 0.13;
   const holo = await buildHologram("/xp/face.bin", facePos, FACE_SCALE, (n) => board.sample(n), "/xp/face-back.bin");
   scene.add(holo.points);
   // the points are drawn as a photograph too (each in its own tone), for the moments they are the face
@@ -62,10 +64,10 @@ export async function start(root: HTMLElement) {
   holo.uniforms.uLevel.value = LEVEL;
 
   // ---------- the intro: the face, large, and the name, made of points; the page opens from it at the first scroll ----------
-  // (the face's points only: the back of the head stays with the hologram)
-  const lumArr = (holo.points.geometry.getAttribute("aLum").array as Float32Array).subarray(0, holo.front);
-  const faceModel = holo.model.subarray(0, holo.front * 3);
-  const nrmArr = (holo.points.geometry.getAttribute("aNrm").array as Float32Array).subarray(0, holo.front * 3);
+  // (with the sides of the head, or as it turns to the mouse a gap would open between the cheeks and the ears)
+  const lumArr = holo.points.geometry.getAttribute("aLum").array as Float32Array;
+  const faceModel = holo.model;
+  const nrmArr = holo.points.geometry.getAttribute("aNrm").array as Float32Array;
   const introName = root.querySelector<HTMLElement>(".xp-intro-name");
   let introSeq: ReturnType<typeof buildIntro> | null = null;
   if (!reduce && introName && document.documentElement.classList.contains("intro")) {
@@ -73,7 +75,7 @@ export async function start(root: HTMLElement) {
     for (let i = 0; i < face.length; i += 3) {
       face[i] = FACE.x + faceModel[i] * FACE_SCALE; face[i + 1] = FACE.y + faceModel[i + 1] * FACE_SCALE; face[i + 2] = FACE.z + faceModel[i + 2] * FACE_SCALE;
     }
-    introSeq = buildIntro({ model: faceModel, lum: lumArr, nrm: nrmArr, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.2 : 0.19, pr: Math.min(devicePixelRatio, 2), flying: small ? 0.6 : 1, gain: FACE_GAIN });
+    introSeq = buildIntro({ model: faceModel, lum: lumArr, nrm: nrmArr, front: holo.front, face, faceScale: FACE_SCALE, name: introName, nName: small ? 10000 : 18000, thin: small ? 0.2 : 0.19, pr: Math.min(devicePixelRatio, 2), flying: small ? 0.6 : 1, gain: FACE_GAIN });
     scene.add(introSeq.points);
   }
   // the hologram follows the pointer; after the intro, it starts to only gently
@@ -175,7 +177,7 @@ export async function start(root: HTMLElement) {
   const sections = { projects: story("projects"), principles: story("principles"), path: story("path"), about: story("about"), contact: story("contact") };
   let stops: Stop[] = [];
   let posCurve: CatmullRomCurve3, lookCurve: CatmullRomCurve3;
-  let xpTop = 0, xpRange = 1, pathA = 0, pathB = 1, prinA = 0, prinB = 1, contactA = 0, contactB = 1, endB = 2, readA = 0, readB = 1;
+  let xpTop = 0, xpRange = 1, pathA = 0, pathB = 1, prinA = 0, prinB = 1, contactA = 0, contactB = 1, formB = 1, clearA = 0, clearB = 1, endB = 2, readA = 0, readB = 1;
   const top = (el: HTMLElement) => el.getBoundingClientRect().top + scrollY;
   // how far the hero's text runs past the screen (small screens): it scrolls first, then the opening starts
   const heroEl = root.querySelector<HTMLElement>(".xp-hero"), heroIn = root.querySelector<HTMLElement>(".xp-hero-in");
@@ -219,17 +221,35 @@ export async function start(root: HTMLElement) {
   // there and in its middle; else behind them, as in the opening. contactX, contactY: how far the picture is shifted,
   // and endX, endY: how far the page's end shifts it (the camera stays level with the face, or it would look down on it)
   let contactX = 0, contactY = 0, endX = 0, endY = 0;
+  // where there is no room beside the words it goes along with the page, in the gap over them: from where to where that is
+  let gapA = 0, gapB = 0;
+  // and then in the one over the footer, whose middle is `foot` (0: there is none): it comes apart as the first goes by (outA to
+  // outB) and forms again as that one comes (backA to backB)
+  let foot = 0, outA = 0, outB = 0, backA = 0, backB = 0;
+  const inGap = () => gapB > gapA;
+  /** how far the picture is shifted at the contact now (reduced motion: it moves over where the camera cuts, half way) */
+  const contactNow = (y: number) => (inGap() ? innerHeight / 2 - Math.max((foot && y >= (reduce ? (outB + backA) / 2 : outB) ? foot : (gapA + gapB) / 2) - scrollY, gapA - gapB) : contactY);
   function frameContact(contact: HTMLElement) {
     const w = innerWidth, h = innerHeight, tan = Math.tan(MathUtils.degToRad(camera.fov / 2));
     const words = contact.querySelector(".wrap")?.getBoundingClientRect().right ?? w;
     const header = 64, beside = w >= 960 && h > 240 && w - words > 240;
     // the bust's width, shoulder to shoulder, and its height, down to under the collar, in the scene's units
     const across = 3.6 * FACE_SCALE, tall = 2.45 * FACE_SCALE;
-    const scale = beside ? Math.min(((w - words) * 0.9) / across, ((h - header) * 0.76) / tall) : h / (2 * tan * xpKeys[0].pos.z);
+    let scale = beside ? Math.min(((w - words) * 0.9) / across, ((h - header) * 0.76) / tall) : h / (2 * tan * xpKeys[0].pos.z);
     contactX = endX = beside ? w / 2 - (words + w) / 2 : offX;
     contactY = endY = beside ? -header / 2 : offY;
+    const over = contact.previousElementSibling?.querySelector(".wrap");
+    gapA = gapB = foot = 0;
+    if (!beside && over) {
+      const from = over.getBoundingClientRect().bottom + scrollY, to = (contact.querySelector(".wrap") ?? contact).getBoundingClientRect().top + scrollY;
+      if (to - from > 160) {
+        gapA = from; gapB = to;
+        scale = Math.min((w * 0.95) / across, ((to - from) * 0.84) / tall);
+        contactX = endX = 0;
+      }
+    }
     // (the bust's middle, a little over the model's own)
-    const mid = CORE_FACE.y + (beside ? 0.07 : 0) * FACE_SCALE;
+    const mid = CORE_FACE.y + (beside || inGap() ? 0.07 : 0) * FACE_SCALE;
     const at = { y: mid, z: CORE_FACE.z + h / (2 * tan * scale) }, end = { ...at };
     // at the end of the page the room behind the words is the gap between them and the footer: the whole bust moves
     // into it (left where it was, the gap would show a strip of it)
@@ -240,15 +260,49 @@ export async function start(root: HTMLElement) {
       end.z = CORE_FACE.z + h / (2 * tan * Math.min(scale, ((bottom - header) * 0.8) / tall));
       endY = h / 2 - (header + bottom) / 2;
     }
-    if (!beside && bottom - top > 120) {
+    if (!beside && bottom - top > 80) {
       const fit = Math.min((w * 0.95) / across, ((bottom - top) * 0.76) / tall);
       end.z = CORE_FACE.z + h / (2 * tan * fit);
       // (the bust's middle, in the gap's middle)
       end.y = CORE_FACE.y + 0.07 * FACE_SCALE;
       endX = 0;
       endY = h / 2 - (top + bottom) / 2;
+      if (inGap()) foot = (top + bottom) / 2 + page + scrollY;
     }
     return [at, end].map((p) => ({ pos: V(CORE_FACE.x, p.y, p.z), look: V(CORE_FACE.x, p.y, CORE_FACE.z) }));
+  }
+  // ---------- the face keeps facing the camera ----------
+  // The camera climbs over the board while the face falls apart, and comes down from over it while the face forms again:
+  // standing in the scene, the face was seen from above, lying on its back. What is still (or already) a face stays on the
+  // screen as it is seen where it is whole, and only the points that have left it are in the scene.
+  // `whole`: the camera's place there, before the opening's fall and at the contact
+  const whole = { open: new Matrix4(), contact: new Matrix4() };
+  const eyeThen = new PerspectiveCamera(), carry = new Matrix4(), step = new Matrix4();
+  const posNow = new Vector3(), lookNow = new Vector3();
+  function holdFrom(y: number, out: Matrix4) {
+    posNow.copy(camPos); lookNow.copy(camLook);
+    cameraAt(y);
+    eyeThen.position.copy(camPos);
+    eyeThen.up.set(0, 1, 0);
+    eyeThen.lookAt(camLook);
+    eyeThen.updateMatrixWorld();
+    out.copy(eyeThen.matrixWorld).invert();
+    // (the camera itself has not moved)
+    camPos.copy(posNow); camLook.copy(lookNow);
+  }
+  /** places the face before the camera as it is where it is whole; moved by (dx, dy) screen pixels */
+  function holdFace(from: Matrix4 | null, dx: number, dy: number) {
+    const u = holo.uniforms, stand = u.uStand.value as Matrix3;
+    if (!from) { stand.identity(); u.uGrow.value = 1; return; }
+    // how far before the camera it is, and how many times further (and larger, the same on the screen) it has to be not to
+    // be cut by the camera's near plane, which goes out as the camera climbs
+    const dist = -carry.copy(from).multiply(step.makeTranslation(facePos)).elements[14];
+    const grow = Math.max(1, (camera.near * 1.15) / Math.max(0.1, dist - 2 * FACE_SCALE));
+    const px = (2 * Math.tan(MathUtils.degToRad(camera.fov / 2)) * dist) / innerHeight;
+    carry.copy(camera.matrixWorld).multiply(step.makeScale(grow, grow, grow)).multiply(step.makeTranslation(dx * px, dy * px, 0)).multiply(from);
+    facePos.applyMatrix4(carry);
+    stand.setFromMatrix4(carry).multiplyScalar(1 / grow);
+    u.uGrow.value = grow;
   }
   let laid = "";
   function layout() {
@@ -281,17 +335,47 @@ export async function start(root: HTMLElement) {
     if (path) { const t = top(path); pathA = t - ih * 0.35; pathB = t + path.offsetHeight - ih * 0.55; }
     if (contact) {
       const t = top(contact);
-      contactA = t - ih * 1.1; contactB = t - ih * 0.25;
+      // (late enough for the face to form in sight, not behind the end of "about"; the board has cleared by then)
+      contactB = formB = t - ih * 0.16; contactA = t - ih * 0.95;
+      clearA = t - ih; clearB = t - ih * 0.68;
       const [at, end] = frameContact(contact);
+      if (inGap()) {
+        // (seen only in that gap, it forms while the gap comes up the screen, and is whole by its middle)
+        const mid = (gapA + gapB) / 2;
+        clearA = gapA - ih * 1.1; clearB = gapA - ih * 0.88;
+        // (on a low screen sooner, to stand whole for a while before it goes: see outA)
+        formB = Math.min(mid - ih * 0.64, gapA - 64 - ih * 0.36); contactA = formB - ih * 0.36; contactB = formB + ih * 0.04;
+        // (the camera has to have left the board's view by then, however low or tall the screen)
+        const last = s[s.length - 1];
+        last.y = Math.max(s.length > 1 ? s[s.length - 2].y + 1 : last.y, Math.min(last.y, contactB - ih * 0.15));
+      }
+      // (reduced motion: the board gives way to the face at once, where the camera cuts to it)
+      if (reduce) contactA = formB = clearA = clearB = (s[s.length - 1].y + contactB) / 2;
       add(contactB, at.pos, at.look);
-      endB = Math.max(contactB + 1, document.documentElement.scrollHeight - ih);
-      add(endB, end.pos, end.look);
+      endB = Math.max(contactB + 2, document.documentElement.scrollHeight - ih);
+      // (with no page left to scroll between the two there is no room to come apart and form again)
+      if (endB < contactB + ih * 0.5) foot = 0;
+      if (foot) {
+        backB = Math.max(contactB + 4, Math.min(foot - ih * 0.7, endB - 1));
+        backA = Math.max(contactB + 3, Math.min(foot - ih, backB - ih * 0.2));
+        // (it is coming apart as the gap reaches the header, or the head would go under it whole)
+        const under = gapA - 64;
+        outB = Math.max(contactB + 2, Math.min(under + ih * 0.22, backA - 1));
+        outA = Math.max(contactB + 1, Math.min(under - ih * 0.08, outB - ih * 0.15));
+        add(outB, at.pos, at.look);
+        add(backA, end.pos, end.look);
+      }
+      // (it goes over to the page's end only where it comes apart and forms again there)
+      const stay = inGap() && !foot;
+      add(endB, stay ? at.pos : end.pos, stay ? at.look : end.look);
     }
     s.sort((a, b) => a.y - b.y);
     for (let i = 1; i < s.length; i++) if (s[i].y <= s[i - 1].y) s[i].y = s[i - 1].y + 1;
     stops = s;
     posCurve = new CatmullRomCurve3(s.map((x) => x.pos), false, "centripetal");
     lookCurve = new CatmullRomCurve3(s.map((x) => x.look), false, "centripetal");
+    holdFrom(start + FALL * xpRange, whole.open);
+    holdFrom(contactB, whole.contact);
   }
 
   // smootherstep blended with linear: eases into each stop without stopping dead between them
@@ -300,6 +384,8 @@ export async function start(root: HTMLElement) {
     const t = MathUtils.clamp((y - a) / (b - a), 0, 1);
     return reduce ? (t < 0.5 ? 0 : 1) : ease(t);
   };
+  /** how far the page has gone from a to b, 0..1; at once with reduced motion */
+  const passed = (y: number, a: number, b: number) => (reduce ? (y >= a ? 1 : 0) : MathUtils.smoothstep(y, a, b));
   const camPos = new Vector3(), camLook = new Vector3();
   function cameraAt(y: number) {
     // one movement from stop to stop, through whatever lies on the way, not one from each place to the next
@@ -312,6 +398,9 @@ export async function start(root: HTMLElement) {
     const at = MathUtils.lerp(stops[from].y, stops[to].y, between(y, stops[from].y, stops[to].y));
     let i = from;
     while (i < to - 1 && at > stops[i + 1].y) i++;
+    // held still, it is still: between two equal points the curve swings out a little
+    const p = stops[i], q = stops[i + 1];
+    if (p.pos.equals(q.pos) && p.look.equals(q.look)) { camPos.copy(p.pos); camLook.copy(p.look); return; }
     const u = (i + (at - stops[i].y) / (stops[i + 1].y - stops[i].y)) / (stops.length - 1);
     posCurve.getPoint(u, camPos);
     lookCurve.getPoint(u, camLook);
@@ -576,30 +665,41 @@ export async function start(root: HTMLElement) {
     camera.near = 0.3 + Math.max(0, height - 20) * 0.4;
     camera.updateMatrixWorld(); // (the intro places its points by it)
     // the intro runs first; it says how far the opening around it has appeared
+    if (xp > FALL) introSeq?.end();
     const iv = introSeq ? introSeq.update(time, camera, look) : null;
     introBusy = !!iv?.busy;
 
     // the face: falls during the opening, comes back together over the core for contact
-    const rebuild = MathUtils.smoothstep(y, contactA, contactB);
+    const rebuild = passed(y, contactA, formB);
     const intro = reduce || introSeq ? 1 : MathUtils.clamp((time - 0.15) / 2.6, 0, 1);
-    const fallOpen = MathUtils.clamp((xp - 0.13) / 0.3, 0, 1);
-    const fall = rebuild > 0 ? 1 - rebuild : fallOpen;
+    const fallOpen = reduce ? (xp >= FALL + 0.15 ? 1 : 0) : MathUtils.clamp((xp - FALL) / 0.3, 0, 1);
+    // (reduced motion: it only changes places)
+    const apart = foot && !reduce ? (y < outB ? passed(y, outA, outB) : 1 - passed(y, backA, backB)) : 0;
+    const fall = rebuild > 0 ? Math.max(1 - rebuild, apart) : fallOpen;
     facePos.copy(rebuild > 0 ? CORE_FACE : FACE);
-    const kh = 1 - MathUtils.smoothstep(xp, 0.06, 0.3);
+    // (in the middle, over where the board forms, by the time it comes apart)
+    const kh = 1 - MathUtils.smoothstep(xp, 0.085, 0.2);
     const ko = kh * (iv ? iv.offset : 1);
-    const atEnd = rebuild > 0 ? between(y, contactB, endB) : 0;
-    const shiftX = rebuild > 0 ? MathUtils.lerp(contactX, endX, atEnd) * rebuild : offX * ko + listOffX * listW;
-    const shiftY = rebuild > 0 ? MathUtils.lerp(contactY, endY, atEnd) * rebuild : offY * ko;
+    // at the contact the board fades into the background, leaving only the face as it comes back together; the picture
+    // has moved over to the face's place by the time it forms
+    const faceOnly = passed(y, clearA, clearB);
+    const atEnd = rebuild > 0 && !inGap() ? between(y, contactB, endB) : 0, cy = contactNow(y);
+    const shiftX = faceOnly > 0 ? MathUtils.lerp(contactX, endX, atEnd) * faceOnly : offX * ko + listOffX * listW;
+    const shiftY = faceOnly > 0 ? MathUtils.lerp(cy, endY, atEnd) * faceOnly : offY * ko;
     camera.setViewOffset(innerWidth, innerHeight, shiftX, shiftY, innerWidth, innerHeight);
+    // (at the contact it forms where it will be, however far the picture has been shifted)
+    if (rebuild > 0) holdFace(y < contactB ? whole.contact : null, shiftX - contactX, cy - shiftY);
+    else holdFace(fallOpen > 0 && fallOpen < 1 ? whole.open : null, 0, 0);
     lookK += ((iv ? iv.look : 1) - lookK) * (1 - Math.exp(-dt * 1.2));
     look2.set(look.x * (1 - fall) * lookK, look.y * (1 - fall) * lookK);
+    holo.uniforms.uAlone.value = rebuild > 0 ? 1 : 0;
     holo.update({ time: reduce ? 0 : time, intro, fall, look: look2 });
     // the points react to the mouse's trail (see trail.ts)
     fadeTrail(dt, camera);
     const lens = Math.tan(MathUtils.degToRad(camera.fov / 2));
     // (the face as large on screen as in the opening, 7.6 away through the same lens, has a reach of 1)
     LENS.uPx.value = view.renderer.domElement.height / (2 * lens);
-    TRAIL.uReach.value = introBusy ? 1 : MathUtils.clamp((7.6 * 0.344) / (camera.position.distanceTo(facePos) * lens), 0.2, 1);
+    TRAIL.uReach.value = introBusy ? 1 : MathUtils.clamp((7.6 * 0.344 * (holo.uniforms.uGrow.value as number)) / (camera.position.distanceTo(facePos) * lens), 0.2, 1);
     holo.uniforms.uStir.value = reduce ? 0 : 1;
     // the board forms where the points have landed, a little ahead of them; its last edge fills in as the camera
     // rises over it. Shadows come in once it stands.
@@ -609,8 +709,6 @@ export async function start(root: HTMLElement) {
       BUILD.uBuildR.value = fallOpen >= 1 ? BUILD_DONE : MathUtils.lerp(front, 112, MathUtils.smoothstep(fallOpen, 0.9, 1));
       sun.shadow.intensity = MathUtils.smoothstep(fallOpen, 0.86, 1);
     }
-    // at the contact the board fades into the background, leaving only the face as it comes back together
-    const faceOnly = MathUtils.smoothstep(rebuild, 0.05, 0.7);
     // before the first point lands there is no board at all: it is not drawn (nor its shadows), which keeps
     // the intro and the face light to render; nor once it has faded away for the contact
     board.group.visible = BUILD.uBuildR.value > -BUILD.uBuildW.value + 0.01 && faceOnly < 0.999;
@@ -621,7 +719,7 @@ export async function start(root: HTMLElement) {
     // (and among the districts, or the projects' own white parts would lose their shape)
     bloom.strength = 0.85 - 0.55 * faceUp - 0.57 * MathUtils.smoothstep(xp, 0.2, 0.36) * (1 - faceUp) - 0.12 * MathUtils.smoothstep(xp, 0.55, 0.62) * (1 - MathUtils.smoothstep(xp, 0.92, 0.97));
     // the board stays in fog until the face starts to fall
-    const fallen = MathUtils.smoothstep(xp, 0.12, 0.32);
+    const fallen = day ? MathUtils.smoothstep(xp, 0.1, 0.24) : MathUtils.smoothstep(xp, 0.12, 0.32);
     let fogD = MathUtils.lerp(0.13, 0.02, fallen);
     // high above the board the fog thins out, so the whole board is seen clearly (and in daylight it is thinner from
     // then on: a pale haze hides more than a dark one)
@@ -663,7 +761,7 @@ export async function start(root: HTMLElement) {
     // reading: the board out of focus from the projects to "about"; a project pointed at in the list comes into focus
     const blurIn = MathUtils.smoothstep(y, readA - innerHeight * 0.85, readA - innerHeight * 0.1);
     // (it clears as the board fades away for the contact, so the face comes back sharp)
-    const blurOut = 1 - MathUtils.smoothstep(y, contactA + innerHeight * 0.15, contactA + innerHeight * 0.55);
+    const blurOut = 1 - (reduce ? faceOnly : MathUtils.smoothstep(y, MathUtils.lerp(clearA, clearB, 0.3), clearB));
     const bo = Math.min(blurIn, blurOut) * (1 - listW);
     if (Math.abs(bo - blurO) > 0.002) {
       blurO = bo;
