@@ -733,7 +733,7 @@ html.win-sheet .dock { display: none; }
 .term-form:focus-within { box-shadow: inset 0 -1px 0 #5fd6a2; }
 
 /* ---------- path (timeline) ---------- */
-.path-list { --n: 6; position: relative; list-style: none; margin: clamp(28px, 4vw, 48px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 20px; }
+.path-list { --n: 7; position: relative; list-style: none; margin: clamp(28px, 4vw, 48px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 0 20px; }
 .path-list::before, .path-list::after { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 3px; border-radius: 3px; background: var(--line); }
 .path-item { --c: var(--blue); }
 .path-item.is-next { --c: var(--pink); }
@@ -749,7 +749,7 @@ html.win-sheet .dock { display: none; }
 .path-what a { display: inline-block; padding-block: 11px; margin-block: -11px; color: inherit; text-decoration: none; background: linear-gradient(currentColor, currentColor) 0 100% / 0 2px no-repeat; transition: background-size 0.4s var(--ease); }
 @media (hover: hover) { .path-what a:hover { background-size: 100% 2px; } }
 .path-text { margin: 0; color: var(--ink-2); font-size: var(--t-s); text-wrap: pretty; }
-@media (max-width: 959px) {
+@media (max-width: 1099px) {
   .path-list { grid-template-columns: 1fr; gap: 26px; padding-left: 36px; }
   .path-list::before, .path-list::after { left: 9px; right: auto; top: 0; bottom: 0; width: 3px; height: auto; }
   .path-list::after { transform: scaleY(0); transform-origin: top; }

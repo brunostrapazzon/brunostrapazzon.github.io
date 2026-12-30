@@ -2,7 +2,7 @@ import type { Project } from "../types";
 
 const repo = "https://github.com/brunostrapazzon/finbot";
 // the eval results the figures come from, pinned to the commit they were read at
-const pinned = `${repo}/blob/316a73ed981a81f12524608574a4690dfa97ef23`;
+const pinned = `${repo}/blob/dbf3c709ed6318bbdce8dc6b1bff1149ea75053b`;
 
 export default {
   slug: "finbot",
@@ -18,11 +18,11 @@ export default {
   repo,
   pt: {
     title: "finbot",
-    context: "Projeto pessoal de 2026, um bot no Telegram",
-    summary: "Assistente de finanças pessoais no Telegram: a IA entende a pergunta e escolhe a ferramenta, mas toda conta sai de SQL testado e nenhuma mudança vale sem a confirmação do usuário. 496 testes automatizados e evals medidos.",
+    context: "Projeto pessoal de 2026, um bot para o Telegram",
+    summary: "Assistente de finanças pessoais para o Telegram: a IA entende a pergunta e escolhe a ferramenta, mas toda conta sai de SQL testado e nenhuma mudança vale sem a confirmação do usuário. 496 testes automatizados e evals medidos.",
     headline: "A IA entende a pergunta, o código faz a conta",
     intro:
-      "Um bot no Telegram que registra os gastos sozinho (Open Finance, extrato OFX ou CSV, ou texto livre no chat), responde perguntas como “quanto gastei com mercado esse mês?”, avisa gastos fora do padrão e prevê o saldo do fim do mês. Cada parte com IA ou com aprendizado de máquina foi medida com evals antes de entrar, e onde uma regra simples ganhou, ficou a regra.",
+      "Um bot feito para o Telegram: registra os gastos (Open Finance, extrato OFX ou CSV, ou texto livre no chat), responde perguntas como “quanto gastei com mercado esse mês?”, avisa gastos fora do padrão e prevê o saldo do fim do mês. Cada parte com IA ou com aprendizado de máquina foi medida com evals antes de entrar, e onde uma regra simples ganhou, ficou a regra. Por enquanto, tudo rodou com dados fictícios e um modelo local.",
     notes: [
       { h: "A IA não faz conta", p: "Todos os números saem de consultas SQL testadas. A IA escolhe a ferramenta e redige a resposta, e cada valor em reais que ela escreve é conferido contra o resultado das ferramentas: se um não bater, o bot descarta o texto e usa uma resposta fixa. Pedido de conselho financeiro também recebe uma resposta fixa." },
       { h: "O eval achou um defeito real", p: "Na primeira rodada, só 29% das respostas traziam o valor certo: o bot mandava os valores em centavos, e a IA tinha de converter, ou seja, fazer conta. Com os valores já escritos em reais, o acerto foi para 93% (13 de 14 perguntas), num modelo local (Ollama)." },
@@ -45,11 +45,11 @@ export default {
   },
   en: {
     title: "finbot",
-    context: "Personal project from 2026, a Telegram bot",
-    summary: "A personal finance assistant on Telegram: AI understands the question and picks the tool, but every number comes from tested SQL and no change takes effect until the user confirms it. 496 automated tests and measured evals.",
+    context: "Personal project from 2026, a bot for Telegram",
+    summary: "A personal finance assistant for Telegram: AI understands the question and picks the tool, but every number comes from tested SQL and no change takes effect until the user confirms it. 496 automated tests and measured evals.",
     headline: "AI understands the question, the code does the math",
     intro:
-      "A Telegram bot that records spending on its own (Open Finance, OFX or CSV statements, or free text in the chat), answers questions like “how much did I spend on groceries this month?”, flags unusual spending and forecasts the end-of-month balance. Every part that uses AI or machine learning was measured with evals before it went in, and where a simple rule won, the rule stayed.",
+      "A bot made for Telegram: it records spending (Open Finance, OFX or CSV statements, or free text in the chat), answers questions like “how much did I spend on groceries this month?”, flags unusual spending and forecasts the end-of-month balance. Every part that uses AI or machine learning was measured with evals before it went in, and where a simple rule won, the rule stayed. So far, everything has run on fictional data and a local model.",
     notes: [
       { h: "The AI does no math", p: "Every number comes from tested SQL queries. The AI picks the tool and writes the answer, and each amount in reais it writes is checked against the tools’ results: if one doesn’t match, the bot drops the text and uses a fixed answer. Requests for financial advice also get a fixed answer." },
       { h: "The eval found a real bug", p: "In the first run, only 29% of the answers had the right amount: the bot sent amounts in cents, and the AI had to convert them, which means doing math. With the amounts already written in reais, accuracy went to 93% (13 of 14 questions), on a local model (Ollama)." },
