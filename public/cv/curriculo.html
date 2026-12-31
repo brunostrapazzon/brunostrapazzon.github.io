@@ -31,7 +31,7 @@
     --space-1: 1mm;
     --space-2: 2mm;
     --space-3: 3.2mm;
-    --space-4: 3.5mm;
+    --space-4: 4.2mm;
   }
 
   @page { size: A4; margin: 12mm 14mm; }
@@ -42,7 +42,7 @@
     margin: 0;
     font-family: var(--font-body);
     font-size: var(--size-body);
-    line-height: 1.3;
+    line-height: 1.36;
     color: var(--color-ink);
     background: var(--color-paper);
     font-variant-numeric: tabular-nums;
@@ -110,7 +110,7 @@
     display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3);
   }
   .entry-title { margin: 0; font-size: 10.5pt; font-weight: 600; }
-  .entry-title span { font-size: var(--size-body); font-weight: 400; color: var(--color-graphite); }
+  .entry-title span { margin-left: 1.5mm; font-size: var(--size-body); font-weight: 400; color: var(--color-graphite); }
   .when { flex: none; font-family: var(--font-mono); font-size: var(--size-mono); color: var(--color-graphite); }
   .sub { color: var(--color-graphite); }
   .stack {
@@ -163,32 +163,7 @@
 
 <section>
   <h2>Resumo</h2>
-  <p>Estudante de Ciência da Computação na FIAP e assistente de TI desde 2023. Construo automações e ferramentas com IA em Python e cubro o código com testes automatizados. O que precisa dar sempre o mesmo resultado fica em regras e código testado, e métricas mostram quando a IA acerta.</p>
-</section>
-
-<section>
-  <h2>Habilidades</h2>
-  <dl class="skills">
-    <dt>IA e dados</dt><dd>APIs de LLM (Anthropic, Groq, OpenAI, Ollama), tool calling, MCP, evals, scikit-learn, SQL</dd>
-    <dt>Engenharia</dt><dd>Python, pytest, mypy, ruff, FastAPI, SQLAlchemy, Git, GitHub Actions, Docker, PyInstaller</dd>
-    <dt>Infraestrutura</dt><dd>Redes TCP/IP, DHCP, DNS, Wi-Fi, Windows</dd>
-    <dt>Idiomas</dt><dd>Português nativo. Inglês B2 (TOEFL ITP, 2024)</dd>
-  </dl>
-</section>
-
-<section>
-  <h2>Experiência</h2>
-  <div class="entry">
-    <div class="entry-head">
-      <h3 class="entry-title">Assistente de TI <span>· AC Informática, Paraí (RS)</span></h3>
-      <span class="when">out. 2023 – atual</span>
-    </div>
-    <p class="sub">Empresa que representa um provedor de internet.</p>
-    <ul class="points">
-      <li>Atendi <span class="num">mais de 100 clientes</span> em suporte técnico, configurei <span class="num">20 redes</span> e faço manutenção de computadores e impressoras.</li>
-      <li>Identifiquei o problema mais repetido nos chamados e criei o NetDoctor para automatizar a triagem. Uso a ferramenta por conta própria nos atendimentos.</li>
-    </ul>
-  </div>
+  <p>Estudo Ciência da Computação na FIAP e trabalho com suporte de TI desde 2023. Criei o NetDoctor por causa do chamado que mais se repetia no trabalho. Meu projeto mais recente é o finbot, em que aprendi a testar as respostas de uma IA antes de confiar nelas.</p>
 </section>
 
 <section>
@@ -196,64 +171,74 @@
 
   <div class="entry">
     <div class="entry-head">
-      <h3 class="entry-title">NetDoctor <span>· projeto pessoal, 2026</span></h3>
-      <a class="when" href="https://github.com/brunostrapazzon/NetDoctor">github.com/brunostrapazzon/NetDoctor</a>
-    </div>
-    <p class="sub">Diagnóstico de rede para Windows em <span class="num">cerca de 10 segundos</span>.</p>
-    <p class="stack">Python · pytest · PyInstaller · GitHub Actions · Groq / OpenAI / Ollama</p>
-    <ul class="points">
-      <li>Regras fixas decidem a causa; a IA só reescreve a explicação, com saída validada e texto padrão se falhar. Testes garantem que nome da rede, IPs e MAC não saem do computador.</li>
-      <li>Tem <span class="num">279 testes</span>, e o GitHub Actions testa, gera o executável e publica cada versão.</li>
-    </ul>
-  </div>
-
-  <div class="entry">
-    <div class="entry-head">
-      <h3 class="entry-title">finbot <span>· projeto pessoal, 2026</span></h3>
+      <h3 class="entry-title">finbot <span>projeto pessoal, 2026</span></h3>
       <a class="when" href="https://github.com/brunostrapazzon/finbot">github.com/brunostrapazzon/finbot</a>
     </div>
-    <p class="sub">Assistente de finanças pessoais para o Telegram, com API e servidor MCP.</p>
-    <p class="stack">Python · FastAPI · SQLAlchemy · MCP · Claude / Groq / Ollama · PostgreSQL</p>
+    <p class="sub">Assistente que responde perguntas sobre gastos pessoais, testado com 12 meses de dados fictícios.</p>
     <ul class="points">
-      <li>A IA escolhe a ferramenta (tool calling), mas todo número sai de SQL testado. Cada valor em reais da resposta é conferido, e o texto é descartado se algum não bater.</li>
-      <li>O primeiro eval achou um defeito real. Corrigido, o acerto subiu de <span class="num">29% para 93%</span> (13 de 14) num modelo local.</li>
-      <li>Na detecção de gastos fora do padrão, uma regra simples teve <span class="num">F1 de 98%</span>, contra 93% de um Isolation Forest. O CI reprova se o número cair, e a suíte de <span class="num">496 testes</span> roda em SQLite e PostgreSQL.</li>
+      <li>O modelo escolhe qual consulta fazer, e os números vêm do SQL. Se um valor da resposta não bate com o resultado da consulta, o texto é descartado e entra uma resposta padrão.</li>
+      <li>Nas perguntas de teste sobre valores, acertou <span class="num">13 de 14</span> com o Qwen3 14B rodando no meu PC.</li>
+      <li>Para apontar gastos fora do padrão, comparei uma regra simples com um Isolation Forest em dados simulados. A regra foi melhor (F1 de 98% contra 93%) e ficou no projeto.</li>
+      <li>Tem bot para Telegram, API e servidor MCP. O GitHub Actions roda os 496 testes em SQLite e PostgreSQL.</li>
     </ul>
   </div>
 
   <div class="entry">
     <div class="entry-head">
-      <h3 class="entry-title">Citizen Assist AI <span>· Global Solution FIAP, equipe de 3, 2026</span></h3>
-      <a class="when" href="https://github.com/brunostrapazzon/CITIZEN-ASSIST-AI">github.com/brunostrapazzon/CITIZEN-ASSIST-AI</a>
+      <h3 class="entry-title">NetDoctor <span>projeto pessoal, 2026</span></h3>
+      <a class="when" href="https://github.com/brunostrapazzon/NetDoctor">github.com/brunostrapazzon/NetDoctor</a>
     </div>
-    <p class="sub">Assistente de serviços públicos sem modelo de linguagem, que prefere não responder a chutar.</p>
-    <p class="stack">Python puro · índice invertido · correção de digitação · grafo de assuntos · Dijkstra</p>
+    <p class="sub">Programa para Windows que testa a internet em cerca de 10 segundos e diz qual é o problema.</p>
     <ul class="points">
-      <li>Em 30 perguntas de teste: <span class="num">86,7% de acerto</span> e <span class="num">87,5% de recusa correta</span> quando a resposta não estava na base.</li>
+      <li>Regras fixas encontram a causa. A IA é opcional e só reescreve a explicação. Se ela falha ou demora demais, o programa mostra um texto padrão.</li>
+      <li>O nome da rede, os IPs e o MAC nunca são enviados para a IA, e testes automatizados conferem isso.</li>
+      <li>O GitHub Actions roda os 279 testes, gera o .exe e publica cada versão.</li>
     </ul>
   </div>
 
   <div class="entry">
     <div class="entry-head">
-      <h3 class="entry-title">EV ChargeOps <span>· Enterprise Challenge GoodWe + FIAP, equipe de 3</span></h3>
-      <span class="when">2026</span>
+      <h3 class="entry-title">Projetos da faculdade <span>FIAP, equipes de 3, 2026</span></h3>
     </div>
-    <p class="sub">Divisão da conta de recarga de carros elétricos em condomínios, com detecção de anomalias.</p>
-    <p class="stack">Python · Modbus · RFID · Isolation Forest</p>
     <ul class="points">
-      <li>Em testes com dados simulados, barrou as <span class="num">12 sessões com problema</span> sem bloquear nenhuma normal.</li>
+      <li><a href="https://github.com/brunostrapazzon/CITIZEN-ASSIST-AI"><b>Citizen Assist AI</b></a>: responde perguntas sobre serviços públicos em Python puro, sem modelo de linguagem. Acertou 86,7% de 30 perguntas de teste.</li>
+      <li><b>EV ChargeOps</b>: divide a conta de recarga de carros elétricos em condomínios. Em testes com dados simulados, barrou as 12 sessões com problema e nenhuma normal.</li>
     </ul>
   </div>
+</section>
+
+<section>
+  <h2>Experiência</h2>
+  <div class="entry">
+    <div class="entry-head">
+      <h3 class="entry-title">Assistente de TI <span>AC Informática, Paraí (RS)</span></h3>
+      <span class="when">out. 2023 – atual</span>
+    </div>
+    <ul class="points">
+      <li>Suporte a clientes de um provedor de internet: atendi <span class="num">mais de 100 clientes</span>, configurei 20 redes e faço manutenção de computadores e impressoras.</li>
+      <li>Uso o NetDoctor por conta própria para achar a causa dos problemas de conexão.</li>
+    </ul>
+  </div>
+</section>
+
+<section>
+  <h2>Habilidades</h2>
+  <dl class="skills">
+    <dt>Programação</dt><dd>Python, SQL, pytest, FastAPI, Git, GitHub Actions, Docker</dd>
+    <dt>IA</dt><dd>APIs de LLM, tool calling, MCP, evals, scikit-learn, Claude Code</dd>
+    <dt>Suporte de TI</dt><dd>Redes (TCP/IP, Wi-Fi), Windows</dd>
+    <dt>Idiomas</dt><dd>Português nativo, inglês B2 (TOEFL ITP, 2024)</dd>
+  </dl>
 </section>
 
 <section>
   <h2>Formação</h2>
   <div class="entry">
     <div class="entry-head">
-      <h3 class="entry-title">Bacharelado em Ciência da Computação <span>· FIAP (online)</span></h3>
+      <h3 class="entry-title">Bacharelado em Ciência da Computação <span>FIAP (online)</span></h3>
       <span class="when">fev. 2026 – dez. 2029 (previsão)</span>
     </div>
-    <p>Bolsista pelo ENEM, <span class="num">média ponderada 9,6</span> no primeiro ano. Bronze na OBMEP em 2023 e 2025.</p>
+    <p>Bolsista pelo ENEM, com média ponderada <span class="num">9,6</span> no primeiro ano. Bronze na OBMEP em 2023 e 2025.</p>
   </div>
 </section>
 
