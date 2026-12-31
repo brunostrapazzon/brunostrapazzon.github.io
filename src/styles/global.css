@@ -198,10 +198,10 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
   .nav { display: none; }
   .menu-btn { display: inline-grid; }
   /* no blur while it is open: a backdrop-filter would hold the fixed menu inside the header, 48 px tall */
-  .site-header[data-open] { background: var(--bg); backdrop-filter: none; }
+  .site-header[data-open] { background: var(--bg); backdrop-filter: none; z-index: 200; }
   .site-header[data-open] .nav {
     display: flex; flex-direction: column; align-items: stretch; gap: 0;
-    position: fixed; inset: var(--header-h) 0 0 0; background: var(--bg);
+    position: fixed; inset: var(--header-h) 0 0 0; background: var(--bg); overflow-y: auto; overscroll-behavior: contain;
     padding: 24px max(var(--gutter), env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
   }
   .site-header[data-open] .nav a {
@@ -572,7 +572,7 @@ html[data-motion="reduce"].anim .sec-title:not(.in) .ch, html[data-motion="reduc
 
 /* ---------- opening experience ---------- */
 /* the opening and the 404 follow the page's theme: the scene is drawn in it (see xp/theme.ts) */
-html.on-xp .site-header { background: no-repeat linear-gradient(color-mix(in srgb, var(--scene) 94%, transparent) 30%, color-mix(in srgb, var(--scene) 72%, transparent) 66%, transparent); border-bottom-color: transparent; backdrop-filter: none; color: var(--ink); }
+html.on-xp .site-header:not([data-open]) { background: no-repeat linear-gradient(color-mix(in srgb, var(--scene) 94%, transparent) 30%, color-mix(in srgb, var(--scene) 72%, transparent) 66%, transparent); border-bottom-color: transparent; backdrop-filter: none; color: var(--ink); }
 .xp { position: relative; height: 100svh; margin-top: calc(-1 * var(--header-h)); background: var(--scene); color: var(--ink); }
 /* about four screens of opening: long enough for the face, the board and the project districts, short enough that the projects come quickly */
 .xp.xp-live { height: calc(100svh + var(--spill, 0px)); }

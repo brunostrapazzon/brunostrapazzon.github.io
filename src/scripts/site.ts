@@ -62,7 +62,7 @@ if (header && menuBtn) {
     header.toggleAttribute("data-open", open);
     document.body.style.overflow = open ? "hidden" : "";
     // Keep keyboard and screen reader focus inside the open menu.
-    document.querySelectorAll<HTMLElement>("main, .site-footer, .brand").forEach((el) => { el.inert = open; });
+    document.querySelectorAll<HTMLElement>("main, .site-footer, .brand, .skip").forEach((el) => { el.inert = open; });
     if (label) label.textContent = open ? menuBtn.dataset.close || "" : menuBtn.dataset.open || "";
     if (open) header.querySelector<HTMLElement>(".nav a")?.focus();
     else if (focusBack) menuBtn.focus();
