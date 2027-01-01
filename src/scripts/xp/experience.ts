@@ -574,7 +574,7 @@ export async function start(root: HTMLElement) {
     introSeq?.relayout();
   }
   addEventListener("resize", resize);
-  // sections below the fold get their real height only as they render, so the stops are refreshed now and then
+  // something may move without changing the page's height, which the observer would miss: the stops are refreshed now and then
   setInterval(() => { if (!document.hidden) layout(); }, 1500);
   new ResizeObserver(() => layout()).observe(document.body);
 

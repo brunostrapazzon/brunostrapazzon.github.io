@@ -87,7 +87,8 @@
 /* ---------- base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; scroll-padding-top: calc(var(--header-h) + 16px); }
-html[data-motion="full"] { scroll-behavior: smooth; }
+/* a jump glides only once the opening has its final height: while it can still grow, a glide would be cut half way */
+html[data-motion="full"]:not(:has(.xp:not(.xp-live, .xp-off))) { scroll-behavior: smooth; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);
   font: 400 var(--t-m)/1.55 var(--text);
@@ -196,10 +197,11 @@ html[data-motion="reduce"] .motion-btn path { d: path("M3 12h3l2.5 0 5 0 2.5 0h5
 @media (max-width: 819px) {
   .nav { display: none; }
   .menu-btn { display: inline-grid; }
-  .site-header[data-open] { background: var(--bg); }
+  /* no blur while it is open: a backdrop-filter would hold the fixed menu inside the header, 48 px tall */
+  .site-header[data-open] { background: var(--bg); backdrop-filter: none; z-index: 200; }
   .site-header[data-open] .nav {
     display: flex; flex-direction: column; align-items: stretch; gap: 0;
-    position: fixed; inset: var(--header-h) 0 0 0; background: var(--bg);
+    position: fixed; inset: var(--header-h) 0 0 0; background: var(--bg); overflow-y: auto; overscroll-behavior: contain;
     padding: 24px max(var(--gutter), env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
   }
   .site-header[data-open] .nav a {
@@ -570,7 +572,7 @@ html[data-motion="reduce"].anim .sec-title:not(.in) .ch, html[data-motion="reduc
 
 /* ---------- opening experience ---------- */
 /* the opening and the 404 follow the page's theme: the scene is drawn in it (see xp/theme.ts) */
-html.on-xp .site-header { background: no-repeat linear-gradient(color-mix(in srgb, var(--scene) 94%, transparent) 30%, color-mix(in srgb, var(--scene) 72%, transparent) 66%, transparent); border-bottom-color: transparent; backdrop-filter: none; color: var(--ink); }
+html.on-xp .site-header:not([data-open]) { background: no-repeat linear-gradient(color-mix(in srgb, var(--scene) 94%, transparent) 30%, color-mix(in srgb, var(--scene) 72%, transparent) 66%, transparent); border-bottom-color: transparent; backdrop-filter: none; color: var(--ink); }
 .xp { position: relative; height: 100svh; margin-top: calc(-1 * var(--header-h)); background: var(--scene); color: var(--ink); }
 /* about four screens of opening: long enough for the face, the board and the project districts, short enough that the projects come quickly */
 .xp.xp-live { height: calc(100svh + var(--spill, 0px)); }
@@ -786,9 +788,6 @@ html.intro .xp-stage::after { background: linear-gradient(to top, color-mix(in s
 /* ---------- project page: the district on the board ---------- */
 .p-app { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 18px; }
 .p-app span { color: var(--ink-2); font-size: var(--t-s); }
-
-/* sections below the opening are laid out only when they come near the screen */
-main > section:not(.xp) { content-visibility: auto; contain-intrinsic-size: auto 900px; }
 
 /* ---------- 404: a broken trace on the board ---------- */
 .lost-band { background: var(--scene); color: var(--ink); margin-top: calc(-1 * var(--header-h)); padding-top: var(--header-h); }
